@@ -1,0 +1,4 @@
+-- 237 (30 Nov 2026): bagi hasil Kenka (kenka_bh) yang terbit / diubah -> otomatis jadi BONUS Junior & Mike di payroll (gaji_log) bulan yang sama.
+-- Hanya selama gaji bulan itu belum Menunggu / Disetujui. Baris yang belum ada dibuat Draft dari data staf. Catatan: "Bonus = bagi hasil Kenka BHK-...".
+-- Tidak mengubah accounting: bagi hasil sudah dicatat sendiri (kategori "Bonus bagi hasil Kenka") saat terbit.
+-- Definisi: fungsi public._kenka_bh_ke_gaji() + trigger kenka_bh_ke_gaji (after insert or update of total_mike, total_junior on kenka_bh).
