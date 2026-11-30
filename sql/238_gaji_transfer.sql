@@ -1,0 +1,2 @@
+-- 238 (30 Nov 2026): daftar transfer gaji di menu Payroll. gaji_transfer (per, nama, jumlah, oleh, waktu) = tanda "sudah ditransfer"
+-- per staf per periode (tersimpan di server). RPC gaji_transfer_baca(p_per), gaji_transfer_tandai(p_per, p_nama, p_jumlah, p_sudah) untuk manajemen & Mike.
