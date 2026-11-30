@@ -998,7 +998,7 @@
           '<td>' + (x.kunci ? '<span class="label ok">Terkunci</span><small>' + esc(x.kunci.waktu) + ' · ' + esc(x.kunci.oleh) + '</small><button type="button" class="tbl" data-bhk="buka" data-toko="' + esc(x.toko) + '">Buka kunci</button>'
             : '<button type="button" class="tbl pri" data-bhk="kunci" data-toko="' + esc(x.toko) + '" data-setor="' + Math.round(x.moscow || 0) + '">Kunci</button>') + '</td></tr>';
       }).join('') +
-      '<tr class="tot"><td><b>Total</b></td><td class="r angka"><b>' + rp(tot.penjualan) + '</b></td><td class="r angka"><b>' + rp(tot.bersih) + '</b></td><td class="r angka"><b>' + rp(tot.toko) + '</b></td><td class="r angka"><b>' + rp(tot.moscowBagian) + '</b></td><td class="r angka"><b>' + rp(tot.moscow) + '</b></td><td class="r angka"><b>' + rp(tot.tercatat) + '</b></td><td class="r angka"><b>' + rp(bonus) + '</b></td></tr>' +
+      '<tr class="tot"><td><b>Total</b></td><td class="r angka"><b>' + rp(tot.penjualan) + '</b></td><td class="r angka"><b>' + rp(tot.bersih) + '</b></td><td class="r angka"><b>' + rp(tot.toko) + '</b></td><td class="r angka"><b>' + rp(tot.moscowBagian) + '</b></td><td class="r angka"><b>' + rp(tot.moscow) + '</b></td><td class="r angka"><b>' + rp(tot.tercatat) + '</b></td><td class="r angka"><b>' + rp(bonus) + '</b></td><td></td></tr>' +
       '</tbody></table></div></div>';
     if (gagal.length) h += '<div class="msg w">' + gagal.map(function (x) { return esc(x.toko) + ': ' + esc(x.pesan); }).join('<br>') + '</div>';
     var simpan = komisiIsian();
