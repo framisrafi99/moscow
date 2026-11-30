@@ -142,7 +142,7 @@
     payroll: {
       judul: 'PAYROLL', masuk: 'Payroll gaji staf', peran: ['manajemen', 'kendali_bisnis'],
       sembunyi: '.tidak-ada',
-      menu: [{ k: 'gaji', nm: 'Gaji staf', ik: 'uang', l: [] }, { k: 'slip', nm: 'PDF & kirim slip', ik: 'dok', panel: 'kgaji', pendek: 'Slip' }, { k: 'absensi', nm: 'Absensi staf', ik: 'riwayat', pendek: 'Absensi' }, { k: 'absen', nm: 'Hitung absensi', ik: 'dok', pendek: 'Hitung' }, { k: 'staf', nm: 'Data staf', ik: 'pelanggan', pendek: 'Staf' }],
+      menu: [{ k: 'gaji', nm: 'Gaji staf', ik: 'uang', l: [] }, { k: 'slip', nm: 'Langkah gajian', ik: 'dok', panel: 'kgaji', pendek: 'Gajian' }, { k: 'absensi', nm: 'Absensi staf', ik: 'riwayat', pendek: 'Absensi' }, { k: 'absen', nm: 'Hitung absensi', ik: 'dok', pendek: 'Hitung' }, { k: 'staf', nm: 'Data staf', ik: 'pelanggan', pendek: 'Staf' }],
       bawah: ['gaji', 'slip', 'absensi', 'absen', 'staf']
     }
   };

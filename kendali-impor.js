@@ -178,82 +178,260 @@
     if (window.ImporTg && aksi === 'setuju') window.ImporTg.pasang({ sb: sb, app: 'mike', wadah: el.querySelector('#kiBayar'), selesai: function () { muatAlur(el, sb); } });
   }
 
-  // ---------- Payroll (30 Nov 2026) ----------
-  // Ringkasan gaji bulan lalu & bulan ini + tombol ke aplikasi Payroll + kirim slip lewat WA per staf (gaji_data, SQL 235).
+  // ---------- Payroll (30 Nov 2026, SQL 235 / 238 / 239) ----------
+  // Satu halaman untuk Mike: Langkah gajian (cek otomatis) -> Isi gaji -> ACC -> Daftar transfer -> Kirim slip WA -> Data staf -> Riwayat.
+  // Periode bawaan: tanggal 1-24 = bulan lalu (gaji dibayar awal bulan), tanggal 25 ke atas = bulan ini.
+  var CSS_GJ = '.ki .lg{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #eef1f5}.ki .lg:first-of-type{border-top:0}' +
+    '.ki .lg .bl{flex:none;width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;background:#eef1f5;color:#5b6777}' +
+    '.ki .lg.ok .bl{background:#d9f2e1;color:#14532d}.ki .lg.kini .bl{background:#1a78a0;color:#fff}.ki .lg.kini{background:#f3f9fc;border-radius:10px;padding:8px}' +
+    '.ki .gjr{border-top:1px solid #eef1f5;padding:10px 0}.ki .gjr:first-of-type{border-top:0}' +
+    '.ki .gi{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:6px}.ki .gi label{font-size:11.5px;color:#5b6777;display:block}' +
+    '.ki .gi input,.ki .sf input,.ki .sf select{width:100%;box-sizing:border-box;padding:7px 8px;border:1px solid #cfd8e3;border-radius:8px;font:inherit;font-size:14px}' +
+    '.ki .gi input{text-align:right}.ki .gi input.ubah{border-color:#1a78a0;background:#f3f9fc}' +
+    '.ki .sf{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.ki .sf label{font-size:11.5px;color:#5b6777}' +
+    '.ki .pn{display:flex;align-items:center;gap:8px;margin-top:6px}.ki .pn b{flex:1;text-align:center;font-size:16px}.ki .pn button{padding:8px 12px;border:1px solid #cfd8e3;background:#fff;border-radius:9px;font:inherit;cursor:pointer}' +
+    '@media (max-width:560px){.ki .gi{grid-template-columns:1fr 1fr}.ki .sf{grid-template-columns:1fr}}';
+  function bulanKini() { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date()); } catch (e) { return new Date().toISOString().slice(0, 10); } }
+  function perGeser(p, k) { var y = +p.slice(0, 4), m = +p.slice(5, 7) + k; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } return y + '-' + ('0' + m).slice(-2); }
+  function perTarget() { var s = bulanKini(); return +s.slice(8, 10) >= 25 ? s.slice(0, 7) : perGeser(s.slice(0, 7), -1); }
+  var KEL_URUT = ['Direksi', 'Karyawan', 'Magang', 'DW'];
+  function urutKel(a, b) { var x = KEL_URUT.indexOf(a.kel), y = KEL_URUT.indexOf(b.kel); x = x < 0 ? 9 : x; y = y < 0 ? 9 : y; return x - y || String(a.n).localeCompare(String(b.n)); }
+  var n0 = function (v) { return Math.round(Number(v) || 0); };
+
   async function gaji(el, sb, opsi) {
     opsi = opsi || {};
-    css();
+    css(); if (!document.getElementById('kiCssGj')) { var s = document.createElement('style'); s.id = 'kiCssGj'; s.textContent = CSS_GJ; document.head.appendChild(s); }
+    var per = opsi.per || perTarget();
     el.innerHTML = '<div class="ki"><h2>Payroll</h2><div class="kc">Memuat…</div></div>';
-    var kini = new Date(), ini = kini.getFullYear() + '-' + ('0' + (kini.getMonth() + 1)).slice(-2), D;
-    try { D = await Promise.all([rpc(sb, 'gaji_data', { p_per: '' }), rpc(sb, 'gaji_data', { p_per: ini })]); }
-    catch (e) { el.innerHTML = '<div class="ki"><h2>Payroll</h2><div class="ms bad">Gagal memuat. Periksa internet lalu buka lagi menu ini.</div></div>'; return; }
-    var LBL = { Disetujui: ['ok', 'Disetujui · slip siap dikirim'], Menunggu: ['warn', 'Menunggu ACC'], Draft: ['', 'Draft, belum dikirim'], Ditolak: ['bad', 'Dikembalikan'], Kosong: ['', 'Belum diisi'] };
+    var R;
+    try {
+      R = await Promise.all([rpc(sb, 'gaji_data', { p_per: per }), rpc(sb, 'gaji_cek', { p_per: per }), rpc(sb, 'gaji_transfer_baca', { p_per: per }),
+        rpc(sb, 'gaji_staf_daftar').catch(function () { return null; }), rpc(sb, 'gaji_staf_riwayat_baca').catch(function () { return null; })]);
+    } catch (e) { el.innerHTML = '<div class="ki"><h2>Payroll</h2><div class="ms bad">Gagal memuat. Periksa internet lalu buka lagi menu ini.</div></div>'; return; }
+    var d = R[0] || {}, c = R[1] || {}, TFr = R[2] || {}, SF = R[3], RW = R[4];
+    if (d.ok === false || c.ok === false) { el.innerHTML = '<div class="ki"><h2>Payroll</h2><div class="ms bad">' + esc(d.pesan || c.pesan || 'Akses ditolak.') + '</div></div>'; return; }
+    var nmBl = d.nama || per, st = c.status || 'Kosong', ACC = st === 'Disetujui';
+    var rows = (d.rows || []).filter(function (x) { return !(ACC && x.baru); }).sort(urutKel);
+    var tf = {}; (TFr.rows || []).forEach(function (r) { tf[r.n] = r; });
+    var waS = {}; (c.wa || []).forEach(function (w) { waS[w.n] = w; });
+    var kirim = rows.filter(function (x) { return n0(x.thp) > 0; });
+    var nTf = kirim.filter(function (x) { return tf[x.n]; }).length, nWa = kirim.filter(function (x) { return waS[x.n]; }).length;
+    var LBL = { Disetujui: ['ok', 'Disetujui'], Menunggu: ['warn', 'Menunggu ACC'], Draft: ['', 'Draft'], Kosong: ['', 'Belum diisi'] };
+    var lb = LBL[st] || ['', st];
+
+    // 1) Langkah gajian
+    var dataOk = c.log > 0 && !(c.baru || []).length && !(c.gp0 || []).length;
+    var L = [
+      { ok: c.log > 0, t: 'Hitung absensi', k: c.log > 0 ? 'Lembur, telat, dan uang makan sudah masuk dari absen.' : 'Lembur, telat, dan uang makan dihitung dari absen staf.',
+        b: !ACC ? '<a class="lk" href="form.html?f=payroll#absen">Buka Hitung absensi</a>' : '' },
+      { ok: !!c.kenka, t: 'Bagi hasil Kenka', k: c.kenka ? esc(c.kenka.no) + ' sudah terbit. Bonus Jun ' + rp(c.kenka.junior) + ' dan Mike ' + rp(c.kenka.mike) + ' otomatis masuk.' :
+        'Belum terbit. Terbitkan di Master Data › Bagi hasil Kenka supaya bonus Jun dan Mike ikut masuk. Lakukan sebelum ACC.' },
+      { ok: dataOk, t: 'Periksa dan simpan data gaji', k: dataOk ? 'Data gaji semua staf aktif sudah tersimpan.' : (c.stop || []).map(esc).join(' ') || 'Isi di bagian "Isi gaji" di bawah, lalu tekan Simpan.' },
+      { ok: ACC, t: 'ACC gaji', k: ACC ? 'Sudah disetujui. Angka dikunci dan slip gaji sudah dibuat.' : 'Setelah ACC, angka dikunci dan slip gaji dibuat.' },
+      { ok: ACC && kirim.length > 0 && nTf >= kirim.length, t: 'Transfer gaji', k: nTf + ' dari ' + kirim.length + ' orang sudah ditransfer.' },
+      { ok: ACC && kirim.length > 0 && nWa >= kirim.length, t: 'Kirim slip lewat WA', k: nWa + ' dari ' + kirim.length + ' slip sudah dikirim.' }
+    ];
+    var kini = -1; L.forEach(function (x, i) { if (kini < 0 && !x.ok && !(i === 1 && ACC)) kini = i; });
     var h = '<div class="ki"><h2>Payroll</h2>' +
-      (opsi.diPayroll ? '<div class="kc">PDF laporan payroll dan kirim slip gaji ke staf lewat WA. Gaji diisi dan di-ACC di menu Gaji staf.</div>' :
-      '<div class="kt"><h3>Proses gaji</h3><div class="kc">Isi lembur, bonus, telat, dan kasbon; ubah gaji pokok di menu Data staf; lalu kirim dan ACC. Hitungannya mengikuti aplikasi Payroll.</div>' +
-      '<div class="g2"><button type="button" class="bt" data-gj="buka">Buka aplikasi Payroll</button></div></div>');
-    var sudah = {}, TF = {};
-    await Promise.all(D.map(async function (d) { if (!d || !d.per) return; try { var t = await rpc(sb, 'gaji_transfer_baca', { p_per: d.per }); TF[d.per] = {}; (t.rows || []).forEach(function (r) { TF[d.per][r.n] = r; }); } catch (e) { TF[d.per] = null; } }));
-    var perAkhir = D.map(function (d) { return (d && d.per) || ''; }).sort().pop();
-    D.forEach(function (d) {
-      if (!d || d.ok === false || sudah[d.per]) return; sudah[d.per] = 1;
-      var st = d.status || 'Kosong', l = LBL[st] || ['', st], rows = (d.rows || []).filter(function (x) { return !(st === 'Disetujui' && x.baru); }).sort(function (a, b) { return String(a.n).localeCompare(String(b.n)); });
-      h += '<div class="kt"><h3>Gaji ' + esc(d.nama || d.per) + ' <span class="chip ' + l[0] + '">' + esc(l[1]) + '</span></h3>' +
-        '<div class="kc">' + rows.length + ' orang · total THP ' + rp((d.total || {}).thp) + '</div>' +
-        '<div class="g2"><button type="button" class="bt" data-gpdf="' + esc(d.per) + '">Simpan PDF</button></div><div class="ms" data-gms="' + esc(d.per) + '" hidden></div>';
-      // Daftar transfer (30 Nov 2026): jumlah yang ditransfer ke tiap orang + centang "sudah ditransfer" (tersimpan di server, sama di semua HP).
-      var tf = TF[d.per] || {}, kirim = rows.filter(function (x) { return Math.round(Number(x.thp) || 0) > 0 && !(st === 'Disetujui' && x.baru); }), sdh = kirim.filter(function (x) { return tf[x.n]; });
-      var sisa = kirim.reduce(function (a, x) { return a + (tf[x.n] ? 0 : Math.round(Number(x.thp) || 0)); }, 0);
-      if (d.per === perAkhir) h += '<details class="tf"' + (st === 'Disetujui' && sdh.length < kirim.length ? ' open' : '') + ' style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Daftar transfer gaji · ' + sdh.length + ' / ' + kirim.length + ' sudah · sisa ' + rp(sisa) + '</summary>' +
-        (st !== 'Disetujui' ? '<div class="ms bad" style="margin-top:6px">Gaji bulan ini belum disetujui. Angka masih bisa berubah; transfer setelah ACC.</div>' : '') +
-        '<div class="kc" style="margin:6px 0">Centang setelah transfer berhasil. Tanda centang tersimpan dan terlihat di semua HP, supaya tidak ada yang ditransfer dua kali.</div>' +
-        ['Direksi', 'Karyawan', 'Magang'].concat(kirim.map(function (x) { return x.kel; })).filter(function (k, i, A) { return k && A.indexOf(k) === i; }).map(function (k) {
-          var rr = kirim.filter(function (x) { return x.kel === k; }); if (!rr.length) return '';
-          return '<div class="kc" style="margin-top:8px;font-weight:700">' + esc(k) + '</div>' + rr.map(function (x) {
-            var j = Math.round(Number(x.thp) || 0), t = tf[x.n];
-            return '<div class="row"><input type="checkbox" data-gtf="' + esc(d.per) + '" data-nm="' + esc(x.n) + '" data-j="' + j + '"' + (t ? ' checked' : '') + '><div class="n"><b>' + esc(x.n) + '</b><div class="kc">' + esc(x.div || '') + (t ? ' · ditransfer ' + esc(t.w) + ' oleh ' + esc(t.o) : '') + '</div></div>' +
-              '<b class="angka" style="white-space:nowrap' + (t ? ';text-decoration:line-through;color:#5b6777' : '') + '">' + rp(j) + '</b> <button type="button" class="lk" data-salin="' + j + '">Salin</button></div>';
+      '<div class="pn"><button type="button" data-gper="-1">‹</button><b>Gaji ' + esc(nmBl) + ' <span class="chip ' + lb[0] + '">' + esc(lb[1]) + '</span></b><button type="button" data-gper="1">›</button></div>' +
+      '<div class="kt"><h3>Langkah gajian ' + esc(nmBl) + '</h3>' + (kini < 0 ? '<div class="ms ok">Semua langkah gajian ' + esc(nmBl) + ' sudah selesai.</div>' : '') +
+      L.map(function (x, i) {
+        var lewat = i === 1 && ACC && !x.ok;
+        return '<div class="lg' + (x.ok ? ' ok' : '') + (i === kini ? ' kini' : '') + '"><span class="bl">' + (x.ok ? '✓' : i + 1) + '</span><div class="n"><b>' + x.t + '</b>' +
+          (i === kini ? ' <span class="chip warn">Sekarang</span>' : '') + (lewat ? ' <span class="chip">Dilewati</span>' : '') + '<div class="kc">' + x.k + '</div>' + (x.b ? '<div style="margin-top:4px">' + x.b + '</div>' : '') + '</div></div>';
+      }).join('') +
+      ((c.warn || []).length ? '<div class="ms" style="background:#fff4e5;color:#8a3d00">Perlu dicek: ' + c.warn.map(esc).join(' ') + '</div>' : '') +
+      '<div class="g2"><button type="button" class="bt" data-gpdf="1" style="background:#fff;color:#1a78a0;border:1px solid #1a78a0">Simpan PDF laporan</button>' +
+      (ACC ? '<button type="button" class="bt no" data-gbuka="1">Buka kembali (koreksi)</button>' : '<span></span>') + '</div><div class="ms" id="gjMs" hidden></div></div>';
+
+    // 2) Isi gaji (selama belum ACC)
+    if (!ACC) {
+      h += '<div class="kt"><h3>Isi gaji ' + esc(nmBl) + '</h3><div class="kc">Ubah angka yang perlu, lalu tekan <b>Simpan data gaji</b>. Gaji pokok di sini hanya untuk bulan ini; untuk mengubah gaji tetap, pakai <b>Data staf</b> di bawah. ' +
+        'Uang makan dan BPJS mengikuti data staf dan absensi.</div>' +
+        KEL_URUT.concat(rows.map(function (x) { return x.kel; })).filter(function (k, i, A) { return k && A.indexOf(k) === i; }).map(function (k) {
+          var rr = rows.filter(function (x) { return x.kel === k; }); if (!rr.length) return '';
+          return '<div class="kc" style="margin-top:10px;font-weight:700;color:#1c2430">' + esc(k) + '</div>' + rr.map(function (x) {
+            var inp = function (f, nm, v) { return '<div><label>' + nm + '</label><input type="number" inputmode="numeric" min="0" step="1000" data-f="' + f + '" value="' + n0(v) + '"></div>'; };
+            return '<div class="gjr" data-n="' + esc(x.n) + '" data-um="' + n0(x.um) + '" data-bk="' + n0(x.bk) + '" data-bp="' + n0(x.bp) + '"><b>' + esc(x.n) + '</b> <span class="kc">' + esc(x.div || '') + '</span>' +
+              (x.baru ? ' <span class="chip warn">belum disimpan</span>' : '') +
+              '<div class="gi">' + inp('gpu', 'Gaji pokok', x.gp) + inp('lb', 'Lembur', x.lb) + inp('bn', 'Bonus', x.bn) + inp('tl', 'Telat / alpa', x.tl) + inp('ks', 'Kasbon', x.ks) + '</div>' +
+              '<div class="kc" style="margin-top:4px">Uang makan ' + rp(x.um) + ' · BPJS ' + rp(x.bk) + ' · <b style="color:#1c2430">Diterima <span data-thp>' + rp(x.thp) + '</span></b></div>' +
+              '<input class="tx" data-f="cat" placeholder="Catatan (boleh kosong)" value="' + esc(x.cat || '') + '"></div>';
           }).join('');
         }).join('') +
-        '<div class="row"><div class="n"><b>Total transfer</b></div><b>' + rp(kirim.reduce(function (a, x) { return a + Math.round(Number(x.thp) || 0); }, 0)) + '</b></div><div class="ms" data-gtms="' + esc(d.per) + '" hidden></div></details>';
-      if (st === 'Disetujui') {
-        h += '<div class="kc" style="margin-top:6px">Tekan "Kirim WA" per staf: WA terbuka dengan pesan dan link slip, tinggal tekan kirim.</div>' + rows.map(function (x) {
-          var pesan = 'Halo ' + x.n + ', berikut slip gaji ' + (d.nama || d.per) + ' dari Moscow Supplies: ' + x.slip;
-          return '<div class="row"><div class="n"><b>' + esc(x.n) + '</b><div class="kc">' + esc(x.div || '') + ' · THP ' + rp(x.thp) + '</div></div>' +
-            (x.slip ? (x.wa ? '<a class="bt" style="text-decoration:none;padding:8px 12px" target="_blank" rel="noopener" href="https://wa.me/' + esc(x.wa) + '?text=' + encodeURIComponent(pesan) + '">Kirim WA</a>' : '<span class="chip warn">No. WA kosong</span>') +
+        '<div class="row"><div class="n"><b>Total diterima semua staf</b></div><b id="gjTot">' + rp(rows.reduce(function (a, x) { return a + n0(x.thp); }, 0)) + '</b></div>' +
+        '<div class="g2"><button type="button" class="bt" data-gsim="1" style="background:#fff;color:#1a78a0;border:1px solid #1a78a0">Simpan data gaji</button>' +
+        '<button type="button" class="bt" data-gacc="1">Simpan &amp; ACC gaji</button></div><div class="ms" id="gjMs2" hidden></div></div>';
+    }
+
+    // 3) Daftar transfer
+    if (kirim.length) {
+      var sisa = kirim.reduce(function (a, x) { return a + (tf[x.n] ? 0 : n0(x.thp)); }, 0);
+      h += '<details class="kt"' + (ACC && nTf < kirim.length ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700;font-size:15.5px">Daftar transfer gaji · ' + nTf + ' / ' + kirim.length + ' sudah · sisa ' + rp(sisa) + '</summary>' +
+        (!ACC ? '<div class="ms bad">Gaji ' + esc(nmBl) + ' belum di-ACC. Angka masih bisa berubah; transfer setelah ACC.</div>' : '') +
+        '<div class="kc" style="margin:6px 0">Centang setelah transfer berhasil. Tanda centang tersimpan dan terlihat di semua HP, supaya tidak ada yang ditransfer dua kali.</div>' +
+        KEL_URUT.concat(kirim.map(function (x) { return x.kel; })).filter(function (k, i, A) { return k && A.indexOf(k) === i; }).map(function (k) {
+          var rr = kirim.filter(function (x) { return x.kel === k; }); if (!rr.length) return '';
+          return '<div class="kc" style="margin-top:8px;font-weight:700">' + esc(k) + '</div>' + rr.map(function (x) {
+            var j = n0(x.thp), t = tf[x.n];
+            return '<div class="row"><input type="checkbox" data-gtf="1" data-nm="' + esc(x.n) + '" data-j="' + j + '"' + (t ? ' checked' : '') + (ACC ? '' : ' disabled') + '><div class="n"><b>' + esc(x.n) + '</b><div class="kc">' + esc(x.div || '') + (t ? ' · ditransfer ' + esc(t.w) + ' oleh ' + esc(t.o) : '') + '</div></div>' +
+              '<b style="white-space:nowrap' + (t ? ';text-decoration:line-through;color:#5b6777' : '') + '">' + rp(j) + '</b> <button type="button" class="lk" data-salin="' + j + '">Salin</button></div>';
+          }).join('');
+        }).join('') +
+        '<div class="row"><div class="n"><b>Total transfer</b></div><b>' + rp(kirim.reduce(function (a, x) { return a + n0(x.thp); }, 0)) + '</b></div><div class="ms" id="gjTfMs" hidden></div></details>';
+    }
+
+    // 4) Kirim slip WA
+    if (ACC) {
+      h += '<details class="kt"' + (nWa < kirim.length ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700;font-size:15.5px">Kirim slip gaji lewat WA · ' + nWa + ' / ' + kirim.length + ' terkirim</summary>' +
+        '<div class="kc" style="margin:6px 0">Tekan "Kirim WA": WA terbuka dengan pesan dan link slip, tinggal tekan kirim. Yang sudah ditekan diberi tanda.</div>' + kirim.map(function (x) {
+          var pesan = 'Halo ' + x.n + ', berikut slip gaji ' + nmBl + ' dari Moscow Supplies: ' + x.slip, w = waS[x.n];
+          return '<div class="row"><div class="n"><b>' + esc(x.n) + '</b><div class="kc">' + esc(x.div || '') + ' · ' + rp(x.thp) + (w ? ' · <span style="color:#14532d">✓ dikirim ' + esc(w.w) + '</span>' : '') + '</div></div>' +
+            (x.slip ? (x.wa ? '<a class="bt" data-gwa="' + esc(x.n) + '" style="text-decoration:none;padding:8px 12px' + (w ? ';background:#5b6777' : '') + '" target="_blank" rel="noopener" href="https://wa.me/' + esc(x.wa) + '?text=' + encodeURIComponent(pesan) + '">' + (w ? 'Kirim lagi' : 'Kirim WA') + '</a>' : '<span class="chip warn">No. WA kosong</span>') +
               ' <a class="lk" target="_blank" rel="noopener" href="' + esc(x.slip) + '">Slip</a>' : '<span class="chip">Slip belum ada</span>') + '</div>';
-        }).join('');
-      } else h += '<div class="kc" style="margin-top:6px">Slip baru bisa dikirim setelah gaji bulan ini di-ACC di aplikasi Payroll.</div>';
-      h += '</div>';
-    });
-    var RW = null; try { RW = await rpc(sb, 'gaji_staf_riwayat_baca'); } catch (e) { RW = null; }
+        }).join('') + '</details>';
+    }
+
+    // 5) Data staf
+    if (SF && SF.ok) {
+      var sr = SF.rows || [], akt = sr.filter(function (x) { return x.aktif; });
+      var opsiKel = function (v) { return ['Karyawan', 'Magang', 'Direksi', 'DW'].map(function (k) { return '<option' + (k === v ? ' selected' : '') + '>' + k + '</option>'; }).join(''); };
+      var form = function (x, baru) {
+        x = x || {};
+        return '<div class="sf" data-sf="' + (baru ? '' : esc(x.n)) + '">' + (baru ? '<div style="grid-column:1/-1"><label>Nama lengkap</label><input data-s="nama"></div>' : '') +
+          '<div><label>Jabatan</label><input data-s="divisi" value="' + esc(x.div || '') + '"></div><div><label>Kelompok</label><select data-s="kelompok">' + opsiKel(x.kel || 'Karyawan') + '</select></div>' +
+          '<div><label>Gaji pokok per bulan</label><input type="number" inputmode="numeric" min="0" step="50000" data-s="gp" value="' + (baru ? '' : n0(x.gp)) + '"></div>' +
+          '<div><label>Uang makan per bulan</label><input type="number" inputmode="numeric" min="0" step="10000" data-s="um" value="' + (baru ? '0' : n0(x.um)) + '"></div>' +
+          '<div><label>BPJS dipotong dari gaji</label><input type="number" inputmode="numeric" min="0" data-s="bk" value="' + (baru ? '0' : n0(x.bk)) + '"></div>' +
+          '<div><label>BPJS ditanggung PT</label><input type="number" inputmode="numeric" min="0" data-s="bp" value="' + (baru ? '0' : n0(x.bp)) + '"></div>' +
+          '<div style="grid-column:1/-1"><label>Nomor WA (contoh 0812…)</label><input inputmode="tel" data-s="wa" value="' + esc(x.wa || '') + '"></div>' +
+          '<div style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="bt" data-ssim="' + (baru ? 'tambah' : 'ubah') + '">' + (baru ? 'Tambah staf' : 'Simpan perubahan') + '</button>' +
+          (baru ? '' : x.aktif ? '<button type="button" class="bt no" data-sres="1">Resign / berhenti</button>' : '<button type="button" class="bt" data-sakt="1" style="background:#14532d">Aktifkan lagi</button>') + '</div></div>';
+      };
+      h += '<details class="kt"><summary style="cursor:pointer;font-weight:700;font-size:15.5px">Data staf · ' + akt.length + ' aktif</summary>' +
+        '<div class="kc" style="margin:6px 0">Ubah gaji pokok tetap, jabatan, BPJS, dan nomor WA; tambah staf baru; atau tandai staf yang resign. Staf yang resign tidak dihapus, riwayat gajinya tetap tersimpan untuk pajak. ' +
+        'Staf baru juga perlu didaftarkan di <a class="lk" href="form.html?f=payroll#absensi">Absensi staf</a> supaya absennya terhitung.</div>' +
+        '<details style="margin:8px 0"><summary class="lk" style="cursor:pointer">+ Tambah staf baru</summary>' + form(null, true) + '</details>' +
+        sr.map(function (x) {
+          return '<details class="row" style="display:block"><summary style="cursor:pointer;list-style:none"><b>' + esc(x.n) + '</b> ' + (x.aktif ? '' : '<span class="chip">resign</span> ') +
+            '<span class="kc">' + esc(x.div || '') + ' · ' + esc(x.kel || '') + ' · ' + rp(x.gp) + (x.aktif && !x.wa ? ' · <span style="color:#8a3d00">WA kosong</span>' : '') + '</span> <span class="lk">Ubah</span></summary>' + form(x, false) + '</details>';
+        }).join('') + '<div class="ms" id="gjSfMs" hidden></div></details>';
+    }
+
+    // 6) Riwayat perubahan
     var NK = { gaji_pokok: 'Gaji pokok', uang_makan: 'Uang makan', bpjs_karyawan: 'BPJS karyawan', bpjs_ditanggung_pt: 'BPJS ditanggung PT', divisi: 'Jabatan', kelompok: 'Kelompok', aktif: 'Aktif' };
     var angka = function (k, v) { return /^(gaji_pokok|uang_makan|bpjs)/.test(k) && v != null && v !== '' ? rp(v) : esc(v == null ? '-' : v); };
-    if (RW && RW.ok) h += '<div class="kt"><h3>Riwayat perubahan data gaji</h3><div class="kc">Setiap perubahan gaji pokok, uang makan, BPJS, jabatan, dan status staf tercatat otomatis.</div>' +
-      (RW.rows.length ? RW.rows.map(function (r) { return '<div class="row"><div class="n"><b>' + esc(r.n) + '</b> · ' + esc(NK[r.k] || r.k) + ': ' + angka(r.k, r.a) + ' → <b>' + angka(r.k, r.b) + '</b><div class="kc">' + esc(r.w) + ' · oleh ' + esc(r.o) + '</div></div></div>'; }).join('') : '<div class="kc">Belum ada perubahan.</div>') + '</div>';
-    el.innerHTML = h + '<div class="kc" style="margin-top:12px">Nomor WA staf diisi di aplikasi Payroll › Data staf.</div></div>';
-    var DATA = {}; D.forEach(function (d) { if (d && d.per) DATA[d.per] = d; });
+    if (RW && RW.ok) h += '<details class="kt"><summary style="cursor:pointer;font-weight:700;font-size:15.5px">Riwayat perubahan data staf</summary><div class="kc" style="margin:6px 0">Setiap perubahan gaji pokok, uang makan, BPJS, jabatan, dan status staf tercatat otomatis.</div>' +
+      (RW.rows.length ? RW.rows.map(function (r) { return '<div class="row"><div class="n"><b>' + esc(r.n) + '</b> · ' + esc(NK[r.k] || r.k) + ': ' + angka(r.k, r.a) + ' → <b>' + angka(r.k, r.b) + '</b><div class="kc">' + esc(r.w) + ' · oleh ' + esc(r.o) + '</div></div></div>'; }).join('') : '<div class="kc">Belum ada perubahan.</div>') + '</details>';
+    el.innerHTML = h + '</div>';
+
+    // ---------- aksi ----------
+    var ulang = function () { return gaji(el, sb, Object.assign({}, opsi, { per: per })); };
+    var pesan = function (id, t, ok) { var m = el.querySelector('#' + id); if (!m) return; m.hidden = false; m.className = 'ms ' + (ok ? 'ok' : 'bad'); m.textContent = t; m.scrollIntoView({ block: 'nearest' }); };
+    var kotor = false;
+    var hitung = function () {
+      var tot = 0;
+      el.querySelectorAll('.gjr').forEach(function (r) {
+        var g = function (f) { var i = r.querySelector('[data-f="' + f + '"]'); return i ? n0(i.value) : 0; };
+        var t = g('gpu') + n0(r.dataset.um) + g('lb') + g('bn') - n0(r.dataset.bk) - g('tl') - g('ks');
+        r.querySelector('[data-thp]').textContent = rp(t); r.querySelector('[data-thp]').style.color = t < 0 ? '#b3261e' : ''; tot += t;
+      });
+      var T = el.querySelector('#gjTot'); if (T) T.textContent = rp(tot);
+    };
+    el.oninput = function (e) { if (e.target.closest('.gjr')) { kotor = true; e.target.classList.add('ubah'); hitung(); } };
+    var sibuk = false;
+    var simpan = async function () {
+      var items = [], salah = '';
+      el.querySelectorAll('.gjr').forEach(function (r) {
+        var g = function (f) { var i = r.querySelector('[data-f="' + f + '"]'); return i ? n0(i.value) : 0; };
+        var it = { n: r.dataset.n, gpu: g('gpu'), um: n0(r.dataset.um), lb: g('lb'), bn: g('bn'), bk: n0(r.dataset.bk), bp: n0(r.dataset.bp), tl: g('tl'), ks: g('ks'),
+          cat: (r.querySelector('[data-f="cat"]') || {}).value || '' };
+        if (it.gpu + it.um + it.lb + it.bn - it.bk - it.tl - it.ks < 0) salah = salah || it.n;
+        items.push(it);
+      });
+      if (salah) throw new Error('Gaji ' + salah + ' jadi minus. Periksa kasbon atau potongannya.');
+      var r = await rpc(sb, 'gaji_simpan', { p_per: per, p_oleh: '', p_kirim: false, p_yakin: true, p_tarik: false, p_items: items,
+        p_token: 'kb-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) });
+      if (!r || !r.ok) throw new Error((r && r.pesan) || 'Gagal menyimpan.');
+      kotor = false; return r;
+    };
+    var acc = async function (tanpaKenka) {
+      var r = await rpc(sb, 'gaji_putus', { p_per: per, p_aksi: 'setuju', p_catatan: tanpaKenka ? 'ACC tanpa bonus Kenka' : '' });
+      return r || {};
+    };
     el.onclick = async function (e) {
-      if (e.target.closest('[data-gj="buka"]')) { location.href = 'form.html?f=payroll'; return; }
-      var sl = e.target.closest('[data-salin]');
-      if (sl) { var v = sl.getAttribute('data-salin'); try { await navigator.clipboard.writeText(v); sl.textContent = 'Tersalin'; } catch (er) { prompt('Salin angka ini:', v); } setTimeout(function () { sl.textContent = 'Salin'; }, 1500); return; }
-      var cb = e.target.closest('[data-gtf]');
-      if (cb) {
-        var per = cb.getAttribute('data-gtf'), nm = cb.getAttribute('data-nm'), j = Number(cb.getAttribute('data-j')), on = cb.checked, m = el.querySelector('[data-gtms="' + per + '"]');
-        if (on && !confirm('Tandai gaji ' + nm + ' ' + rp(j) + ' SUDAH ditransfer?')) { cb.checked = false; return; }
-        if (!on && !confirm('Batalkan tanda transfer ' + nm + '?')) { cb.checked = true; return; }
-        cb.disabled = true;
-        try { var r = await rpc(sb, 'gaji_transfer_tandai', { p_per: per, p_nama: nm, p_jumlah: j, p_sudah: on }); if (!r || !r.ok) throw new Error((r && r.pesan) || 'gagal'); gaji(el, sb, opsi); }
-        catch (er) { cb.checked = !on; cb.disabled = false; m.hidden = false; m.className = 'ms bad'; m.textContent = 'Gagal menyimpan: ' + er.message; }
+      var t;
+      if ((t = e.target.closest('[data-gper]'))) { opsi.per = perGeser(per, +t.getAttribute('data-gper')); gaji(el, sb, opsi); return; }
+      if ((t = e.target.closest('[data-salin]'))) { var v = t.getAttribute('data-salin'); try { await navigator.clipboard.writeText(v); t.textContent = 'Tersalin'; } catch (er) { prompt('Salin angka ini:', v); } setTimeout(function () { t.textContent = 'Salin'; }, 1500); return; }
+      if ((t = e.target.closest('[data-gwa]'))) { rpc(sb, 'gaji_wa_tandai', { p_per: per, p_nama: t.getAttribute('data-gwa') }).then(function () { setTimeout(ulang, 1500); }).catch(function () { }); return; }
+      if ((t = e.target.closest('[data-gtf]'))) {
+        var nm = t.getAttribute('data-nm'), j = Number(t.getAttribute('data-j')), on = t.checked;
+        if (on && !confirm('Tandai gaji ' + nm + ' ' + rp(j) + ' SUDAH ditransfer?')) { t.checked = false; return; }
+        if (!on && !confirm('Batalkan tanda transfer ' + nm + '?')) { t.checked = true; return; }
+        t.disabled = true;
+        try { var r = await rpc(sb, 'gaji_transfer_tandai', { p_per: per, p_nama: nm, p_jumlah: j, p_sudah: on }); if (!r || !r.ok) throw new Error((r && r.pesan) || 'gagal'); ulang(); }
+        catch (er) { t.checked = !on; t.disabled = false; pesan('gjTfMs', 'Gagal menyimpan: ' + er.message); }
         return;
       }
-      var b = e.target.closest('[data-gpdf]'); if (!b || b.disabled) return;
-      var per = b.getAttribute('data-gpdf'), ms = el.querySelector('[data-gms="' + per + '"]');
-      b.disabled = true; b.textContent = 'Membuat PDF…';
-      try { await pdfGaji(DATA[per]); ms.hidden = true; }
-      catch (er) { ms.hidden = false; ms.className = 'ms bad'; ms.textContent = 'PDF gagal dibuat: ' + (er && er.message || er) + '. Periksa internet lalu coba lagi.'; }
-      b.disabled = false; b.textContent = 'Simpan PDF';
+      if (sibuk) return;
+      if ((t = e.target.closest('[data-gpdf]'))) {
+        sibuk = true; t.disabled = true; t.textContent = 'Membuat PDF…';
+        try { await pdfGaji(d); } catch (er) { pesan('gjMs', 'PDF gagal dibuat: ' + (er && er.message || er) + '. Periksa internet lalu coba lagi.'); }
+        sibuk = false; t.disabled = false; t.textContent = 'Simpan PDF laporan'; return;
+      }
+      if ((t = e.target.closest('[data-gsim]'))) {
+        if (!c.log && !confirm('Absensi ' + nmBl + ' belum dihitung, jadi lembur dan telat masih 0. Simpan tetap?')) return;
+        sibuk = true; t.disabled = true; t.textContent = 'Menyimpan…';
+        try { var r1 = await simpan(); pesan('gjMs2', r1.pesan, true); setTimeout(ulang, 1200); }
+        catch (er) { pesan('gjMs2', er.message); t.disabled = false; t.textContent = 'Simpan data gaji'; }
+        sibuk = false; return;
+      }
+      if ((t = e.target.closest('[data-gacc]'))) {
+        if (!c.log && !confirm('Absensi ' + nmBl + ' belum dihitung, jadi lembur dan telat masih 0. Lanjut?')) return;
+        var tot = el.querySelector('#gjTot') ? el.querySelector('#gjTot').textContent : '';
+        if (!confirm('ACC gaji ' + nmBl + '? Total diterima semua staf ' + tot + '. Setelah ACC angka dikunci dan slip gaji dibuat.')) return;
+        sibuk = true; t.disabled = true; t.textContent = 'Memproses…';
+        try {
+          await simpan();
+          var r2 = await acc(false);
+          if (!r2.ok && r2.kenka) {
+            if (confirm(r2.pesan + '\n\nTekan OK untuk ACC TANPA bonus Kenka. Tekan Batal untuk menerbitkan bagi hasil Kenka dulu.')) r2 = await acc(true);
+            else { pesan('gjMs2', 'Belum di-ACC. Terbitkan bagi hasil Kenka dulu, lalu tekan Simpan & ACC lagi.'); sibuk = false; t.disabled = false; t.textContent = 'Simpan & ACC gaji'; return; }
+          }
+          if (!r2.ok) throw new Error(r2.pesan || 'ACC gagal.');
+          pesan('gjMs2', r2.pesan, true); setTimeout(ulang, 1500);
+        } catch (er) { pesan('gjMs2', er.message); t.disabled = false; t.textContent = 'Simpan & ACC gaji'; }
+        sibuk = false; return;
+      }
+      if ((t = e.target.closest('[data-gbuka]'))) {
+        var al = prompt('Buka kembali gaji ' + nmBl + ' untuk dikoreksi?\nSlip yang sudah dikirim jadi tidak berlaku dan harus dikirim ulang setelah ACC lagi.\n\nTulis alasannya:');
+        if (al == null) return; if (al.trim().length < 3) { pesan('gjMs', 'Tulis alasan membuka kembali (minimal 3 huruf).'); return; }
+        sibuk = true; t.disabled = true;
+        try { var r3 = await rpc(sb, 'gaji_putus', { p_per: per, p_aksi: 'buka', p_catatan: al.trim() }); if (!r3 || !r3.ok) throw new Error((r3 && r3.pesan) || 'Gagal.'); pesan('gjMs', r3.pesan, true); setTimeout(ulang, 1200); }
+        catch (er) { pesan('gjMs', er.message); t.disabled = false; }
+        sibuk = false; return;
+      }
+      var sf = e.target.closest('[data-sf]');
+      if (sf && (t = e.target.closest('[data-ssim],[data-sres],[data-sakt]'))) {
+        var g = function (k) { var i = sf.querySelector('[data-s="' + k + '"]'); return i ? String(i.value || '').trim() : ''; };
+        var p, nama = sf.getAttribute('data-sf') || g('nama');
+        if (t.hasAttribute('data-sres')) {
+          var tg = prompt('Tandai ' + nama + ' resign / berhenti.\nData dan riwayat gajinya tetap tersimpan.\n\nTanggal terakhir kerja (contoh 31 Okt 2026):');
+          if (tg == null) return; p = { aksi: 'resign', nama: nama, tanggal: tg.trim() };
+        } else if (t.hasAttribute('data-sakt')) {
+          if (!confirm('Aktifkan lagi ' + nama + '?')) return; p = { aksi: 'aktif', nama: nama };
+        } else {
+          p = { aksi: t.getAttribute('data-ssim'), nama: nama, divisi: g('divisi'), kelompok: g('kelompok'), gp: g('gp'), um: g('um'), bk: g('bk'), bp: g('bp'), wa: g('wa') };
+          if (p.aksi === 'tambah' && (!p.nama || !p.divisi || p.gp === '')) { pesan('gjSfMs', 'Isi nama, jabatan, dan gaji pokok staf baru.'); return; }
+          if (p.aksi === 'ubah' && !confirm('Simpan perubahan data ' + nama + '?')) return;
+        }
+        sibuk = true; t.disabled = true;
+        try { var r4 = await rpc(sb, 'gaji_staf_ubah', { p: p }); if (!r4 || !r4.ok) throw new Error((r4 && r4.pesan) || 'Gagal.'); alert(r4.pesan); ulang(); }
+        catch (er) { pesan('gjSfMs', er.message); t.disabled = false; }
+        sibuk = false; return;
+      }
     };
+    window.onbeforeunload = function () { return kotor ? 'Ada perubahan gaji yang belum disimpan.' : undefined; };
   }
 
   // PDF laporan payroll resmi (logo, kop PT, per kelompok, tanda tangan). Pola sama dengan ajuan-pdf.js (jsPDF + autoTable).
