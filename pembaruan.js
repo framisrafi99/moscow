@@ -40,7 +40,7 @@
 
   async function muat() {
     var sb = window.Moscow && window.Moscow.sb; if (!sb) return;
-    var r = await sb.from('app_pembaruan').select('id,waktu,aplikasi,judul,isi').overlaps('aplikasi', [S.app, 'semua']).order('id', { ascending: false }).limit(60);
+    var r = await sb.from('app_pembaruan').select('id,waktu,aplikasi,judul,isi').overlaps('aplikasi', [S.app, 'semua'].concat(S.ekstra ? (S.ekstra() || []) : [])).order('id', { ascending: false }).limit(60);
     if (r.error) return;
     S.list = r.data || [];
     perbarui();
@@ -109,8 +109,10 @@
   }
 
   window.Pembaruan = {
-    pasang: async function (app, peran) {
-      S.app = app || ''; S.peran = peran || ''; if (!S.app) return;
+    muatUlang: function () { if (S.app) muat().catch(function () { }); },
+    // ekstra (30 Nov 2026): fungsi yang mengembalikan kunci tambahan, mis. ['toko:Consignment Sidoarjo'] untuk pembaruan khusus satu toko.
+    pasang: async function (app, peran, ekstra) {
+      S.app = app || ''; S.peran = peran || ''; S.ekstra = typeof ekstra === 'function' ? ekstra : null; if (!S.app) return;
       gaya(); S.baca = ambilBaca();
       pasangLembar();
       var nav = document.querySelector('#mSide nav');

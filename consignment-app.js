@@ -700,6 +700,7 @@
   }
 
   function pilihToko() {
+    if (window.Pembaruan && window.Pembaruan.muatUlang) window.Pembaruan.muatUlang();
     var el = $('mAksi'); if (!el) return;
     if (C.peran !== 'manajemen' || C.daftar.length < 2) { el.innerHTML = '<span class="tg" style="font-weight:700;color:var(--abu)">' + esc(C.toko) + '</span>'; return; }
     el.innerHTML = '<label class="sr" for="pilihToko" style="position:absolute;left:-9999px">Toko</label><select id="pilihToko">' +
@@ -747,7 +748,7 @@
     },
     siap: function (ctx) {
       C.peran = ctx.peran; C.nama = '';
-      if (window.Pembaruan) setTimeout(function () { window.Pembaruan.pasang('toko', ctx.peran); }, 300);
+      if (window.Pembaruan) setTimeout(function () { window.Pembaruan.pasang('toko', ctx.peran, function () { return C.toko ? ['toko:' + C.toko] : []; }); }, 300);
       if (ctx.peran === 'manajemen') {
         try { C.toko = TOKO_URL || localStorage.getItem('tokoPilihan') || ''; if (TOKO_URL) localStorage.setItem('tokoPilihan', TOKO_URL); } catch (x) { C.toko = TOKO_URL; }
         var nav = document.querySelector('#mSide nav');
