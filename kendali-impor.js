@@ -197,7 +197,7 @@
     var perAkhir = D.map(function (d) { return (d && d.per) || ''; }).sort().pop();
     D.forEach(function (d) {
       if (!d || d.ok === false || sudah[d.per]) return; sudah[d.per] = 1;
-      var st = d.status || 'Kosong', l = LBL[st] || ['', st], rows = (d.rows || []).slice().sort(function (a, b) { return String(a.n).localeCompare(String(b.n)); });
+      var st = d.status || 'Kosong', l = LBL[st] || ['', st], rows = (d.rows || []).filter(function (x) { return !(st === 'Disetujui' && x.baru); }).sort(function (a, b) { return String(a.n).localeCompare(String(b.n)); });
       h += '<div class="kt"><h3>Gaji ' + esc(d.nama || d.per) + ' <span class="chip ' + l[0] + '">' + esc(l[1]) + '</span></h3>' +
         '<div class="kc">' + rows.length + ' orang · total THP ' + rp((d.total || {}).thp) + '</div>' +
         '<div class="g2"><button type="button" class="bt" data-gpdf="' + esc(d.per) + '">Simpan PDF</button></div><div class="ms" data-gms="' + esc(d.per) + '" hidden></div>';
@@ -281,7 +281,7 @@
     doc.setFontSize(9.5); doc.setTextColor(15, 27, 42);
     doc.setFont('helvetica', 'bold'); doc.text('Periode: ' + (d.nama || d.per), L, 35.5);
     doc.text('Status: ' + (final ? 'Disetujui' : st.toUpperCase() + ' (belum final)'), L + 90, 35.5);
-    var KEL = ['Direksi', 'Karyawan', 'Magang'], rows = (d.rows || []).slice(), body = [], T = { gp: 0, um: 0, lb: 0, bn: 0, br: 0, bk: 0, tl: 0, ks: 0, thp: 0, bp: 0 }, no = 0;
+    var KEL = ['Direksi', 'Karyawan', 'Magang'], rows = (d.rows || []).filter(function (x) { return !(final && x.baru); }), body = [], T = { gp: 0, um: 0, lb: 0, bn: 0, br: 0, bk: 0, tl: 0, ks: 0, thp: 0, bp: 0 }, no = 0;
     rows.forEach(function (x) { if (KEL.indexOf(x.kel) < 0) KEL.push(x.kel || 'Lainnya'); });
     KEL.forEach(function (k) {
       var rr = rows.filter(function (x) { return (x.kel || 'Lainnya') === k; }).sort(function (a, b) { return String(a.n).localeCompare(String(b.n)); });
