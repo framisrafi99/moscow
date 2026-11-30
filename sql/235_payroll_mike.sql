@@ -14,3 +14,9 @@ do $$ declare f text; d text; begin
     execute d;
   end loop;
 end $$;
+-- 30 Nov 2026 (lanjutan): halaman aplikasi Payroll (halaman_baca 'payroll') juga untuk kendali_bisnis.
+do $$ declare d text; begin
+  d := pg_get_functiondef('public.halaman_baca'::regproc);
+  d := replace(d, $x$when 'payroll' then array['manajemen']$x$, $x$when 'payroll' then array['manajemen', 'kendali_bisnis']$x$);
+  execute d;
+end $$;
