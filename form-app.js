@@ -142,8 +142,8 @@
     payroll: {
       judul: 'PAYROLL', masuk: 'Payroll gaji staf', peran: ['manajemen', 'kendali_bisnis'],
       sembunyi: '.tidak-ada',
-      menu: [{ k: 'gaji', nm: 'Gaji staf', ik: 'uang', l: [] }, { k: 'absensi', nm: 'Absensi staf', ik: 'riwayat', pendek: 'Absensi' }, { k: 'absen', nm: 'Hitung absensi', ik: 'dok', pendek: 'Hitung' }, { k: 'staf', nm: 'Data staf', ik: 'pelanggan', pendek: 'Staf' }],
-      bawah: ['gaji', 'absensi', 'absen', 'staf']
+      menu: [{ k: 'gaji', nm: 'Gaji staf', ik: 'uang', l: [] }, { k: 'slip', nm: 'PDF & kirim slip', ik: 'dok', panel: 'kgaji', pendek: 'Slip' }, { k: 'absensi', nm: 'Absensi staf', ik: 'riwayat', pendek: 'Absensi' }, { k: 'absen', nm: 'Hitung absensi', ik: 'dok', pendek: 'Hitung' }, { k: 'staf', nm: 'Data staf', ik: 'pelanggan', pendek: 'Staf' }],
+      bawah: ['gaji', 'slip', 'absensi', 'absen', 'staf']
     }
   };
 
@@ -1314,7 +1314,7 @@
       if (window.ProdukGU) ProdukGU.gambar(el, M.sb, { nama: C.nama });
     } else if (mm && mm.panel === 'kgaji') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
-      if (window.KendaliImpor) KendaliImpor.gaji(el, M.sb);
+      if (window.KendaliImpor) KendaliImpor.gaji(el, M.sb, { diPayroll: APP === 'payroll' });
     } else if (mm && (mm.panel === 'kputus' || mm.panel === 'kimpor')) {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.KendaliImpor) KendaliImpor[mm.panel === 'kputus' ? 'keputusan' : 'impor'](el, M.sb, { buka: function (x) { M.buka(x); } });

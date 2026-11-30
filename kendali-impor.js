@@ -180,7 +180,8 @@
 
   // ---------- Payroll (30 Nov 2026) ----------
   // Ringkasan gaji bulan lalu & bulan ini + tombol ke aplikasi Payroll + kirim slip lewat WA per staf (gaji_data, SQL 235).
-  async function gaji(el, sb) {
+  async function gaji(el, sb, opsi) {
+    opsi = opsi || {};
     css();
     el.innerHTML = '<div class="ki"><h2>Payroll</h2><div class="kc">Memuat…</div></div>';
     var kini = new Date(), ini = kini.getFullYear() + '-' + ('0' + (kini.getMonth() + 1)).slice(-2), D;
@@ -188,8 +189,9 @@
     catch (e) { el.innerHTML = '<div class="ki"><h2>Payroll</h2><div class="ms bad">Gagal memuat. Periksa internet lalu buka lagi menu ini.</div></div>'; return; }
     var LBL = { Disetujui: ['ok', 'Disetujui · slip siap dikirim'], Menunggu: ['warn', 'Menunggu ACC'], Draft: ['', 'Draft, belum dikirim'], Ditolak: ['bad', 'Dikembalikan'], Kosong: ['', 'Belum diisi'] };
     var h = '<div class="ki"><h2>Payroll</h2>' +
+      (opsi.diPayroll ? '<div class="kc">PDF laporan payroll dan kirim slip gaji ke staf lewat WA. Gaji diisi dan di-ACC di menu Gaji staf.</div>' :
       '<div class="kt"><h3>Proses gaji</h3><div class="kc">Isi lembur, bonus, telat, dan kasbon; ubah gaji pokok di menu Data staf; lalu kirim dan ACC. Hitungannya mengikuti aplikasi Payroll.</div>' +
-      '<div class="g2"><button type="button" class="bt" data-gj="buka">Buka aplikasi Payroll</button></div></div>';
+      '<div class="g2"><button type="button" class="bt" data-gj="buka">Buka aplikasi Payroll</button></div></div>');
     var sudah = {};
     D.forEach(function (d) {
       if (!d || d.ok === false || sudah[d.per]) return; sudah[d.per] = 1;
