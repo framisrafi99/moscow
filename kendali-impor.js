@@ -209,6 +209,11 @@
       } else h += '<div class="kc" style="margin-top:6px">Slip baru bisa dikirim setelah gaji bulan ini di-ACC di aplikasi Payroll.</div>';
       h += '</div>';
     });
+    var RW = null; try { RW = await rpc(sb, 'gaji_staf_riwayat_baca'); } catch (e) { RW = null; }
+    var NK = { gaji_pokok: 'Gaji pokok', uang_makan: 'Uang makan', bpjs_karyawan: 'BPJS karyawan', bpjs_ditanggung_pt: 'BPJS ditanggung PT', divisi: 'Jabatan', kelompok: 'Kelompok', aktif: 'Aktif' };
+    var angka = function (k, v) { return /^(gaji_pokok|uang_makan|bpjs)/.test(k) && v != null && v !== '' ? rp(v) : esc(v == null ? '-' : v); };
+    if (RW && RW.ok) h += '<div class="kt"><h3>Riwayat perubahan data gaji</h3><div class="kc">Setiap perubahan gaji pokok, uang makan, BPJS, jabatan, dan status staf tercatat otomatis.</div>' +
+      (RW.rows.length ? RW.rows.map(function (r) { return '<div class="row"><div class="n"><b>' + esc(r.n) + '</b> · ' + esc(NK[r.k] || r.k) + ': ' + angka(r.k, r.a) + ' → <b>' + angka(r.k, r.b) + '</b><div class="kc">' + esc(r.w) + ' · oleh ' + esc(r.o) + '</div></div></div>'; }).join('') : '<div class="kc">Belum ada perubahan.</div>') + '</div>';
     el.innerHTML = h + '<div class="kc" style="margin-top:12px">Nomor WA staf diisi di aplikasi Payroll › Data staf.</div></div>';
     var DATA = {}; D.forEach(function (d) { if (d && d.per) DATA[d.per] = d; });
     el.onclick = async function (e) {

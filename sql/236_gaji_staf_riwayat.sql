@@ -1,0 +1,3 @@
+-- 236 (30 Nov 2026): manajemen dan Mike sama-sama bisa mengubah gaji pokok -> setiap perubahan data gaji staf dicatat
+-- (gaji_staf_riwayat: nama, kolom, lama, baru, oleh, waktu) lewat trigger, dan bisa dilihat di menu Payroll (gaji_staf_riwayat_baca).
+-- Definisi lengkap: tabel gaji_staf_riwayat, fungsi _gaji_staf_catat() + trigger gaji_staf_catat, fungsi gaji_staf_riwayat_baca().
