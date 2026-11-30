@@ -178,5 +178,37 @@
     if (window.ImporTg && aksi === 'setuju') window.ImporTg.pasang({ sb: sb, app: 'mike', wadah: el.querySelector('#kiBayar'), selesai: function () { muatAlur(el, sb); } });
   }
 
-  window.KendaliImpor = { keputusan: keputusan, impor: impor };
+  // ---------- Payroll (30 Nov 2026) ----------
+  // Ringkasan gaji bulan lalu & bulan ini + tombol ke aplikasi Payroll + kirim slip lewat WA per staf (gaji_data, SQL 235).
+  async function gaji(el, sb) {
+    css();
+    el.innerHTML = '<div class="ki"><h2>Payroll</h2><div class="kc">Memuat…</div></div>';
+    var kini = new Date(), ini = kini.getFullYear() + '-' + ('0' + (kini.getMonth() + 1)).slice(-2), D;
+    try { D = await Promise.all([rpc(sb, 'gaji_data', { p_per: '' }), rpc(sb, 'gaji_data', { p_per: ini })]); }
+    catch (e) { el.innerHTML = '<div class="ki"><h2>Payroll</h2><div class="ms bad">Gagal memuat. Periksa internet lalu buka lagi menu ini.</div></div>'; return; }
+    var LBL = { Disetujui: ['ok', 'Disetujui · slip siap dikirim'], Menunggu: ['warn', 'Menunggu ACC'], Draft: ['', 'Draft, belum dikirim'], Ditolak: ['bad', 'Dikembalikan'], Kosong: ['', 'Belum diisi'] };
+    var h = '<div class="ki"><h2>Payroll</h2>' +
+      '<div class="kt"><h3>Proses gaji</h3><div class="kc">Isi lembur, bonus, telat, dan kasbon; ubah gaji pokok di menu Data staf; lalu kirim dan ACC. Hitungannya mengikuti aplikasi Payroll.</div>' +
+      '<div class="g2"><button type="button" class="bt" data-gj="buka">Buka aplikasi Payroll</button></div></div>';
+    var sudah = {};
+    D.forEach(function (d) {
+      if (!d || d.ok === false || sudah[d.per]) return; sudah[d.per] = 1;
+      var st = d.status || 'Kosong', l = LBL[st] || ['', st], rows = (d.rows || []).slice().sort(function (a, b) { return String(a.n).localeCompare(String(b.n)); });
+      h += '<div class="kt"><h3>Gaji ' + esc(d.nama || d.per) + ' <span class="chip ' + l[0] + '">' + esc(l[1]) + '</span></h3>' +
+        '<div class="kc">' + rows.length + ' staf · total THP ' + rp((d.total || {}).thp) + '</div>';
+      if (st === 'Disetujui') {
+        h += '<div class="kc" style="margin-top:6px">Tekan "Kirim WA" per staf: WA terbuka dengan pesan dan link slip, tinggal tekan kirim.</div>' + rows.map(function (x) {
+          var pesan = 'Halo ' + x.n + ', berikut slip gaji ' + (d.nama || d.per) + ' dari Moscow Supplies: ' + x.slip;
+          return '<div class="row"><div class="n"><b>' + esc(x.n) + '</b><div class="kc">' + esc(x.div || '') + ' · THP ' + rp(x.thp) + '</div></div>' +
+            (x.slip ? (x.wa ? '<a class="bt" style="text-decoration:none;padding:8px 12px" target="_blank" rel="noopener" href="https://wa.me/' + esc(x.wa) + '?text=' + encodeURIComponent(pesan) + '">Kirim WA</a>' : '<span class="chip warn">No. WA kosong</span>') +
+              ' <a class="lk" target="_blank" rel="noopener" href="' + esc(x.slip) + '">Slip</a>' : '<span class="chip">Slip belum ada</span>') + '</div>';
+        }).join('');
+      } else h += '<div class="kc" style="margin-top:6px">Slip baru bisa dikirim setelah gaji bulan ini di-ACC di aplikasi Payroll.</div>';
+      h += '</div>';
+    });
+    el.innerHTML = h + '<div class="kc" style="margin-top:12px">Nomor WA staf diisi di aplikasi Payroll › Data staf.</div></div>';
+    el.onclick = function (e) { if (e.target.closest('[data-gj="buka"]')) location.href = 'form.html?f=payroll'; };
+  }
+
+  window.KendaliImpor = { keputusan: keputusan, impor: impor, gaji: gaji };
 })();

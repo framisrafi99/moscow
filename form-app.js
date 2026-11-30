@@ -78,6 +78,8 @@
         { k: 'imporlama', nm: 'Bayar manual, DP & pelunasan', ket: 'Pembayaran impor tanpa bukti Telegram, DP, pelunasan, dan biaya PO manual.', ik: 'uang', l: ['Impor@#kbTabs'], pendek: 'Bayar manual' },
         // 12 Nov 2026: catatan pekerjaan sistem per hari dari penanggung jawab sistem (sistem-lap.js, tabel sistem_laporan).
         { k: 'sistem', nm: 'Laporan sistem', ik: 'laporan', panel: 'sistem', pendek: 'Sistem' },
+        // 30 Nov 2026: Mike memproses gaji sendiri (isi, ubah gaji, kasbon, ACC) di aplikasi Payroll; slip dikirim lewat WA dari tab ini.
+        { k: 'gaji', nm: 'Payroll', ket: 'Proses gaji staf, kasbon, dan kirim slip gaji lewat WA.', ik: 'uang', panel: 'kgaji' },
         { grup: 'PERSETUJUAN & LAPORAN' },
         { k: 'acc', nm: 'ACC Pengajuan', ik: 'setuju', href: 'form.html?f=mikelama#acc' },
         { k: 'laris', nm: 'Laris & Lambat', ik: 'jual', href: 'form.html?f=mikelama#laris' },
@@ -138,7 +140,7 @@
       bawah: ['md']
     },
     payroll: {
-      judul: 'PAYROLL', masuk: 'Payroll gaji staf', peran: ['manajemen'],
+      judul: 'PAYROLL', masuk: 'Payroll gaji staf', peran: ['manajemen', 'kendali_bisnis'],
       sembunyi: '.tidak-ada',
       menu: [{ k: 'gaji', nm: 'Gaji staf', ik: 'uang', l: [] }, { k: 'absensi', nm: 'Absensi staf', ik: 'riwayat', pendek: 'Absensi' }, { k: 'absen', nm: 'Hitung absensi', ik: 'dok', pendek: 'Hitung' }, { k: 'staf', nm: 'Data staf', ik: 'pelanggan', pendek: 'Staf' }],
       bawah: ['gaji', 'absensi', 'absen', 'staf']
@@ -1310,6 +1312,9 @@
     } else if (mm && mm.panel === 'produk') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.ProdukGU) ProdukGU.gambar(el, M.sb, { nama: C.nama });
+    } else if (mm && mm.panel === 'kgaji') {
+      el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
+      if (window.KendaliImpor) KendaliImpor.gaji(el, M.sb);
     } else if (mm && (mm.panel === 'kputus' || mm.panel === 'kimpor')) {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.KendaliImpor) KendaliImpor[mm.panel === 'kputus' ? 'keputusan' : 'impor'](el, M.sb, { buka: function (x) { M.buka(x); } });
