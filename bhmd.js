@@ -58,6 +58,7 @@
       var d = window.BagiHasil.hitung(nm, bulan, r.data);
       if (!d || d.ok === false) return { toko: nm, ok: false, pesan: (d && d.pesan) || 'tidak ada data' };
       delete d.daftar;
+      d.kunci = r.data.kunci || null;   // SQL 240: invoice terkunci
       if (d.dc && !d.dc.galat) d.dc.setoran = isiSetoran(d, akunPenerima(nm), setoran(nm));
       if (d.rn) d.rn.setoran = isiSetoran(d, 'Rekening PT', setoran(nm));
       d.toko = nm;

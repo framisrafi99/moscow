@@ -987,13 +987,16 @@
       '<div class="kt"><span class="l">Total uang untuk Moscow</span><span class="v angka">' + jt(tot.moscow) + '</span><span class="k">termasuk HPP, biaya & ongkir diganti</span></div>' +
       '<div class="kt"><span class="l">Bonus pengelola (' + BONUS_PERSEN + '%)</span><span class="v angka">' + rp(bonus) + '</span><span class="k">' + BONUS_PERSEN + '% × total uang untuk Moscow</span></div>' +
       '</div>';
-    h += '<div class="cd"><div class="kpl"><h3>Rangkuman invoice</h3><span class="sb">' + esc(bulanTeks(bln)) + '</span></div><div class="gulir"><table class="tabel"><thead><tr><th>Toko</th><th class="r">Penjualan bersih</th><th class="r">Profit bersih</th><th class="r">Bagian toko</th><th class="r">Laba bersih Moscow</th><th class="r">Total untuk Moscow</th><th class="r">Sudah disetor</th><th class="r">Bonus ' + BONUS_PERSEN + '%</th></tr></thead><tbody>' +
+    h += '<div class="cd"><div class="kpl"><h3>Rangkuman invoice</h3><span class="sb">' + esc(bulanTeks(bln)) + '</span></div><div class="gulir"><table class="tabel"><thead><tr><th>Toko</th><th class="r">Penjualan bersih</th><th class="r">Profit bersih</th><th class="r">Bagian toko</th><th class="r">Laba bersih Moscow</th><th class="r">Total untuk Moscow</th><th class="r">Sudah disetor</th><th class="r">Bonus ' + BONUS_PERSEN + '%</th><th>Kunci</th></tr></thead><tbody>' +
       T.map(function (x) {
         var inv = x.bhi;
         return '<tr><td>' + esc(x.toko) + '<small>' + (inv ? esc(inv.no) + ' · ' + (inv.terbit ? '<span class="label ok">terbit</span>' : '<span class="label abu">belum terbit</span>') : '') + ' · bagi hasil toko ' + fmt(x.persen) + '%</small></td>' +
           '<td class="r angka">' + rp(x.penjualan) + '</td><td class="r angka">' + rp(x.bersih) + '</td><td class="r angka">' + rp(x.medan) + '</td>' +
           '<td class="r angka"><b>' + rp(x.moscowBagian) + '</b></td><td class="r angka">' + rp(x.moscow) + '</td><td class="r angka">' + rp(x._tercatat) + '</td>' +
-          '<td class="r angka">' + rp(Math.round((x.moscow || 0) * BONUS_PERSEN / 100)) + '</td></tr>';
+          '<td class="r angka">' + rp(Math.round((x.moscow || 0) * BONUS_PERSEN / 100)) + '</td>' +
+          // 30 Nov 2026 (SQL 240): kunci invoice setelah setoran diterima, supaya angkanya tidak berubah lagi.
+          '<td>' + (x.kunci ? '<span class="label ok">Terkunci</span><small>' + esc(x.kunci.waktu) + ' · ' + esc(x.kunci.oleh) + '</small><button type="button" class="tbl" data-bhk="buka" data-toko="' + esc(x.toko) + '">Buka kunci</button>'
+            : '<button type="button" class="tbl pri" data-bhk="kunci" data-toko="' + esc(x.toko) + '" data-setor="' + Math.round(x.moscow || 0) + '">Kunci</button>') + '</td></tr>';
       }).join('') +
       '<tr class="tot"><td><b>Total</b></td><td class="r angka"><b>' + rp(tot.penjualan) + '</b></td><td class="r angka"><b>' + rp(tot.bersih) + '</b></td><td class="r angka"><b>' + rp(tot.toko) + '</b></td><td class="r angka"><b>' + rp(tot.moscowBagian) + '</b></td><td class="r angka"><b>' + rp(tot.moscow) + '</b></td><td class="r angka"><b>' + rp(tot.tercatat) + '</b></td><td class="r angka"><b>' + rp(bonus) + '</b></td></tr>' +
       '</tbody></table></div></div>';
@@ -1135,6 +1138,26 @@
     var p = el.querySelector('#bnPdf'); if (p) p.onclick = function () { buatPdfKomisi(p); };
     var b = el.querySelector('#bnBulan'); if (b) b.onchange = function () { if (/^\d{4}-\d{2}$/.test(this.value)) { BN.bulan = this.value; gambarBonus(el); } };
     var u = el.querySelector('#bnUlang'); if (u) u.onclick = function () { delete BN.data[BN.bulan]; gambarBonus(el); };
+    el.querySelectorAll('[data-bhk]').forEach(function (bt) {
+      bt.onclick = async function () {
+        var aksi = bt.getAttribute('data-bhk'), toko = bt.getAttribute('data-toko'), bln = BN.bulan, nm = toko.replace('Consignment ', '') + ' ' + bulanTeks(bln), alasan = '';
+        if (aksi === 'kunci') {
+          var setor = Number(bt.getAttribute('data-setor')) || 0;
+          if (!confirm('Kunci bagi hasil ' + nm + '?\n\nSetoran ke Moscow: ' + rp(setor) + '\n\nSetelah dikunci, angka invoice tidak berubah lagi (walau harga dasar diubah), dan staf tidak bisa menambah atau mengubah penjualan, retur, dan biaya bulan itu.' +
+            (bln === bulanMundur(0) ? '\n\nPERHATIAN: bulan ini belum selesai.' : ''))) return;
+        } else {
+          alasan = prompt('Buka kunci bagi hasil ' + nm + '?\nAngka akan dihitung ulang dari data terbaru dan bisa berbeda dari yang sudah disetor.\n\nTulis alasannya:');
+          if (alasan == null) return;
+        }
+        bt.disabled = true;
+        try {
+          var r = await sb.rpc('bh_kunci_atur', { p_toko: toko, p_bulan: bln, p_aksi: aksi, p_alasan: alasan || '', p_setoran: aksi === 'kunci' ? Number(bt.getAttribute('data-setor')) || 0 : null });
+          if (r.error) throw new Error(r.error.message);
+          alert(r.data && r.data.pesan || 'Selesai.');
+          if (r.data && r.data.ok) { delete BN.data[bln]; gambarBonus(el); } else bt.disabled = false;
+        } catch (e) { alert('Gagal: ' + (e.message || e)); bt.disabled = false; }
+      };
+    });
   }
 
   // ======================= BAGI HASIL PRODUK KENKA (Mike / Junior) - SQL 133 =======================

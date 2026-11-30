@@ -412,7 +412,7 @@
       setoran: Math.round(d.moscow || 0), tercatat: tercatat, titipan: d.titipan || null,
       items: items, biaya: d.biaya || [], tanpa: d.tanpa || [],
       akun: (SAL_pasar_(toko).length && D.akunpen) ? teks(D.akunpen, 60) : 'Rekening PT',
-      dibuat: jamSekarang()
+      dibuat: jamSekarang(), kunci: D.kunci || null
     };
     // file 78: toko laporan bulan (Renon)
     if (RN_TOKO_.indexOf(toko) !== -1) {
