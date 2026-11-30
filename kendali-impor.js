@@ -195,7 +195,8 @@
       if (!d || d.ok === false || sudah[d.per]) return; sudah[d.per] = 1;
       var st = d.status || 'Kosong', l = LBL[st] || ['', st], rows = (d.rows || []).slice().sort(function (a, b) { return String(a.n).localeCompare(String(b.n)); });
       h += '<div class="kt"><h3>Gaji ' + esc(d.nama || d.per) + ' <span class="chip ' + l[0] + '">' + esc(l[1]) + '</span></h3>' +
-        '<div class="kc">' + rows.length + ' staf · total THP ' + rp((d.total || {}).thp) + '</div>';
+        '<div class="kc">' + rows.length + ' orang · total THP ' + rp((d.total || {}).thp) + '</div>' +
+        '<div class="g2"><button type="button" class="bt" data-gpdf="' + esc(d.per) + '">Simpan PDF</button></div><div class="ms" data-gms="' + esc(d.per) + '" hidden></div>';
       if (st === 'Disetujui') {
         h += '<div class="kc" style="margin-top:6px">Tekan "Kirim WA" per staf: WA terbuka dengan pesan dan link slip, tinggal tekan kirim.</div>' + rows.map(function (x) {
           var pesan = 'Halo ' + x.n + ', berikut slip gaji ' + (d.nama || d.per) + ' dari Moscow Supplies: ' + x.slip;
@@ -207,7 +208,79 @@
       h += '</div>';
     });
     el.innerHTML = h + '<div class="kc" style="margin-top:12px">Nomor WA staf diisi di aplikasi Payroll › Data staf.</div></div>';
-    el.onclick = function (e) { if (e.target.closest('[data-gj="buka"]')) location.href = 'form.html?f=payroll'; };
+    var DATA = {}; D.forEach(function (d) { if (d && d.per) DATA[d.per] = d; });
+    el.onclick = async function (e) {
+      if (e.target.closest('[data-gj="buka"]')) { location.href = 'form.html?f=payroll'; return; }
+      var b = e.target.closest('[data-gpdf]'); if (!b || b.disabled) return;
+      var per = b.getAttribute('data-gpdf'), ms = el.querySelector('[data-gms="' + per + '"]');
+      b.disabled = true; b.textContent = 'Membuat PDF…';
+      try { await pdfGaji(DATA[per]); ms.hidden = true; }
+      catch (er) { ms.hidden = false; ms.className = 'ms bad'; ms.textContent = 'PDF gagal dibuat: ' + (er && er.message || er) + '. Periksa internet lalu coba lagi.'; }
+      b.disabled = false; b.textContent = 'Simpan PDF';
+    };
+  }
+
+  // PDF laporan payroll resmi (logo, kop PT, per kelompok, tanda tangan). Pola sama dengan ajuan-pdf.js (jsPDF + autoTable).
+  function skrip(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { no(new Error('gagal memuat ' + src)); }; document.head.appendChild(s); }); }
+  function logoPng() {
+    return new Promise(function (ok) {
+      var im = new Image(); im.onload = function () { var c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); ok({ data: c.toDataURL('image/png'), w: im.width, h: im.height }); };
+      im.onerror = function () { ok(null); }; im.src = 'logo-warna.png';
+    });
+  }
+  async function pdfGaji(d) {
+    if (!d) throw new Error('data gaji tidak ada');
+    if (!(window.jspdf && window.jspdf.jsPDF)) await skrip('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    if (!window.jspdf.jsPDF.API.autoTable) await skrip('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+    var lg = await logoPng(), doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
+    var W = 297, L = 12, R = W - 12, NAVY = [12, 31, 64], st = d.status || 'Draft', final = st === 'Disetujui';
+    var n0 = function (v) { return Math.round(Number(v) || 0); }, f = function (v) { v = n0(v); return v ? v.toLocaleString('id-ID') : '-'; };
+    if (lg) doc.addImage(lg.data, 'PNG', L, 9, 34, 34 * lg.h / lg.w);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor.apply(doc, NAVY);
+    doc.text('LAPORAN PAYROLL', R, 14, { align: 'right' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(90, 102, 119);
+    doc.text('PT. Toentoenan Langkah Elohim (Moscow Supplies)', R, 19.5, { align: 'right' });
+    doc.text('Jl. Raya Kerobokan No. 8, Kuta Utara, Badung, Bali', R, 24, { align: 'right' });
+    doc.setDrawColor.apply(doc, NAVY); doc.setLineWidth(0.8); doc.line(L, 29, R, 29);
+    doc.setFontSize(9.5); doc.setTextColor(15, 27, 42);
+    doc.setFont('helvetica', 'bold'); doc.text('Periode: ' + (d.nama || d.per), L, 35.5);
+    doc.text('Status: ' + (final ? 'Disetujui' : st.toUpperCase() + ' (belum final)'), L + 90, 35.5);
+    var KEL = ['Direksi', 'Karyawan', 'Magang'], rows = (d.rows || []).slice(), body = [], T = { gp: 0, um: 0, lb: 0, bn: 0, br: 0, bk: 0, tl: 0, ks: 0, thp: 0, bp: 0 }, no = 0;
+    rows.forEach(function (x) { if (KEL.indexOf(x.kel) < 0) KEL.push(x.kel || 'Lainnya'); });
+    KEL.forEach(function (k) {
+      var rr = rows.filter(function (x) { return (x.kel || 'Lainnya') === k; }).sort(function (a, b) { return String(a.n).localeCompare(String(b.n)); });
+      if (!rr.length) return;
+      body.push([{ content: k.toUpperCase(), colSpan: 12, styles: { fillColor: [231, 243, 249], textColor: NAVY, fontStyle: 'bold' } }]);
+      rr.forEach(function (x) {
+        var br = n0(x.gp) + n0(x.um) + n0(x.lb) + n0(x.bn);
+        ['gp', 'um', 'lb', 'bn', 'bk', 'tl', 'ks', 'thp', 'bp'].forEach(function (c) { T[c] += n0(x[c]); }); T.br += br;
+        body.push([String(++no), x.n + (x.baru ? '\n(angka bawaan, belum disimpan)' : ''), x.div || '-', f(x.gp), f(x.um), f(x.lb), f(x.bn), f(br), f(x.bk), f(x.tl), f(x.ks), f(x.thp)]);
+      });
+    });
+    doc.autoTable({
+      startY: 40, head: [['No', 'Nama', 'Jabatan', 'Gaji pokok', 'Uang makan', 'Lembur', 'Bonus', 'Bruto', 'BPJS karyawan', 'Telat / alpa', 'Kasbon', 'Take home pay']],
+      body: body, foot: [['', 'TOTAL', '', f(T.gp), f(T.um), f(T.lb), f(T.bn), f(T.br), f(T.bk), f(T.tl), f(T.ks), f(T.thp)]],
+      margin: { left: L, right: 12 }, styles: { font: 'helvetica', fontSize: 7.8, cellPadding: 1.6, textColor: [15, 27, 42], lineColor: [226, 231, 238], lineWidth: 0.2, valign: 'top' },
+      headStyles: { fillColor: NAVY, textColor: 255, fontStyle: 'bold', halign: 'center' }, footStyles: { fillColor: [231, 243, 249], textColor: NAVY, fontStyle: 'bold', halign: 'right' },
+      columnStyles: { 0: { cellWidth: 8, halign: 'center' }, 1: { cellWidth: 52 }, 2: { cellWidth: 30 }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' }, 8: { halign: 'right' }, 9: { halign: 'right' }, 10: { halign: 'right' }, 11: { halign: 'right', fontStyle: 'bold' } }
+    });
+    var y = doc.lastAutoTable.finalY + 6; if (y > 165) { doc.addPage(); y = 18; }
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(90, 102, 119);
+    doc.text(doc.splitTextToSize('Bruto = gaji pokok + uang makan + lembur + bonus. Take home pay = bruto - BPJS karyawan - potongan telat/alpa - kasbon. BPJS ditanggung perusahaan (di luar take home pay): Rp ' + f(T.bp) + '. Kasbon adalah pelunasan pinjaman yang dipotong dari gaji.' + (final ? '' : ' Laporan ini BELUM FINAL: angka bisa berubah sampai gaji periode ini disetujui.'), 175), L, y);
+    doc.setTextColor(15, 27, 42); doc.setFontSize(9);
+    doc.text('Badung, ' + new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }), R - 32, y, { align: 'center' });
+    doc.text('Disetujui oleh,', R - 32, y + 5, { align: 'center' });
+    doc.setDrawColor(15, 27, 42); doc.setLineWidth(0.2); doc.line(R - 60, y + 25, R - 4, y + 25);
+    doc.setFont('helvetica', 'bold'); doc.text('Michael Bogaard', R - 32, y + 29.5, { align: 'center' });
+    doc.setFont('helvetica', 'normal'); doc.text('Komisaris', R - 32, y + 34, { align: 'center' });
+    var np = doc.getNumberOfPages();
+    for (var i = 1; i <= np; i++) {
+      doc.setPage(i); doc.setFontSize(7.5); doc.setTextColor(90, 102, 119);
+      doc.text('Moscow Supplies · Laporan payroll ' + (d.nama || d.per) + ' · dicetak ' + new Date().toLocaleString('id-ID'), L, 203);
+      doc.text('Halaman ' + i + ' / ' + np, R, 203, { align: 'right' });
+      if (!final) { doc.setFontSize(46); doc.setTextColor(235, 205, 205); doc.text('DRAFT', W / 2, 120, { align: 'center', angle: 20 }); }
+    }
+    doc.save('Payroll Moscow Supplies ' + (d.nama || d.per) + (final ? '' : ' (draft)') + '.pdf');
   }
 
   window.KendaliImpor = { keputusan: keputusan, impor: impor, gaji: gaji };
