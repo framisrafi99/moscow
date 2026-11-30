@@ -73,3 +73,5 @@ grant execute on function public.gaji_staf_daftar() to authenticated;
 --  gaji_putus/setuju: cek gaji_cek.stop; Kenka belum terbit -> ditolak kecuali catatan memuat "tanpa bonus Kenka".
 --  gaji_putus/buka  : ditolak bila gaji_transfer periode itu sudah ada; gaji_wa periode itu dihapus.
 --  gaji_simpan      : 'gp' memakai item 'gpu' bila peran manajemen/kendali_bisnis.
+-- 30 Nov 2026 malam (perbaikan): syarat 'gpu' di gaji_simpan diganti menjadi "it ? 'gpu' dan isinya angka/teks tidak kosong".
+--  Sebelumnya _gj_int(null) = 0 sehingga simpanan tanpa 'gpu' (Hitung absensi, Gaji staf) membuat gaji pokok jadi 0.
