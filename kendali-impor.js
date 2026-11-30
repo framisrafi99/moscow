@@ -194,6 +194,7 @@
       '<div class="g2"><button type="button" class="bt" data-gj="buka">Buka aplikasi Payroll</button></div></div>');
     var sudah = {}, TF = {};
     await Promise.all(D.map(async function (d) { if (!d || !d.per) return; try { var t = await rpc(sb, 'gaji_transfer_baca', { p_per: d.per }); TF[d.per] = {}; (t.rows || []).forEach(function (r) { TF[d.per][r.n] = r; }); } catch (e) { TF[d.per] = null; } }));
+    var perAkhir = D.map(function (d) { return (d && d.per) || ''; }).sort().pop();
     D.forEach(function (d) {
       if (!d || d.ok === false || sudah[d.per]) return; sudah[d.per] = 1;
       var st = d.status || 'Kosong', l = LBL[st] || ['', st], rows = (d.rows || []).slice().sort(function (a, b) { return String(a.n).localeCompare(String(b.n)); });
@@ -201,9 +202,9 @@
         '<div class="kc">' + rows.length + ' orang · total THP ' + rp((d.total || {}).thp) + '</div>' +
         '<div class="g2"><button type="button" class="bt" data-gpdf="' + esc(d.per) + '">Simpan PDF</button></div><div class="ms" data-gms="' + esc(d.per) + '" hidden></div>';
       // Daftar transfer (30 Nov 2026): jumlah yang ditransfer ke tiap orang + centang "sudah ditransfer" (tersimpan di server, sama di semua HP).
-      var tf = TF[d.per] || {}, kirim = rows.filter(function (x) { return Math.round(Number(x.thp) || 0) > 0; }), sdh = kirim.filter(function (x) { return tf[x.n]; });
+      var tf = TF[d.per] || {}, kirim = rows.filter(function (x) { return Math.round(Number(x.thp) || 0) > 0 && !(st === 'Disetujui' && x.baru); }), sdh = kirim.filter(function (x) { return tf[x.n]; });
       var sisa = kirim.reduce(function (a, x) { return a + (tf[x.n] ? 0 : Math.round(Number(x.thp) || 0)); }, 0);
-      h += '<details class="tf"' + (st === 'Disetujui' && sdh.length < kirim.length ? ' open' : '') + ' style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Daftar transfer gaji · ' + sdh.length + ' / ' + kirim.length + ' sudah · sisa ' + rp(sisa) + '</summary>' +
+      if (d.per === perAkhir) h += '<details class="tf"' + (st === 'Disetujui' && sdh.length < kirim.length ? ' open' : '') + ' style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Daftar transfer gaji · ' + sdh.length + ' / ' + kirim.length + ' sudah · sisa ' + rp(sisa) + '</summary>' +
         (st !== 'Disetujui' ? '<div class="ms bad" style="margin-top:6px">Gaji bulan ini belum disetujui. Angka masih bisa berubah; transfer setelah ACC.</div>' : '') +
         '<div class="kc" style="margin:6px 0">Centang setelah transfer berhasil. Tanda centang tersimpan dan terlihat di semua HP, supaya tidak ada yang ditransfer dua kali.</div>' +
         ['Direksi', 'Karyawan', 'Magang'].concat(kirim.map(function (x) { return x.kel; })).filter(function (k, i, A) { return k && A.indexOf(k) === i; }).map(function (k) {
