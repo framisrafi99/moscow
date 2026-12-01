@@ -159,7 +159,7 @@
     if (A.sumber === 'app' && A.stat[namaMesin]) {
       var st = A.stat[namaMesin], g = upahDari(staf);
       var r0 = { hadir: st.hadir, kerja: st.kerja, alpaOtomatis: st.alpa, izin: st.izin, kurang: st.kurang, telatHari: st.telatHari, telatMenit: st.telatMenit,
-        lemburHari: st.lemburHari, lemburMenit: st.lemburMenit, masukLibur: st.masukLibur, masukHari: st.masukHari, libur: st.libur, hari: st.hari || [] };
+        lemburHari: st.lemburHari, lemburMenit: st.lemburMenit, masukLibur: st.masukLibur, masukHari: st.masukHari, libur: st.libur, wfh: st.wfh || 0, hari: st.hari || [] };
       r0.lemburRp = g / ATUR.pembagiLembur * (1.5 * (st.lembur15 || 0) / 60 + 2 * (st.lembur2 || 0) / 60);
       r0.telatRp = g / ATUR.hariKerja / ATUR.jamSehari / 60 * r0.telatMenit;
       r0.masukLiburRp = g / ATUR.hariKerja * (r0.masukLibur || 0);
@@ -235,7 +235,7 @@
         r.alpa = 0; r.alpaRp = 0; r.um = umStaf; r.tl = 0; r.lb = 0;
       } else {
         r.alpa = alpa; r.alpaRp = gp / ATUR.hariKerja * alpa;
-        r.um = umStaf > 0 ? Math.max(0, ATUR.makanSehari * (ATUR.hariKerja - alpa)) : 0;
+        r.um = umStaf > 0 ? Math.max(0, ATUR.makanSehari * (ATUR.hariKerja - alpa - (r.wfh || 0))) : 0;   // hari WFH tanpa uang makan (SQL 248)
         r.tl = Math.round(r.telatRp + r.alpaRp); r.lb = Math.round(r.lemburRp + (r.masukLiburRp || 0));
       }
       return { mesin: nm, staf: staf, r: r };

@@ -11,7 +11,7 @@
   var HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   var JAM = { masuk: 600, toleransi: 15, lembur: 1040 };
-  var NAMA_IZIN = { izin: 'Izin', cuti: 'Cuti', sakit: 'Sakit' };
+  var NAMA_IZIN = { izin: 'Izin', cuti: 'Cuti', sakit: 'Sakit', wfh: 'WFH' };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function hariIni() { try { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()); } catch (e) { return new Date().toISOString().slice(0, 10); } }
@@ -104,15 +104,18 @@
     var hari = {}, izin = {};
     (d.hari || []).forEach(function (x) { hari[x.staf_id] = x; });
     (d.izin_hari || []).forEach(function (x) { izin[x.staf_id] = x.jenis; });
+    var wlap = {}; (d.wfh_lap || []).forEach(function (x) { wlap[x.staf_id] = x; });
     var hadir = 0, telat = 0, belum = 0, nIzin = 0;
     var baris = aktif.map(function (s) {
       var x = hari[s.id] || {}, m = menit(x.masuk), p = menit(x.pulang), ket = [], l = lokasi(s.lokasi_id);
       var jm = menit(s.jam_masuk) != null ? menit(s.jam_masuk) : JAM.masuk, jl = Math.max(m != null ? m : jm, jm) + 480;   // lembur sesudah 8 jam kerja (7 Nov 2026)
       if (x.masuk) hadir++;
       if (m != null && m > jm + JAM.toleransi) { telat++; ket.push('<span class="label no">Telat ' + (m - jm) + ' mnt</span>'); }
-      if (p != null && m != null && p > jl) ket.push('<span class="label biru">Lembur ' + (p - jl) + ' mnt</span>');
+      if (p != null && m != null && p > jl && izin[s.id] !== 'wfh') ket.push('<span class="label biru">Lembur ' + (p - jl) + ' mnt</span>');
       var hk = Array.isArray(s.hari_kerja) ? s.hari_kerja : [1, 2, 3, 4, 5, 6], dowT = new Date(String(d.tanggal) + 'T12:00:00').getDay(), bukanKerja = hk.indexOf(dowT) === -1;
-      if (!x.masuk && izin[s.id]) { nIzin++; ket.push('<span class="label ok">' + NAMA_IZIN[izin[s.id]] + '</span>'); }
+      var wfh = izin[s.id] === 'wfh';   // 1 Des 2026 (SQL 248): WFH tetap wajib absen; tanpa absen = alpa
+      if (wfh) { var wl = wlap[s.id]; ket.push('<span class="label biru">WFH</span>' + (wl ? '<small>Laporan: ' + esc(wl.isi) + (wl.link ? ' · <a href="' + esc(/^https?:\/\//i.test(wl.link) ? wl.link : 'https://' + wl.link) + '" target="_blank" rel="noopener">link</a>' : '') + '</small>' : (x.masuk ? '<small>Belum isi laporan</small>' : ''))); }
+      if (!x.masuk && izin[s.id] && !wfh) { nIzin++; ket.push('<span class="label ok">' + NAMA_IZIN[izin[s.id]] + '</span>'); }
       else if (!x.masuk && bukanKerja) ket.push('<span class="label biru">Libur / WFH</span>');
       if (x.masuk && bukanKerja) {   // masuk di luar hari kerja (mis. Sabtu): tanpa telat/lembur, dibayar upah 1 hari
         if (m != null && m > jm + JAM.toleransi) telat--;
@@ -167,7 +170,7 @@
     var aktif = (d.staf || []).filter(function (s) { return s.aktif; }).sort(function (a, b) { return a.nama < b.nama ? -1 : 1; }), h = hariIni();
     return '<div class="ak-kotak"><b>Catat sakit / izin / cuti untuk staf</b><p class="sb" style="margin:4px 0 10px">Untuk staf yang mengabari lewat WA atau telepon. Langsung disetujui, jadi hari itu tidak dihitung alpa di Payroll (gaji &amp; uang makan tetap dibayar).</p>' +
       '<div class="ak-f"><label>Staf<select id="icStaf"><option value="">— pilih —</option>' + aktif.map(function (s) { return '<option value="' + s.id + '">' + esc(s.nama) + '</option>'; }).join('') + '</select></label>' +
-      '<label>Jenis<select id="icJenis"><option value="sakit">Sakit</option><option value="izin">Izin</option><option value="cuti">Cuti</option></select></label>' +
+      '<label>Jenis<select id="icJenis"><option value="sakit">Sakit</option><option value="izin">Izin</option><option value="cuti">Cuti</option><option value="wfh">WFH (tim konten)</option></select></label>' +
       '<label>Dari<input type="date" id="icMulai" value="' + h + '"></label><label>Sampai<input type="date" id="icSelesai" value="' + h + '"></label>' +
       '<label style="grid-column:span 2">Keterangan<input type="text" id="icAlasan" maxlength="300" placeholder="mis. demam, kabari lewat WA"></label>' +
       '<button type="button" class="tbl pri" id="icSimpan"' + (A.sibuk ? ' disabled' : '') + '>Catat</button></div></div>';

@@ -178,6 +178,7 @@
     var l = d.lokasi, mm = menit(d.masuk), telat = mm != null && mm > JAM.masuk + JAM.toleransi ? mm - JAM.masuk : 0;
     var jenis = !d.masuk ? 'masuk' : !d.pulang ? 'pulang' : '';
     var h = (d.uji ? '<div class="msg w"><b>' + esc(d.uji) + '.</b> Absen hari ini tercatat sebagai uji coba dan tidak dihitung ke gaji.</div>' : '') +
+      (d.wfh ? '<div class="msg ok"><b>Hari ini WFH</b> (disetujui manajemen). Absen tetap pakai selfie dan lokasi HP, tapi tidak dibatasi jarak. Hari WFH tidak dapat uang makan dan tidak dihitung lembur. Sebelum absen pulang, isi laporan kerja di bawah.</div>' : '') +
       (d.libur ? '<div class="msg ok">Hari ini bukan hari kerja kantormu (libur / WFH), jadi tidak perlu absen dan tidak dihitung telat atau alpa.</div>' : '') +
       '<div class="kpl"><div><div class="ab-tgl">' + esc(tglPanjang(d.tanggal)) + '</div><div class="ab-jam" id="abJam">--.--</div></div></div>' +
       '<div class="ab-lok">' + Moscow.svg('toko', 18) + '<span>' + (l ? esc(l.nama) : 'Lokasi belum diatur') + ' <small id="abJarak"></small></span></div>' +
@@ -185,12 +186,31 @@
       '<div class="ab-st"><div><span>Masuk</span>' + (d.masuk ? '<b>' + esc(d.masuk) + '</b>' + (telat ? '<span class="label no">Telat ' + telat + ' mnt</span>' : '') : '<b class="belum">Belum</b>') + '</div>' +
       '<div><span>Pulang</span>' + (d.pulang ? '<b>' + esc(d.pulang) + '</b>' : '<b class="belum">Belum</b>') + '</div></div>';
     if (!l || l.lat == null) h += '<div class="msg w">Titik lokasi kerjamu belum diatur manajemen, jadi belum bisa absen.</div>';
-    else if (jenis) h += '<button type="button" class="ab-besar ' + jenis + '" id="abTombol"' + (D.sibuk ? ' disabled' : '') + '>' + Moscow.svg(jenis === 'masuk' ? 'setuju' : 'keluar', 24) + 'Absen ' + jenis + '</button>';
+    else if (jenis === 'pulang' && d.wfh && !d.wfh_laporan) h += formLapWfh(null);
+    else if (jenis) h += (jenis === 'pulang' && d.wfh ? formLapWfh(d.wfh_laporan) : '') + '<button type="button" class="ab-besar ' + jenis + '" id="abTombol"' + (D.sibuk ? ' disabled' : '') + '>' + Moscow.svg(jenis === 'masuk' ? 'setuju' : 'keluar', 24) + 'Absen ' + jenis + '</button>';
     else h += '<div class="aman">Absen hari ini sudah lengkap. Terima kasih!</div>';
     h += '<p class="ab-catat">Absen memakai lokasi HP dan foto selfie. Jam diambil dari server, bukan dari jam HP. Lupa absen atau HP bermasalah? Hubungi manajemen untuk koreksi.</p>';
     $('abKartu').innerHTML = h;
     if ($('abTombol')) $('abTombol').onclick = function () { mulaiAbsen(jenis); };
-    detak(); cekJarak();
+    if ($('wfSimpan')) $('wfSimpan').onclick = simpanLapWfh;
+    detak(); if (!d.wfh) cekJarak();
+  }
+  // 1 Des 2026 (SQL 248): laporan kerja WFH, wajib sebelum absen pulang.
+  function formLapWfh(lap) {
+    return '<div class="cd" style="margin:10px 0;padding:12px;background:#eef6fb;border-radius:12px"><b>Laporan kerja WFH hari ini</b>' +
+      '<label class="lb">Apa saja yang dikerjakan<textarea class="isian" id="wfIsi" rows="3" maxlength="1000" placeholder="mis. edit 3 video produk, take konten Gesso">' + esc(lap ? lap.isi : '') + '</textarea></label>' +
+      '<label class="lb">Link hasil (Drive / TikTok / IG, boleh kosong)<input class="isian" id="wfLink" maxlength="500" value="' + esc(lap && lap.link ? lap.link : '') + '"></label>' +
+      '<button type="button" class="tbl' + (lap ? '' : ' pri lebar') + '" id="wfSimpan">' + (lap ? 'Ubah laporan' : 'Simpan laporan') + '</button></div>';
+  }
+  async function simpanLapWfh() {
+    var b = $('wfSimpan'); if (b.disabled) return; b.disabled = true; pesan('msg', '');
+    try {
+      var r = await sb.rpc('absen_wfh_lapor', { p_isi: $('wfIsi').value, p_link: $('wfLink').value });
+      if (r.error) throw new Error(r.error.message);
+      if (!r.data.ok) throw new Error(r.data.pesan);
+      pesan('msg', 'Laporan WFH tersimpan. Sekarang kamu bisa absen pulang.', 'ok');
+      await muatSaya();
+    } catch (e) { pesan('msg', e.message || String(e), 'bad'); b.disabled = false; }
   }
   function detak() { var el = $('abJam'); if (!el) return; var p = bagian(waktuServer()); el.textContent = p.hour + '.' + p.minute; }
   setInterval(detak, 5000);
@@ -342,7 +362,7 @@
   }
 
   // ----- izin -----
-  var NAMA_JENIS = { izin: 'Izin', cuti: 'Cuti', sakit: 'Sakit' };
+  var NAMA_JENIS = { izin: 'Izin', cuti: 'Cuti', sakit: 'Sakit', wfh: 'WFH' };
   var STATUS = { menunggu: ['Menunggu', 'w'], disetujui: ['Disetujui', 'ok'], ditolak: ['Ditolak', 'no'] };
   // 1 Des 2026 (SQL 241): jatah cuti 12 hari kerja per tahun, sisa langsung terlihat.
   async function muatCuti() {
@@ -361,6 +381,11 @@
     muatCuti();
     if (!d) { el.innerHTML = '<div class="ksg">Akun ini belum terdaftar untuk absensi.</div>'; $('izKirim').disabled = true; return; }
     $('izKirim').disabled = false;
+    var sel = $('izJenis'), adaW = !!sel.querySelector('option[value="wfh"]');
+    if (d.boleh_wfh && !adaW) { var o = document.createElement('option'); o.value = 'wfh'; o.textContent = 'WFH (kerja dari rumah)'; sel.appendChild(o); }
+    var inf = $('izWfh');
+    if (!inf) { inf = document.createElement('p'); inf.id = 'izWfh'; inf.className = 'sb'; inf.style.margin = '0'; $('izKirim').parentNode.insertBefore(inf, $('izKirim')); }
+    inf.innerHTML = d.boleh_wfh ? 'WFH: diajukan per hari, paling lambat sebelum jam masuk, disetujui manajemen. Bulan ini ' + (d.wfh_bulan || 0) + ' dari ' + (d.wfh_batas || 0) + ' kali. Hari WFH tanpa uang makan dan lembur.' : '';
     if (!$('izMulai').value) { $('izMulai').value = d.tanggal; $('izSelesai').value = d.tanggal; }
     var daf = d.izin || [];
     el.innerHTML = daf.length ? daf.map(function (i) {
