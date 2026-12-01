@@ -41,6 +41,7 @@
     var L = S.C.lain || [];
     var h = '<div class="cd"><div class="kpl"><h3 style="margin:0">' + esc(S.akun) + ' · ' + tgl(S.C.dari) + ' – ' + tgl(S.C.sampai) + '</h3><span class="sb">' + B.length + ' transaksi bank</span></div>' +
       (S.M.terpotong ? '<div class="msg w">Mutasinya panjang sekali; sebagian baris mungkin belum terbaca. Upload per minggu supaya lengkap.</div>' : '') +
+      (S.M.lewat ? '<div class="msg w">' + S.M.lewat + ' baris mutasi tidak terbaca dengan benar dan dilewati. Cocokkan jumlah baris dengan rekening koran, atau upload ulang per minggu.</div>' : '') +
       '<div class="mt-ring"><div><span class="sb">Cocok</span><b>' + n.cocok + '</b></div><div><span class="sb">Cocok, tanggal beda</span><b>' + n.geser + '</b></div><div><span class="sb">Cocok gabungan</span><b>' + n.gabung + '</b></div>' +
       '<div><span class="sb">Belum tercatat</span><b style="color:#A12B1F">' + n.belum + '</b></div><div><span class="sb">Di accounting, tidak ada di bank</span><b>' + L.length + '</b></div></div>' +
       '<p class="sb" style="margin:0">Uang keluar ' + rp(db) + ' · uang masuk ' + rp(cr) + (S.M.saldo_awal != null ? ' · saldo awal bank ' + rp(S.M.saldo_awal) : '') + (S.M.saldo_akhir != null ? ' · saldo akhir bank ' + rp(S.M.saldo_akhir) : '') + '</p></div>';

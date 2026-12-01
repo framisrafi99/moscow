@@ -7,11 +7,16 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const MODEL = (Deno.env.get('BB_MODEL') || 'claude-sonnet-5-5').trim();
 function json(o: unknown, status = 200) { return new Response(JSON.stringify(o), { status, headers: { ...CORS, 'Content-Type': 'application/json' } }); }
 
+// 1 Des 2026: format baris (bukan JSON). Keterangan bank sering memuat tanda kutip / karakter khusus yang merusak JSON
+// ("Expected ',' or ']' after array element"); satu transaksi per baris dibaca per baris, baris yang aneh dilewati saja.
 const PERINTAH = 'Ini mutasi / rekening koran bank (biasanya BCA). Salin SEMUA transaksi apa adanya, jangan ada yang terlewat atau digabung. ' +
-  'Balas HANYA JSON tanpa teks lain: {"bank":"","rekening_4":"4 digit terakhir no rekening","dari":"YYYY-MM-DD","sampai":"YYYY-MM-DD","saldo_awal":angka|null,"saldo_akhir":angka|null,' +
-  '"baris":[{"t":"YYYY-MM-DD","ket":"keterangan lengkap (jenis transaksi, nama lawan, berita)","v":angka positif,"arah":"DB" untuk uang keluar / "CR" untuk uang masuk,"saldo":angka|null}]}. ' +
-  'Tahun diambil dari periode di dokumen. Angka tanpa titik / Rp. Biaya admin / biaya transfer yang tertulis sebagai baris sendiri tetap jadi baris sendiri. ' +
-  'Baris "SALDO AWAL" bukan transaksi (isi ke saldo_awal). Urutkan sesuai dokumen.';
+  'Balas HANYA dengan format teks berikut, tanpa teks lain dan tanpa markdown:\n' +
+  'BANK: nama bank\nREK: 4 digit terakhir nomor rekening\nDARI: YYYY-MM-DD\nSAMPAI: YYYY-MM-DD\nSALDO_AWAL: angka atau -\nSALDO_AKHIR: angka atau -\nBARIS:\n' +
+  'lalu satu transaksi per baris: YYYY-MM-DD|DB atau CR|nominal|saldo setelah transaksi atau -|keterangan lengkap (jenis transaksi, nama lawan, berita)\n' +
+  'DB = uang keluar, CR = uang masuk. Angka tanpa titik, koma, atau Rp. Jangan memakai tanda | di dalam keterangan. ' +
+  'Tahun diambil dari periode di dokumen. Biaya admin / biaya transfer yang tertulis sebagai baris sendiri tetap jadi baris sendiri. ' +
+  'Baris "SALDO AWAL" bukan transaksi (isi ke SALDO_AWAL). Urutkan sesuai dokumen.';
+const angka = (s: string) => { const t = String(s || '').replace(/[^0-9,.-]/g, '').replace(/[.,](?=\d{3}(\D|$))/g, '').replace(',', '.'); const n = Number(t); return t && isFinite(n) ? n : null; };
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -37,13 +42,20 @@ Deno.serve(async (req) => {
     const j = await r.json();
     if (!r.ok) return json({ ok: false, pesan: 'AI menolak: ' + String(j?.error?.message || r.status).slice(0, 200) });
     const teks = String((j.content || []).map((c: any) => c.text || '').join(''));
-    const m = teks.match(/\{[\s\S]*\}/);
-    if (!m) return json({ ok: false, pesan: 'Mutasi tidak terbaca. Coba file lain (PDF asli dari bank lebih baik).' });
-    const hasil = JSON.parse(m[0]);
-    const baris = (Array.isArray(hasil.baris) ? hasil.baris : []).filter((x: any) => /^\d{4}-\d{2}-\d{2}$/.test(String(x.t || '')) && Number(x.v) > 0)
-      .map((x: any) => ({ t: String(x.t), ket: String(x.ket || '').slice(0, 200), v: Math.round(Number(x.v)), arah: String(x.arah).toUpperCase() === 'CR' ? 'CR' : 'DB', saldo: x.saldo == null ? null : Number(x.saldo) }));
-    return json({ ok: true, bank: hasil.bank || '', rek: hasil.rekening_4 || '', dari: hasil.dari || '', sampai: hasil.sampai || '',
-      saldo_awal: hasil.saldo_awal ?? null, saldo_akhir: hasil.saldo_akhir ?? null, baris, terpotong: j.stop_reason === 'max_tokens' });
+    const kepala: Record<string, string> = {}; const baris: any[] = []; let lewat = 0;
+    for (const raw of teks.split(/\r?\n/)) {
+      const l = raw.trim().replace(/^[-*•]\s*/, ''); if (!l) continue;
+      const k = l.match(/^(BANK|REK|DARI|SAMPAI|SALDO_AWAL|SALDO_AKHIR)\s*:\s*(.*)$/i);
+      if (k) { kepala[k[1].toUpperCase()] = k[2].trim(); continue; }
+      const p = l.split('|');
+      if (p.length < 5 || !/^\d{4}-\d{2}-\d{2}$/.test(p[0].trim())) { if (/^\d{4}-\d{2}-\d{2}/.test(l)) lewat++; continue; }
+      const v = angka(p[2]);
+      if (!v || v <= 0) { lewat++; continue; }
+      baris.push({ t: p[0].trim(), ket: p.slice(4).join(' ').trim().slice(0, 200), v: Math.round(v), arah: /CR|K/i.test(p[1]) ? 'CR' : 'DB', saldo: angka(p[3]) });
+    }
+    if (!baris.length) return json({ ok: false, pesan: 'Mutasi tidak terbaca. Coba file lain (PDF asli dari bank lebih baik).' });
+    return json({ ok: true, bank: kepala.BANK || '', rek: kepala.REK || '', dari: kepala.DARI || '', sampai: kepala.SAMPAI || '',
+      saldo_awal: angka(kepala.SALDO_AWAL || ''), saldo_akhir: angka(kepala.SALDO_AKHIR || ''), baris, lewat, terpotong: j.stop_reason === 'max_tokens' });
   } catch (e) {
     return json({ ok: false, pesan: 'Gagal membaca mutasi: ' + String((e as Error)?.message || e).slice(0, 200) });
   }
