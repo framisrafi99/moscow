@@ -367,7 +367,9 @@
     var op = keluar.filter(function (x) { return x.kel === 'Biaya operasional'; });
     // hanya gaji payroll & bonus bagi hasil Kenka yang diganti angka Payroll; upah harian (DW) di luar payroll tetap biaya operasional
     var gaji = op.filter(function (x) { return gajiPayroll(x); });
-    var pot = op.filter(function (x) { return !gajiPayroll(x) && /\(belum cair\)/i.test(x.akun) && RE_POT.test(x.ket); });
+    // 1 Des 2026: catatan dari unggahan dana cair Official ("... [DC Official Shopee 2026-11]") juga potongan platform; dulu lolos dari RE_POT
+    // sehingga terhitung dua kali (sudah ada di potongan platform = penjualan - dana cair).
+    var pot = op.filter(function (x) { return !gajiPayroll(x) && /\(belum cair\)/i.test(x.akun) && (RE_POT.test(x.ket) || /\[DC Official /.test(x.ket || '')); });
     D._rinci = {
       grup: grup, ada: T.length > 0,
       op: jml(op, function (x) { return x.v; }), gaji: jml(gaji, function (x) { return x.v; }), pot: jml(pot, function (x) { return x.v; }),
@@ -471,7 +473,7 @@
     var opKat = [], opLain = R.ada ? R.op - R.gaji - R.pot : H.op;
     if (R.ada) { var KL = {}; R.lain.forEach(function (x) { if (!KL[x.kat]) { KL[x.kat] = { n: x.kat, v: 0 }; opKat.push(KL[x.kat]); } KL[x.kat].v += Number(x.v) || 0; }); opKat.sort(function (a, b) { return b.v - a.v; }); }
     var masuk = R.ada ? R.masuk : [];
-    var balik = masuk.filter(function (x) { return x.kel === 'Biaya operasional'; }), lain = masuk.filter(function (x) { return x.kel !== 'Biaya operasional' && x.kel !== 'Di luar laba rugi' && x.kel !== 'Pindah dana'; });
+    var balik = masuk.filter(function (x) { return x.kel === 'Biaya operasional'; }), lain = masuk.filter(function (x) { return x.kel !== 'Biaya operasional' && x.kel !== 'Di luar laba rugi' && x.kel !== 'Pindah dana' && !/\[DC Official /.test(x.ket || ''); });
     var vBalik = jml(balik, function (x) { return x.v; }), vLain = jml(lain, function (x) { return x.v; });
     var tJual = jml(jual, function (x) { return x.v; }), bersih = tJual - potPf - bagToko, kotor = bersih - hpp, usaha = kotor - H.gaji - opLain + vBalik, laba = usaha + vLain;
     D._lr = { jual: jual, tJual: tJual, potPf: potPf, belumDana: belumDana, bagToko: bagToko, adaBh: H.moscow != null, bersih: bersih, hpp: hpp, adaHpp: !!HJ, HJ: HJ, tanpaV: tanpaV,
