@@ -1617,7 +1617,15 @@
       '#cetak th,#cetak td{padding:2px 3px!important}' +
       '#cetak th{white-space:normal!important;font-size:8px!important;line-height:1.15}' +
       '#cetak td{white-space:normal!important}#cetak td.n{white-space:nowrap!important}' +
-      '#cetak .kop img{height:36px!important}}</style>';
+      '#cetak .kop img{height:36px!important}}' +
+      // Tombol "Unduh file PDF" (html2pdf) tidak memakai aturan @media print: aturan yang sama dipasang khusus untuk wadah html2pdf.
+      '.html2pdf__container #cetak{font-size:8.6px!important;width:100%!important;max-width:100%!important;box-sizing:border-box}' +
+      '.html2pdf__container #cetak table{width:100%!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse}' +
+      '.html2pdf__container #cetak thead th:nth-child(1){width:3%}.html2pdf__container #cetak thead th:nth-child(2){width:17%}' +
+      '.html2pdf__container #cetak thead th:nth-child(3){width:10%}.html2pdf__container #cetak thead th:nth-child(n+4){width:7.777%}' +
+      '.html2pdf__container #cetak th,.html2pdf__container #cetak td{padding:2px 3px!important;overflow:hidden;word-break:break-word;white-space:normal!important}' +
+      '.html2pdf__container #cetak th{font-size:8px!important;line-height:1.15}.html2pdf__container #cetak td.n{white-space:nowrap!important}' +
+      '.html2pdf__container #cetak .kop img{height:36px!important}</style>';
     // 12 Nov 2026: staf Gudang Utama cukup lewat "+ Buat pengajuan"; tab "PO impor" (buat / catat PO) hanya untuk Purchasing & manajemen.
     if (APP === 'gudang' && (C.peran === 'gudang' || (C.peran === 'manajemen' && C.lihatStaf))) gaya += '<style>.s > button[data-s="po"], .tile[data-ke="po"]{display:none!important}</style>';
     // 12 Nov 2026: blok "Mulai cepat" di Ringkasan dihapus (isinya sama dengan menu Stok / Pengajuan / Penyaluran).
