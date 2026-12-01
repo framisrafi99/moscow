@@ -613,6 +613,7 @@
     var D = S.data;
     if (!D) { el.innerHTML = '<div class="ksg">Memuat laporan…</div>'; muat(el, opsi, ''); return; }
     var H = hitung(D), bulan = (D.bulanAda || [D.bulan]).slice(); if (bulan.indexOf(D.bulan) < 0) bulan.unshift(D.bulan);
+    simpanProfit(D, H, opsi);
     var h = '<div class="lp-top"><div><h2>Laporan bulanan · ' + esc(namaBulan(D.bulan)) + '</h2><p>Untuk konsultan pajak · PT. Toentoenan Langkah Elohim (Moscow Supplies) · periode ' + tgl(D.dari) + ' – ' + tgl(D.sampai) + (D.berjalan ? ' (bulan berjalan)' : '') + '</p></div>' +
       '<div class="lp-aksi"><select id="lpBulan" aria-label="Pilih bulan">' + bulan.map(function (m) { return '<option value="' + esc(m) + '"' + (m === D.bulan ? ' selected' : '') + '>' + esc(namaBulan(m)) + '</option>'; }).join('') + '</select>' +
       '<button type="button" class="tbl" id="lpExcel">Unduh Excel</button><button type="button" class="tbl" id="lpPdf">Cetak / Simpan PDF</button>' +
@@ -635,7 +636,7 @@
       var k = kurangData(D, H);
       if (!confirm('Tandai laporan ' + namaBulan(D.bulan) + ' FINAL?\n\nSeluruh angka disimpan dan tidak berubah lagi walau data dikoreksi.' + (k.length ? '\n\nMASIH ADA YANG BELUM LENGKAP:\n- ' + k.join('\n- ') : ''))) return;
       this.disabled = true;
-      var salin = JSON.parse(JSON.stringify(D, function (kk, v) { return kk === '_lr' || kk === '_rinci' || kk === 'final' ? undefined : v; }));
+      var salin = JSON.parse(JSON.stringify(D, function (kk, v) { return kk === '_lr' || kk === '_rinci' || kk === '_profitTersimpan' || kk === 'final' ? undefined : v; }));
       var r = await opsi.sb.rpc('laporan_final_atur', { p_bulan: D.bulan, p_aksi: 'final', p_data: salin, p_alasan: k.length ? 'Final dengan catatan: ' + k.join(' ') : '' });
       S.pesan = r.error ? 'Gagal: ' + r.error.message : (r.data && r.data.pesan) || 'Tersimpan.'; S.kelas = r.error || !(r.data && r.data.ok) ? 'bad' : 'ok';
       muat(el, opsi, D.bulan);
@@ -658,6 +659,20 @@
     };
   }
 
+  // 1 Des 2026 (SQL 249): ringkasan profit per bulan untuk Mike & Junior (Kendali Bisnis › Profit bulanan).
+  // Disimpan setiap laporan dibuka manajemen, angka sama persis dengan laba rugi di bagian 1.
+  function simpanProfit(D, H, opsi) {
+    if (D._profitTersimpan || !opsi || !opsi.sb) return;
+    try {
+      var L = labaRugi(D, H);
+      if (!L.tJual && !L.gaji && !L.opLain) return;
+      var data = { omzet: Math.round(L.tJual), potongan: Math.round(L.potPf + L.bagToko), hpp: Math.round(L.hpp), gaji: Math.round(L.gaji),
+        operasional: Math.round(L.opLain - L.vBalik), lain: Math.round(L.vLain), laba: Math.round(L.laba), beli: Math.round(L.beli || 0),
+        berjalan: !!D.berjalan, kurang: D.final ? [] : kurangData(D, H), dari: D.dari, sampai: D.sampai };
+      D._profitTersimpan = true;
+      opsi.sb.rpc('laporan_profit_simpan', { p_bulan: D.bulan, p_data: data, p_final: !!D.final }).then(function () { }, function () { });
+    } catch (e) { }
+  }
   // 1 Des 2026 (SQL 243): status kelengkapan + tanda FINAL (seluruh data laporan disimpan, angka tidak berubah lagi).
   function kurangData(D, H) {
     var k = [], L = labaRugi(D, H), g = D.gaji || [];
