@@ -215,7 +215,10 @@
     var tf = {}; (TFr.rows || []).forEach(function (r) { tf[r.n] = r; });
     var waS = {}; (c.wa || []).forEach(function (w) { waS[w.n] = w; });
     var kirim = rows.filter(function (x) { return n0(x.thp) > 0; });
-    var nTf = kirim.filter(function (x) { return tf[x.n]; }).length, nWa = kirim.filter(function (x) { return waS[x.n]; }).length;
+    // 1 Des 2026 (SQL 244): staf yang slipnya tidak dikirim lewat WA (penanda di data staf, atas permintaan Mike).
+    var tanpaWa = {}; ((SF && SF.rows) || []).forEach(function (s) { if (s.tw) tanpaWa[s.n] = 1; });
+    var kirimWa = kirim.filter(function (x) { return !tanpaWa[x.n]; });
+    var nTf = kirim.filter(function (x) { return tf[x.n]; }).length, nWa = kirimWa.filter(function (x) { return waS[x.n]; }).length;
     var LBL = { Disetujui: ['ok', 'Disetujui'], Menunggu: ['warn', 'Menunggu ACC'], Draft: ['', 'Draft'], Kosong: ['', 'Belum diisi'] };
     var lb = LBL[st] || ['', st];
 
@@ -229,7 +232,7 @@
       { ok: dataOk, t: 'Periksa dan simpan data gaji', k: dataOk ? 'Data gaji semua staf aktif sudah tersimpan.' : (c.stop || []).map(esc).join(' ') || 'Isi di bagian "Isi gaji" di bawah, lalu tekan Simpan.' },
       { ok: ACC, t: 'ACC gaji', k: ACC ? 'Sudah disetujui. Angka dikunci dan slip gaji sudah dibuat.' : 'Setelah ACC, angka dikunci dan slip gaji dibuat.' },
       { ok: ACC && kirim.length > 0 && nTf >= kirim.length, t: 'Transfer gaji', k: nTf + ' dari ' + kirim.length + ' orang sudah ditransfer.' },
-      { ok: ACC && kirim.length > 0 && nWa >= kirim.length, t: 'Kirim slip lewat WA', k: nWa + ' dari ' + kirim.length + ' slip sudah dikirim.' }
+      { ok: ACC && kirimWa.length > 0 && nWa >= kirimWa.length, t: 'Kirim slip lewat WA', k: nWa + ' dari ' + kirimWa.length + ' slip sudah dikirim.' }
     ];
     var kini = -1; L.forEach(function (x, i) { if (kini < 0 && !x.ok && !(i === 1 && ACC)) kini = i; });
     var h = '<div class="ki"><h2>Payroll</h2>' +
@@ -283,8 +286,10 @@
 
     // 4) Kirim slip WA
     if (ACC) {
-      h += '<details class="kt"' + (nWa < kirim.length ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700;font-size:15.5px">Kirim slip gaji lewat WA · ' + nWa + ' / ' + kirim.length + ' terkirim</summary>' +
-        '<div class="kc" style="margin:6px 0">Tekan "Kirim WA": WA terbuka dengan pesan dan link slip, tinggal tekan kirim. Yang sudah ditekan diberi tanda.</div>' + kirim.map(function (x) {
+      var lewatWa = kirim.filter(function (x) { return tanpaWa[x.n]; }).map(function (x) { return x.n; });
+      h += '<details class="kt"' + (nWa < kirimWa.length ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700;font-size:15.5px">Kirim slip gaji lewat WA · ' + nWa + ' / ' + kirimWa.length + ' terkirim</summary>' +
+        (lewatWa.length ? '<div class="kc" style="margin:6px 0">Slip tidak dikirim lewat WA: ' + lewatWa.map(esc).join(', ') + '.</div>' : '') +
+        '<div class="kc" style="margin:6px 0">Tekan "Kirim WA": WA terbuka dengan pesan dan link slip, tinggal tekan kirim. Yang sudah ditekan diberi tanda.</div>' + kirimWa.map(function (x) {
           var pesan = 'Halo ' + x.n + ', berikut slip gaji ' + nmBl + ' dari Moscow Supplies: ' + x.slip, w = waS[x.n];
           return '<div class="row"><div class="n"><b>' + esc(x.n) + '</b><div class="kc">' + esc(x.div || '') + ' · ' + rp(x.thp) + (w ? ' · <span style="color:#14532d">✓ dikirim ' + esc(w.w) + '</span>' : '') + '</div></div>' +
             (x.slip ? (x.wa ? '<a class="bt" data-gwa="' + esc(x.n) + '" style="text-decoration:none;padding:8px 12px' + (w ? ';background:#5b6777' : '') + '" target="_blank" rel="noopener" href="https://wa.me/' + esc(x.wa) + '?text=' + encodeURIComponent(pesan) + '">' + (w ? 'Kirim lagi' : 'Kirim WA') + '</a>' : '<span class="chip warn">No. WA kosong</span>') +
