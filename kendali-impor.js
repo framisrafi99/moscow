@@ -64,7 +64,7 @@
         return '<button type="button" class="kp ' + (x.n ? x.c : 'nol') + '" data-ke="' + x.k + '"><b class="a">' + x.n + '</b><span class="t"><b>' + esc(x.t) + '</b>' +
           (x.n && x.s ? '<div class="kc">' + esc(x.s) + '</div>' : '') + '</span><span aria-hidden="true">›</span></button>';
       }).join('') +
-      '<div class="kc" style="margin-top:14px">Laporan bulanan ada di menu Laporan. Barang impor dari ACC sampai diterima ada di menu Impor.</div></div>';
+      '<div class="kc" style="margin-top:14px">Omzet dan profit per bulan ada di menu Profit bulanan. Barang impor dari ACC sampai diterima ada di menu Impor.</div></div>';
     el.onclick = async function (e) {
       var lh = e.target.closest('[data-lihat]');
       if (lh) { var w = window.open('', '_blank'); var u = await sb.storage.from('bukti-bayar').createSignedUrl(lh.getAttribute('data-lihat'), 600);

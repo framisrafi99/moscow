@@ -71,23 +71,21 @@
       sembunyi: '#kbTabs, .foot',
       // 28 Nov 2026: halaman pertama "Perlu keputusan" dan menu Impor satu alur (kendali-impor.js). Tab Impor lama = "Bayar manual, DP & pelunasan".
       menu: [
+        // 1 Des 2026: disederhanakan untuk Mike: satu aplikasi, hanya yang dipakai. Menu dobel (Laporan arus kas lama, ACC Pengajuan /
+        // Laris & Lambat / Omzet di aplikasi lama) dihapus; Profit bulanan = angka resmi (SQL 249).
         { k: 'putus', nm: 'Perlu keputusan', ket: 'Semua yang menunggu keputusan Mike. Tekan salah satu untuk membukanya.', ik: 'setuju', panel: 'kputus', pendek: 'Keputusan' },
+        { k: 'profit', nm: 'Profit bulanan', ket: 'Omzet, biaya, dan profit bersih per bulan, dengan catatan.', ik: 'uang', panel: 'kprofit', pendek: 'Profit' },
         { k: 'impor', nm: 'Impor', ket: 'Barang impor dari ACC, dibayar, dalam perjalanan, sampai diterima gudang.', ik: 'purch', panel: 'kimpor' },
-        { k: 'laporan', nm: 'Laporan', ket: 'Uang masuk, uang keluar, dan laba usaha per bulan.', ik: 'laporan', l: ['Laporan@#kbTabs'] },
+        { k: 'gaji', nm: 'Payroll', ket: 'Proses gaji staf, kasbon, dan kirim slip gaji lewat WA.', ik: 'uang', panel: 'kgaji', pendek: 'Gaji' },
         { k: 'hpp', nm: 'HPP & harga jual', ket: 'HPP, harga jual, dan margin per barang. Barang baru diisi harga jualnya di sini.', ik: 'harga', l: ['HPP & Harga@#kbTabs'], pendek: 'HPP' },
+        { grup: 'LAINNYA' },
         { k: 'naik', nm: 'ACC HPP naik', ket: 'HPP baru dari barang yang diterima gudang, menunggu persetujuan Mike.', ik: 'dasbor', l: ['Harga naik@#kbTabs'], pendek: 'ACC HPP' },
         { k: 'imporlama', nm: 'Bayar manual, DP & pelunasan', ket: 'Pembayaran impor tanpa bukti Telegram, DP, pelunasan, dan biaya PO manual.', ik: 'uang', l: ['Impor@#kbTabs'], pendek: 'Bayar manual' },
         // 12 Nov 2026: catatan pekerjaan sistem per hari dari penanggung jawab sistem (sistem-lap.js, tabel sistem_laporan).
         { k: 'sistem', nm: 'Laporan sistem', ik: 'laporan', panel: 'sistem', pendek: 'Sistem' },
-        // 30 Nov 2026: Mike memproses gaji sendiri (isi, ubah gaji, kasbon, ACC) di aplikasi Payroll; slip dikirim lewat WA dari tab ini.
-        { k: 'gaji', nm: 'Payroll', ket: 'Proses gaji staf, kasbon, dan kirim slip gaji lewat WA.', ik: 'uang', panel: 'kgaji' },
-        { grup: 'PERSETUJUAN & LAPORAN' },
-        { k: 'acc', nm: 'ACC Pengajuan', ik: 'setuju', href: 'form.html?f=mikelama#acc' },
-        { k: 'laris', nm: 'Laris & Lambat', ik: 'jual', href: 'form.html?f=mikelama#laris' },
-        { k: 'omzet', nm: 'Omzet & Profit', ik: 'uang', href: 'form.html?f=mikelama#omzet' },
         { k: 'stok', nm: 'Stok semua lokasi', ik: 'stok', href: 'stok.html' }
       ],
-      bawah: ['putus', 'impor', 'laporan', 'hpp', 'lain']
+      bawah: ['putus', 'profit', 'impor', 'gaji', 'lain']
     },
     mikelama: {
       judul: 'PERSETUJUAN & LAPORAN', masuk: 'Persetujuan & laporan Mike', peran: ['kendali_bisnis', 'manajemen'],
@@ -1319,6 +1317,9 @@
     } else if (mm && (mm.panel === 'kputus' || mm.panel === 'kimpor')) {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.KendaliImpor) KendaliImpor[mm.panel === 'kputus' ? 'keputusan' : 'impor'](el, M.sb, { buka: function (x) { M.buka(x); } });
+    } else if (mm && mm.panel === 'kprofit') {
+      el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
+      if (window.ProfitBulanan) ProfitBulanan.muat(el, M.sb, { nama: C.nama || (C.peran === 'kendali_bisnis' ? 'Mike' : '') });
     } else if (mm && mm.panel === 'bbbaru') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.BahanBaru) BahanBaru.gambar(el, M.sb, { nama: C.nama });
@@ -1740,6 +1741,8 @@
     },
     siap: function (ctx) {
       C.mgmt = ctx.peran === 'manajemen'; C.peran = ctx.peran || '';
+      // 1 Des 2026: Mike cukup satu aplikasi (Kendali Bisnis = form.html?f=mike); aplikasi lama diarahkan ke sana.
+      if (APP === 'mikelama' && ctx.peran === 'kendali_bisnis') { location.replace('form.html?f=mike'); return; }
       if (window.Pembaruan) setTimeout(function () { window.Pembaruan.pasang(APP, ctx.peran); }, 300);
       C.lihatStaf = true; try { C.lihatStaf = localStorage.getItem('lihatStaf') !== '0'; } catch (x) { }
       if (ctx.peran === 'manajemen') {
