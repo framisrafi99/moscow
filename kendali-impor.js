@@ -474,7 +474,7 @@
     doc.autoTable({
       startY: 40, head: [['No', 'Nama', 'Jabatan', 'Gaji pokok', 'Uang makan', 'Lembur', 'Bonus', 'Bruto', 'BPJS karyawan', 'Telat / alpa', 'Kasbon', 'Take home pay']],
       body: body, foot: [['', 'TOTAL', '', f(T.gp), f(T.um), f(T.lb), f(T.bn), f(T.br), f(T.bk), f(T.tl), f(T.ks), f(T.thp)]],
-      margin: { left: L, right: 12 }, styles: { font: 'helvetica', fontSize: 7.8, cellPadding: 1.6, textColor: [15, 27, 42], lineColor: [226, 231, 238], lineWidth: 0.2, valign: 'top' },
+      margin: { left: L, right: 12 }, styles: { font: 'helvetica', fontSize: 7.6, cellPadding: 1.2, textColor: [15, 27, 42], lineColor: [226, 231, 238], lineWidth: 0.2, valign: 'top' },
       headStyles: { fillColor: NAVY, textColor: 255, fontStyle: 'bold', halign: 'center' }, footStyles: { fillColor: [231, 243, 249], textColor: NAVY, fontStyle: 'bold', halign: 'right' },
       columnStyles: { 0: { cellWidth: 8, halign: 'center' }, 1: { cellWidth: 52 }, 2: { cellWidth: 30 }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' }, 8: { halign: 'right' }, 9: { halign: 'right' }, 10: { halign: 'right' }, 11: { halign: 'right', fontStyle: 'bold' } }
     });
@@ -492,7 +492,8 @@
       doc.setPage(i); doc.setFontSize(7.5); doc.setTextColor(90, 102, 119);
       doc.text('Moscow Supplies · Laporan payroll ' + (d.nama || d.per) + ' · dicetak ' + new Date().toLocaleString('id-ID'), L, 203);
       doc.text('Halaman ' + i + ' / ' + np, R, 203, { align: 'right' });
-      if (!final) { doc.setFontSize(46); doc.setTextColor(235, 205, 205); doc.text('DRAFT', W / 2, 120, { align: 'center', angle: 20 }); }
+      // 1 Des 2026: watermark transparan supaya angka di bawahnya tetap terbaca (dulu menutupi angka).
+      if (!final) { try { doc.saveGraphicsState(); doc.setGState(new doc.GState({ opacity: 0.12 })); } catch (e) { } doc.setFontSize(60); doc.setTextColor(200, 40, 40); doc.text('DRAFT', W / 2, 125, { align: 'center', angle: 20 }); try { doc.restoreGraphicsState(); } catch (e) { } }
     }
     doc.save('Payroll Moscow Supplies ' + (d.nama || d.per) + (final ? '' : ' (draft)') + '.pdf');
   }
