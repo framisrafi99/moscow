@@ -284,7 +284,7 @@
             if (!ACC) aksi = '';
             else if (tanpaWa[x.n]) aksi = '<span class="chip">Slip tidak lewat WA</span>';
             else if (!x.slip) aksi = '<span class="chip">Slip belum ada</span>';
-            else if (!t) aksi = '<span class="kc">Centang dulu setelah transfer, lalu kirim slip.</span>';
+            else if (!t) aksi = '<span class="chip">Kirim WA setelah dicentang</span>';
             else if (!x.wa) aksi = '<span class="chip warn">No. WA kosong</span>';
             else aksi = '<a class="bt" data-gwa="' + esc(x.n) + '" style="text-decoration:none;padding:7px 12px' + (w ? ';background:#5b6777' : '') + '" target="_blank" rel="noopener" href="https://wa.me/' + esc(x.wa) + '?text=' + encodeURIComponent(pesan) + '">' + (w ? 'Kirim lagi' : 'Kirim WA') + '</a>';
             return '<div class="row"><input type="checkbox" data-gtf="1" data-nm="' + esc(x.n) + '" data-j="' + j + '"' + (t ? ' checked' : '') + (ACC ? '' : ' disabled') + ' aria-label="Sudah ditransfer"><div class="n"><b>' + esc(x.n) + '</b>' +
