@@ -267,34 +267,33 @@
         '<button type="button" class="bt" data-gacc="1">Simpan &amp; ACC gaji</button></div><div class="ms" id="gjMs2" hidden></div></div>';
     }
 
-    // 3) Daftar transfer
+    // 3) Bayar & kirim slip (1 Des 2026: daftar transfer dan daftar WA digabung, satu baris per orang:
+    //    centang setelah transfer -> tombol Kirim WA muncul -> slip terkirim. Urutan ini mencegah slip terkirim sebelum gaji ditransfer.)
     if (kirim.length) {
       var sisa = kirim.reduce(function (a, x) { return a + (tf[x.n] ? 0 : n0(x.thp)); }, 0);
-      h += '<details class="kt"' + (ACC && nTf < kirim.length ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700;font-size:15.5px">Daftar transfer gaji · ' + nTf + ' / ' + kirim.length + ' sudah · sisa ' + rp(sisa) + '</summary>' +
-        (!ACC ? '<div class="ms bad">Gaji ' + esc(nmBl) + ' belum di-ACC. Angka masih bisa berubah; transfer setelah ACC.</div>' : '') +
-        '<div class="kc" style="margin:6px 0">Centang setelah transfer berhasil. Tanda centang tersimpan dan terlihat di semua HP, supaya tidak ada yang ditransfer dua kali.</div>' +
+      var belum = nTf < kirim.length || nWa < kirimWa.length;
+      h += '<details class="kt"' + (ACC && belum ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700;font-size:15.5px">Transfer &amp; kirim slip · ' + nTf + ' / ' + kirim.length + ' ditransfer · ' + nWa + ' / ' + kirimWa.length + ' slip terkirim</summary>' +
+        (!ACC ? '<div class="ms bad">Gaji ' + esc(nmBl) + ' belum di-ACC. Angka masih bisa berubah; transfer setelah ACC.</div>' :
+          '<div class="kc" style="margin:6px 0">Untuk setiap orang: <b>1.</b> transfer gajinya, <b>2.</b> centang kotaknya, <b>3.</b> tekan <b>Kirim WA</b> (WA terbuka dengan pesan dan link slip, tinggal kirim). Tanda centang terlihat di semua HP, jadi tidak ada yang ditransfer dua kali.' +
+          (sisa ? ' Sisa belum ditransfer <b>' + rp(sisa) + '</b>.' : ' Semua sudah ditransfer.') + '</div>') +
         KEL_URUT.concat(kirim.map(function (x) { return x.kel; })).filter(function (k, i, A) { return k && A.indexOf(k) === i; }).map(function (k) {
           var rr = kirim.filter(function (x) { return x.kel === k; }); if (!rr.length) return '';
           return '<div class="kc" style="margin-top:8px;font-weight:700">' + esc(k) + '</div>' + rr.map(function (x) {
-            var j = n0(x.thp), t = tf[x.n];
-            return '<div class="row"><input type="checkbox" data-gtf="1" data-nm="' + esc(x.n) + '" data-j="' + j + '"' + (t ? ' checked' : '') + (ACC ? '' : ' disabled') + '><div class="n"><b>' + esc(x.n) + '</b><div class="kc">' + esc(x.div || '') + (t ? ' · ditransfer ' + esc(t.w) + ' oleh ' + esc(t.o) : '') + '</div></div>' +
-              '<b style="white-space:nowrap' + (t ? ';text-decoration:line-through;color:#5b6777' : '') + '">' + rp(j) + '</b> <button type="button" class="lk" data-salin="' + j + '">Salin</button></div>';
+            var j = n0(x.thp), t = tf[x.n], w = waS[x.n], pesan = 'Halo ' + x.n + ', berikut slip gaji ' + nmBl + ' dari Moscow Supplies: ' + x.slip;
+            var aksi;
+            if (!ACC) aksi = '';
+            else if (tanpaWa[x.n]) aksi = '<span class="chip">Slip tidak lewat WA</span>';
+            else if (!x.slip) aksi = '<span class="chip">Slip belum ada</span>';
+            else if (!t) aksi = '<span class="kc">Centang dulu setelah transfer, lalu kirim slip.</span>';
+            else if (!x.wa) aksi = '<span class="chip warn">No. WA kosong</span>';
+            else aksi = '<a class="bt" data-gwa="' + esc(x.n) + '" style="text-decoration:none;padding:7px 12px' + (w ? ';background:#5b6777' : '') + '" target="_blank" rel="noopener" href="https://wa.me/' + esc(x.wa) + '?text=' + encodeURIComponent(pesan) + '">' + (w ? 'Kirim lagi' : 'Kirim WA') + '</a>';
+            return '<div class="row"><input type="checkbox" data-gtf="1" data-nm="' + esc(x.n) + '" data-j="' + j + '"' + (t ? ' checked' : '') + (ACC ? '' : ' disabled') + ' aria-label="Sudah ditransfer"><div class="n"><b>' + esc(x.n) + '</b>' +
+              '<div class="kc">' + esc(x.div || '') + (t ? ' · <span style="color:#14532d">✓ ditransfer ' + esc(t.w) + '</span>' : '') + (w ? ' · <span style="color:#14532d">✓ slip dikirim ' + esc(w.w) + '</span>' : '') + '</div>' +
+              (ACC ? '<div style="margin-top:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">' + aksi + (x.slip ? ' <a class="lk" target="_blank" rel="noopener" href="' + esc(x.slip) + '">Lihat slip</a>' : '') + '</div>' : '') + '</div>' +
+              '<div style="text-align:right;white-space:nowrap"><b' + (t ? ' style="text-decoration:line-through;color:#5b6777"' : '') + '>' + rp(j) + '</b><div><button type="button" class="lk" data-salin="' + j + '">Salin</button></div></div></div>';
           }).join('');
         }).join('') +
         '<div class="row"><div class="n"><b>Total transfer</b></div><b>' + rp(kirim.reduce(function (a, x) { return a + n0(x.thp); }, 0)) + '</b></div><div class="ms" id="gjTfMs" hidden></div></details>';
-    }
-
-    // 4) Kirim slip WA
-    if (ACC) {
-      var lewatWa = kirim.filter(function (x) { return tanpaWa[x.n]; }).map(function (x) { return x.n; });
-      h += '<details class="kt"' + (nWa < kirimWa.length ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700;font-size:15.5px">Kirim slip gaji lewat WA · ' + nWa + ' / ' + kirimWa.length + ' terkirim</summary>' +
-        (lewatWa.length ? '<div class="kc" style="margin:6px 0">Slip tidak dikirim lewat WA: ' + lewatWa.map(esc).join(', ') + '.</div>' : '') +
-        '<div class="kc" style="margin:6px 0">Tekan "Kirim WA": WA terbuka dengan pesan dan link slip, tinggal tekan kirim. Yang sudah ditekan diberi tanda.</div>' + kirimWa.map(function (x) {
-          var pesan = 'Halo ' + x.n + ', berikut slip gaji ' + nmBl + ' dari Moscow Supplies: ' + x.slip, w = waS[x.n];
-          return '<div class="row"><div class="n"><b>' + esc(x.n) + '</b><div class="kc">' + esc(x.div || '') + ' · ' + rp(x.thp) + (w ? ' · <span style="color:#14532d">✓ dikirim ' + esc(w.w) + '</span>' : '') + '</div></div>' +
-            (x.slip ? (x.wa ? '<a class="bt" data-gwa="' + esc(x.n) + '" style="text-decoration:none;padding:8px 12px' + (w ? ';background:#5b6777' : '') + '" target="_blank" rel="noopener" href="https://wa.me/' + esc(x.wa) + '?text=' + encodeURIComponent(pesan) + '">' + (w ? 'Kirim lagi' : 'Kirim WA') + '</a>' : '<span class="chip warn">No. WA kosong</span>') +
-              ' <a class="lk" target="_blank" rel="noopener" href="' + esc(x.slip) + '">Slip</a>' : '<span class="chip">Slip belum ada</span>') + '</div>';
-        }).join('') + '</details>';
     }
 
     // 5) Data staf
