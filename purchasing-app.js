@@ -159,10 +159,18 @@
   }
 
   function isiAcc(D) {
-    var AF = ['Belum diterima', 'Diterima', 'Semua'], ACC = ['Disetujui', 'Dipesan', 'Dibayar', 'Diterima'];
-    var R = D.report.filter(function (a) { return ACC.indexOf(a.st) !== -1 && (S.ACCF === 'Semua' || (S.ACCF === 'Diterima' ? a.st === 'Diterima' : a.st !== 'Diterima')); });
-    var h = '<div class="cd"><div class="kpl"><h2>Sudah di-ACC</h2><span class="sb">' + R.length + ' barang</span></div>' +
-      '<p class="sb" style="margin:0">Barang lokal yang sudah di-ACC atau sudah dibelanjakan (60 hari terakhir). Kalau qty yang dibeli ternyata berbeda, tekan Koreksi qty dibeli dan tulis alasannya. Uang yang dibayar tidak berubah; koreksi tercatat di catatan pengajuan dan dikirim ke Telegram.</p>' +
+    // 1 Des 2026: "Sudah di-ACC" dan "Report PO" digabung jadi satu daftar "Status belanja" dengan saringan status.
+    var AF = ['Belum diterima', 'Menunggu ACC', 'Diterima', 'Ditolak', 'Semua'], ACC = ['Disetujui', 'Dipesan', 'Dibayar', 'Diterima'];
+    if (AF.indexOf(S.ACCF) < 0) S.ACCF = 'Belum diterima';
+    var R = D.report.filter(function (a) {
+      if (S.ACCF === 'Semua') return true;
+      if (S.ACCF === 'Belum diterima') return ['Disetujui', 'Dipesan', 'Dibayar'].indexOf(a.st) !== -1;
+      if (S.ACCF === 'Menunggu ACC') return a.st === 'Menunggu';
+      if (S.ACCF === 'Ditolak') return a.st === 'Ditolak' || a.st === 'Batal';
+      return a.st === S.ACCF;
+    });
+    var h = '<div class="cd"><div class="kpl"><h2>Status belanja</h2><span class="sb">' + R.length + ' barang</span></div>' +
+      '<p class="sb" style="margin:0">Semua pengajuan barang lokal 60 hari terakhir (dan yang masih berjalan). Kalau qty yang dibeli ternyata berbeda, tekan Koreksi qty dibeli dan tulis alasannya. Uang yang dibayar tidak berubah; koreksi tercatat di catatan pengajuan dan dikirim ke Telegram.</p>' +
       '<div class="pilih2" role="group" aria-label="Saring" style="margin:4px 0 0">' + AF.map(function (x) { return '<button type="button" class="tbl" data-af="' + x + '" aria-pressed="' + (x === S.ACCF) + '">' + x + '</button>'; }).join('') + '</div></div>';
     if (!R.length) return h + '<div class="cd"><div class="ksg">Tidak ada data.</div></div>';
     return h + '<div class="cd">' + R.map(function (a) {
@@ -171,8 +179,9 @@
       return '<div class="row"><div class="n"><b>' + esc(a.n) + '</b><div class="sb">' + esc(a.no) + ' · ' + esc(a.wk) + ' · ' + esc(a.bg) + ' · ' + esc(a.pg) + '</div>' +
         (a.ref ? '<div class="sb">' + esc(refTampil(a.ref)) + (a.wt ? ' · diterima ' + esc(a.wt) : '') + '</div>' : '') +
         (kor.length ? '<div class="sb">' + kor.map(esc).join('<br>') + '</div>' : '') +
+        ((a.st === 'Ditolak' || a.st === 'Batal') && a.cp ? '<div class="sb">Catatan: ' + esc(a.cp) + '</div>' : '') +
         (bisa ? '<div class="aksi-baris" style="margin-top:6px"><button type="button" class="tbl kcl" data-pa="kq" data-no="' + esc(a.no) + '">' + (buka ? 'Tutup koreksi' : 'Koreksi qty dibeli') + '</button></div>'
-          : '<div class="sb">Koreksi qty barang ini oleh manajemen Moscow Supplies.</div>') +
+          : ACC.indexOf(a.st) !== -1 && a.st !== 'Disetujui' ? '<div class="sb">Koreksi qty barang ini oleh manajemen Moscow Supplies.</div>' : '') +
         (bisa && buka ? '<div class="kq"><div class="mini"><label>Qty dibeli (' + esc(a.s) + ')<input class="isian angka" inputmode="decimal" data-kq="' + esc(a.no) + '" value="' + esc(String(qOf(a)).replace('.', ',')) + '"></label>' +
           '<label style="grid-column:span 2">Alasan koreksi (wajib)<input class="isian" maxlength="200" data-ka="' + esc(a.no) + '"></label></div>' +
           '<div class="aksi-baris"><button type="button" class="tbl pri" data-pa="kqsimpan" data-no="' + esc(a.no) + '">Simpan koreksi qty</button></div></div>' : '') +
@@ -233,7 +242,7 @@
     var D = S.D, h = '<div class="pu"><div id="puMsg">' + (S.pesan ? '<div class="msg ' + S.pesan[0] + '">' + S.pesan[1] + '</div>' : '') + '</div>';
     if (!D) { S.el.innerHTML = h + '<div class="cd"><div class="ksg">' + (S.memuat ? 'Memuat…' : 'Data belum termuat.') + '</div></div></div>'; if (!S.memuat && !S.pesan) muat(); return; }
     h += '<p class="tl" style="margin:0 0 10px">Diperbarui ' + esc(D.diperbarui) + ' · <a href="#" data-pa="muat">Muat ulang</a></p>';
-    h += S.tab === 'acc' ? isiAcc(D) : S.tab === 'report' ? isiReport(D) : S.tab === 'mike' ? isiMike(D) : S.tab === 'bayar' ? isiBayarPo(D) : S.tab === 'harga' ? isiHarga(D) : isiBelanja(D);
+    h += S.tab === 'acc' || S.tab === 'report' ? isiAcc(D) : S.tab === 'mike' ? isiMike(D) : S.tab === 'bayar' ? isiBayarPo(D) : S.tab === 'harga' ? isiHarga(D) : isiBelanja(D);
     S.el.innerHTML = h + '</div>';
   }
   function pesan(c, t) { S.pesan = t ? [c, esc(t)] : null; var m = q('#puMsg'); if (m) m.innerHTML = t ? '<div class="msg ' + c + '">' + esc(t) + '</div>' : ''; window.scrollTo(0, 0); }

@@ -122,15 +122,16 @@
       judul: 'PURCHASING', masuk: 'Purchasing', peran: ['purchasing_shopeepay', 'manajemen'], asli: true,
       sembunyi: '.tidak-ada',
       menu: [
+        // 1 Des 2026: "Sudah di-ACC" + "Report PO" digabung jadi "Status belanja" (satu daftar, saring per status).
         { k: 'belanja', nm: 'Belanja', ik: 'purch' },
-        { k: 'acc', nm: 'Sudah di-ACC', ik: 'setuju', pendek: 'Di-ACC' },
-        { k: 'report', nm: 'Report PO', ik: 'laporan', pendek: 'Report' },
         { k: 'bayar', nm: 'Bayar PO', ik: 'uang' },
+        { k: 'acc', nm: 'Status belanja', ik: 'setuju', pendek: 'Status' },
         { k: 'mike', nm: 'Dibayar Mike / Junior', ik: 'pelanggan', pendek: 'Mike/Junior' },
+        { grup: 'LAINNYA' },
         { k: 'harga', nm: 'Harga naik', ik: 'harga' },
-        { grup: 'APLIKASI LAIN' }, { k: 'gd', nm: 'Gudang Utama (PO & pembelian)', ik: 'gudang', href: 'form.html?f=gudang' }
+        { k: 'gd', nm: 'Gudang Utama (PO & pembelian)', ik: 'gudang', href: 'form.html?f=gudang' }
       ],
-      bawah: ['belanja', 'acc', 'report', 'bayar', 'lain']
+      bawah: ['belanja', 'bayar', 'acc', 'mike', 'lain']
     },
     mdlama: {
       judul: 'MASTER DATA LAMA', masuk: 'Master Data lama', peran: ['manajemen'],
