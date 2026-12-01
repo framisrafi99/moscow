@@ -81,6 +81,7 @@
   <section data-bagian="beranda" id="bBeranda"><div class="ksg">Memuat beranda…</div></section>
   <section data-bagian="darurat" id="bDarurat"><div class="ksg">Memuat peringatan…</div></section>
   <section data-bagian="laporan">
+    <div class="msg w" style="margin-bottom:10px">Ini laporan arus kas cara lama (dihitung otomatis, belum memakai payroll, bagi hasil, dan dana cair lengkap). Angka profit resmi ada di menu <b>Profit bulanan</b>.</div>
     <div class="bulan">
       <button id="tSebelum" type="button" aria-label="Bulan sebelumnya">‹</button>
       <h2 id="namaBulan">…</h2>
@@ -106,7 +107,7 @@
   </section>
   <section data-bagian="iklan"><div id="isiIklan"><div class="ksg">Memuat data iklan…</div></div></section>
   <section data-bagian="profit"><div id="isiProfit"><div class="ksg">Memuat profit bulanan…</div></div></section>
-  <section data-bagian="laba"><div id="isiLaba"><div class="ksg">Memuat laporan laba…</div></div></section>
+  <section data-bagian="laba"><div class="msg w" style="margin-bottom:10px">Kajian laba Januari–Oktober 2026 dari rekening koran (dibuat sekali, tidak diperbarui). Angka profit per bulan yang resmi ada di menu <b>Profit bulanan</b>.</div><div id="isiLaba"><div class="ksg">Memuat laporan laba…</div></div></section>
   <section data-bagian="gaji"><div id="isiGaji"><div class="ksg">Memuat payroll…</div></div></section>
   <section data-bagian="hpp">
     <div class="cd">
@@ -143,7 +144,7 @@
     aplikasi: 'KENDALI BISNIS', masukJudul: 'Kendali Bisnis', masukTeks: 'Ringkasan usaha, laporan bulanan, dan HPP Moscow Supplies. Masuk memakai akun Google yang sudah didaftarkan.',
     izin: function (ctx) { return ['manajemen', 'kendali_bisnis', 'accounting'].indexOf(ctx.peran) > -1 ? true : (ctx.peran ? 'Akun ' + ctx.email + ' tidak punya akses ke Kendali Bisnis.' : false); },
     bawah: ['beranda', 'profit', 'acc', 'darurat', 'lain'],
-    menu: [{ k: 'beranda', nm: 'Beranda' }, { k: 'darurat', nm: 'Peringatan darurat', ik: 'laporan', pendek: 'Darurat' }, { k: 'acc', nm: 'ACC Pengajuan', ik: 'setuju', pendek: 'ACC' }, { k: 'profit', nm: 'Profit bulanan', ik: 'uang', judul: 'Profit bulanan', pendek: 'Profit' }, { k: 'laporan', nm: 'Laporan', judul: 'Laporan bulanan' }, { k: 'laba', nm: 'Laba bersih', ik: 'uang', judul: 'Laba bersih Januari–Oktober 2026', pendek: 'Laba' }, { k: 'iklan', nm: 'Iklan', ik: 'dasbor', judul: 'Pemantauan iklan Shopee & TikTok', pendek: 'Iklan' }, { k: 'hpp', nm: 'HPP & Harga', ik: 'harga' }, { k: 'gaji', nm: 'Payroll', ik: 'uang', judul: 'Payroll gaji staf' }],
+    menu: [{ k: 'beranda', nm: 'Beranda' }, { k: 'darurat', nm: 'Peringatan darurat', ik: 'laporan', pendek: 'Darurat' }, { k: 'acc', nm: 'ACC Pengajuan', ik: 'setuju', pendek: 'ACC' }, { k: 'profit', nm: 'Profit bulanan', ik: 'uang', judul: 'Profit bulanan', pendek: 'Profit' }, { k: 'laporan', nm: 'Arus kas (cara lama)', judul: 'Arus kas bulanan (cara lama)', pendek: 'Arus kas' }, { k: 'laba', nm: 'Kajian laba Jan–Okt', ik: 'uang', judul: 'Kajian laba Januari–Oktober 2026', pendek: 'Kajian' }, { k: 'iklan', nm: 'Iklan', ik: 'dasbor', judul: 'Pemantauan iklan Shopee & TikTok', pendek: 'Iklan' }, { k: 'hpp', nm: 'HPP & Harga', ik: 'harga' }, { k: 'gaji', nm: 'Payroll', ik: 'uang', judul: 'Payroll gaji staf' }],
     pindah: function (k) { document.documentElement.classList.toggle('m-bx', k === 'beranda'); if (k === 'darurat') bukaDarurat(); if (k === 'hpp' && !barang) muatHpp(); if (k === 'acc') muatAcc(); if (k === 'gaji' && window.KendaliImpor) KendaliImpor.gaji($('isiGaji'), sb); if (k === 'laba' && window.LabaBersih) LabaBersih.muat($('isiLaba'), sb); if (k === 'profit' && window.ProfitBulanan) ProfitBulanan.muat($('isiProfit'), sb, { nama: KB.nama || KB.email }); if (k === 'iklan' && window.Iklan) Iklan.muat($('isiIklan'), sb); },
     siap: function (ctx) {
       KB.email = String(ctx.email || '').toLowerCase(); KB.peran = ctx.peran === 'manajemen' ? 'Manajemen' : 'Kendali Bisnis'; var um = (ctx.sesi && ctx.sesi.user && ctx.sesi.user.user_metadata) || {}; KB.nama = um.full_name || um.name || '';
