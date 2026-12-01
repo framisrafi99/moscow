@@ -1366,6 +1366,7 @@
     var m = F.menu.filter(function (x) { return x.k === k && x.l; })[0]; if (!m) return;
     m.l.forEach(function (lk) { var b = cariTombol(fr.contentDocument, lk); if (b) b.click(); });
     // 1 Des 2026: menu "Barang datang" langsung membuka daftar barang dibayar yang menunggu ditandai diterima.
+    if (!m.ptr) { var pp = fr.contentDocument.getElementById('ptrPan'); if (pp && pp.className === 'on') { var tt = pp.querySelector('[data-p="tutup"]'); if (tt) tt.click(); } }
     if (m.ptr) setTimeout(function () {
       var d = fr.contentDocument; if (!d) return;
       var sg = d.querySelector('#pgsSg button[data-s="daftar"]'); if (sg) sg.click();
