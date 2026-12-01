@@ -655,7 +655,9 @@
       document.querySelectorAll('[data-k="titip"]').forEach(function (x) { x.hidden = !adaTitip; });
       // Kasir, pinjaman, dan penyesuaian hanya ada di Toko Offline.
       var offline = !!(dok && dok.getElementById('ksNavO'));
-      document.querySelectorAll('[data-k="pinjam"],[data-k="sesuai"],[data-k="kas"]').forEach(function (x) { x.hidden = !offline; });
+      document.querySelectorAll('[data-k="pinjam"],[data-k="kas"]').forEach(function (x) { x.hidden = !offline; });
+      // 1 Des 2026: staf toko membetulkan stok hanya lewat Hitung stok (selisih tercatat & di-ACC); penyesuaian manual khusus manajemen.
+      document.querySelectorAll('[data-k="sesuai"]').forEach(function (x) { x.hidden = !offline || C.peran !== 'manajemen'; });
       // 25 Nov 2026: Renon memakai Kasir (Tunai / QRIS) sebagai pengganti report penjualan harian manual.
       var renon = C.toko === 'Consignment Renon', adaKasir = offline || renon;
       document.querySelectorAll('a[href^="kasir.html"]').forEach(function (x) { x.hidden = !adaKasir; x.setAttribute('href', urlKasir()); });
@@ -666,8 +668,9 @@
       // Menu yang tidak ada di toko ini juga dibuang dari lembar "Menu" (HP).
       for (var i = MENU.length - 1; i >= 0; i--) {
         var mk = MENU[i].k;
-        if ((mk === 'titip' && !adaTitip) || ((mk === 'pinjam' || mk === 'sesuai' || mk === 'kas') && !offline) || (mk === 'kasir' && !adaKasir) || (mk === 'jual' && renon) || (mk === 'setoran' && (offline || C.adaSetoran === false))) MENU.splice(i, 1);
+        if ((mk === 'titip' && !adaTitip) || ((mk === 'pinjam' || mk === 'kas') && !offline) || (mk === 'sesuai' && (!offline || C.peran !== 'manajemen')) || (mk === 'kasir' && !adaKasir) || (mk === 'jual' && renon) || (mk === 'setoran' && (offline || C.adaSetoran === false))) MENU.splice(i, 1);
       }
+      pengingatHitung();
       // Nama pengisi otomatis dari akun yang masuk.
       var nm = dok && dok.getElementById('nama');
       if (nm && !nm.value && C.nama) { nm.value = C.nama; nm.dispatchEvent(new Event('input', { bubbles: true })); }
@@ -683,6 +686,22 @@
       if (C.aktif === 'riwayat') tekan('riwayat');
     };
     fr.srcdoc = html;
+  }
+
+  // 1 Des 2026 (SQL 254): hitung stok wajib setiap minggu; pengingat di atas form kalau sudah lebih dari 7 hari.
+  async function pengingatHitung() {
+    var lama = $('hsBanner'); if (lama) lama.remove();
+    if (!C.toko) return;
+    try {
+      var r = await sb.rpc('toko_hitung_status', { p_toko: C.toko });
+      var d = r && r.data; if (!d || !d.ok || (d.hari != null && d.hari <= 7)) return;
+      var b = document.createElement('div'); b.id = 'hsBanner'; b.className = 'msg w'; b.style.margin = '0 0 10px';
+      b.innerHTML = '<b>Hitung stok minggu ini belum dilakukan.</b> ' + (d.hari == null ? 'Toko ini belum pernah hitung stok di sistem.' : 'Terakhir ' + d.hari + ' hari lalu.') +
+        ' Hitung stok setiap minggu supaya stok toko sesuai dengan barang yang ada. <button type="button" class="tbl kcl" id="hsBuka" style="margin-left:6px">Hitung stok sekarang</button>';
+      var fr = $('bingkai'); if (!fr || !fr.parentNode) return;
+      fr.parentNode.insertBefore(b, fr);
+      $('hsBuka').onclick = function () { M.buka('hitung'); };
+    } catch (e) { }
   }
 
   // Menu bawah (HP): untuk Renon tombol "Jual" diganti tombol Kasir (membuka kasir.html).
@@ -720,22 +739,26 @@
       return ctx.peran ? 'Akun ' + ctx.email + ' tidak punya akses ke form toko.' : false;
     },
     menu: MENU = [
+      // 1 Des 2026: dikelompokkan sesuai waktu dipakai; menu yang tidak dipakai toko ini tetap disembunyikan per toko.
+      { grup: 'HARIAN' },
       { k: 'jual', nm: 'Report penjualan', ket: 'Catat barang yang terjual hari ini (isi manual atau upload laporan). Toko yang memakai Kasir tidak perlu mengisi ini.', ik: 'jual', bagian: 'isi', pendek: 'Jual' },
+      { k: 'kasir', nm: 'Kasir', ik: 'kasir', href: 'kasir.html' },
+      { k: 'kas', nm: 'Kas tunai', ket: 'Uang tunai penjualan: masuk, setor, dan sisa di toko.', ik: 'uang', bagian: 'kas', pendek: 'Kas' },
       { k: 'terima', nm: 'Terima barang', ket: 'Tekan Terima saat kiriman dari Gudang Utama datang, supaya stok toko bertambah. Barang masuk jangan dicatat lewat Penyesuaian.', ik: 'gudang', bagian: 'isi', pendek: 'Terima' },
       { k: 'biaya', nm: 'Biaya', ket: 'Catat biaya operasional toko (listrik, plastik, ongkir, dan lain-lain). Biaya mengurangi profit dan bagi hasil.', ik: 'uang', bagian: 'isi' },
-      { k: 'kas', nm: 'Kas tunai', ket: 'Uang tunai penjualan: masuk, setor, dan sisa di toko.', ik: 'uang', bagian: 'kas', pendek: 'Kas' },
       { k: 'retur', nm: 'Barang return', ket: 'Catat barang yang dikembalikan pembeli atau dikirim balik ke Gudang Utama.', ik: 'muat', bagian: 'isi', pendek: 'Return' },
-      { k: 'dasbor', nm: 'Dashboard toko', ket: 'Ringkasan bulan ini: barang terlaris, stok, dan hasil penjualan.', ik: 'dasbor', bagian: 'isi', pendek: 'Dashboard' },
-      { k: 'hitung', nm: 'Hitung stok', ket: 'Hitung stok fisik di toko. Selisihnya otomatis diajukan sebagai penyesuaian.', ik: 'stok', bagian: 'isi' },
+      { grup: 'MINGGUAN & BULANAN' },
+      { k: 'hitung', nm: 'Hitung stok', ket: 'Hitung stok fisik di toko SETIAP MINGGU. Selisihnya otomatis diajukan sebagai penyesuaian untuk di-ACC manajemen.', ik: 'stok', bagian: 'isi' },
+      { k: 'bh', nm: 'Penjualan & Bagi Hasil', ket: 'Penjualan bulan ini dan pembagian hasil antara toko dan Moscow Supplies.', ik: 'laporan', bagian: 'isi', pendek: 'Bagi hasil' },
+      { k: 'setoran', nm: 'Bukti transfer setoran', ket: 'Unggah bukti transfer setoran bagi hasil ke Moscow Supplies.', ik: 'uang', bagian: 'setoran', pendek: 'Setoran' },
+      { grup: 'LAINNYA' },
       { k: 'restok', nm: 'Re-stock produk', ket: 'Minta kiriman barang dari Gudang Utama.', ik: 'purch', bagian: 'isi', pendek: 'Re-stock' },
+      { k: 'dasbor', nm: 'Dashboard toko', ket: 'Ringkasan bulan ini: barang terlaris, stok, dan hasil penjualan.', ik: 'dasbor', bagian: 'isi', pendek: 'Dashboard' },
       { k: 'titip', nm: 'Barang titipan', ket: 'Barang titipan pihak lain yang dijual di toko.', ik: 'toko', bagian: 'isi' },
       { k: 'pinjam', nm: 'Stok dipinjam', ket: 'Catat barang yang dipinjam dari stok toko beserta tanggal kembalinya.', ik: 'toko', bagian: 'isi', pendek: 'Pinjaman' },
       { k: 'sesuai', nm: 'Penyesuaian stok', ket: 'Betulkan stok toko dari hasil hitung. Pilih alasannya dari daftar. Berlaku setelah disetujui manajemen.', ik: 'atur', bagian: 'isi', pendek: 'Penyesuaian' },
-      { k: 'bh', nm: 'Penjualan & Bagi Hasil', ket: 'Penjualan bulan ini dan pembagian hasil antara toko dan Moscow Supplies.', ik: 'laporan', bagian: 'isi', pendek: 'Bagi hasil' },
-      { k: 'setoran', nm: 'Bukti transfer setoran', ket: 'Unggah bukti transfer setoran bagi hasil ke Moscow Supplies.', ik: 'uang', bagian: 'setoran', pendek: 'Setoran' },
       { k: 'koreksi', nm: 'Koreksi penjualan', ket: 'Ajukan perbaikan penjualan yang salah input.', ik: 'atur', bagian: 'koreksi', pendek: 'Koreksi' },
-      { k: 'riwayat', nm: 'Riwayat isi laporan', ket: 'Semua laporan yang pernah diisi toko ini.', ik: 'riwayat', bagian: 'isi', pendek: 'Riwayat' },
-      { k: 'kasir', nm: 'Kasir', ik: 'kasir', href: 'kasir.html' }
+      { k: 'riwayat', nm: 'Riwayat isi laporan', ket: 'Semua laporan yang pernah diisi toko ini.', ik: 'riwayat', bagian: 'isi', pendek: 'Riwayat' }
     ],
     bawah: ['jual', 'terima', 'biaya', 'kas', 'dasbor', 'lain'],
     pindah: function (k) {
