@@ -54,3 +54,6 @@ exception when others then
 end $$;
 drop trigger if exists tg_izin_baru on public.absen_izin;
 create trigger tg_izin_baru after insert on public.absen_izin for each row execute function public._tg_izin_baru();
+
+-- 1 Des 2026 (lanjutan): pengajuan izin dan sakit juga dikirim (ditambal dengan replace di _tg_izin_baru):
+--   jenis: cuti, wfh, izin, sakit; judul 🤒 Pengajuan sakit / 📝 Pengajuan izin; baris "Lama: n hari" untuk izin & sakit.
