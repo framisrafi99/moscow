@@ -1606,6 +1606,15 @@
     var m = $('muatan');
     // Bilah tab lama disembunyikan lewat aturan gaya (tetap berlaku walau form menggambar ulang isinya).
     var gaya = GAYA + '<style>' + F.sembunyi + '{display:none!important}</style>';
+    // 1 Des 2026: cetak Rekap Gaji (Payroll › Gaji staf) terpotong di kanan (kolom THP) karena tabel 12 kolom lebih lebar dari A4.
+    if (APP === 'payroll') gaya += '<style id="gjCetakRapi">@media print{@page{size:A4 landscape;margin:7mm}' +
+      'html,body{margin:0!important;padding:0!important;width:auto!important;min-width:0!important;overflow:visible!important}' +
+      '#cetak{font-size:8.6px!important;width:100%!important;max-width:none!important}' +
+      '#cetak table{width:100%!important;table-layout:auto!important}' +
+      '#cetak th,#cetak td{padding:2px 3px!important}' +
+      '#cetak th{white-space:normal!important;font-size:8px!important;line-height:1.15}' +
+      '#cetak td{white-space:normal!important}#cetak td.n{white-space:nowrap!important}' +
+      '#cetak .kop img{height:36px!important}}</style>';
     // 12 Nov 2026: staf Gudang Utama cukup lewat "+ Buat pengajuan"; tab "PO impor" (buat / catat PO) hanya untuk Purchasing & manajemen.
     if (APP === 'gudang' && (C.peran === 'gudang' || (C.peran === 'manajemen' && C.lihatStaf))) gaya += '<style>.s > button[data-s="po"], .tile[data-ke="po"]{display:none!important}</style>';
     // 12 Nov 2026: blok "Mulai cepat" di Ringkasan dihapus (isinya sama dengan menu Stok / Pengajuan / Penyaluran).
