@@ -26,43 +26,43 @@
       judul: 'STAF PRODUKSI', masuk: 'Form staf produksi', peran: ['produksi', 'manajemen'],
       sembunyi: '.t:has(> #pgsT1), .tabs:has(> #tab1), #mmhBtn',
       menu: [
+        // 1 Des 2026: dirapikan: yang dipakai harian di atas, sisanya di "Lainnya". "Harga kemasan" dan "HPP & Harga jual"
+        // dilepas dari aplikasi staf produksi (tidak pernah dipakai untuk usulan harga; manajemen melihatnya di Master Data).
         { k: 'isi', nm: 'Isi laporan', ket: 'Laporan hasil produksi hari ini. Stok botol, stiker, dan bahan terpotong otomatis.', ik: 'produksi', l: ['#pgsT1', '#tab1'], pendek: 'Laporan' },
-        { k: 'data', nm: 'Data produksi', ket: 'Rekap produksi per hari dan per produk.', ik: 'dasbor', l: ['#pgsT1', '#tab2'], pendek: 'Data' },
+        { k: 'order', nm: 'Order masuk', ket: 'Order yang menunggu produksi.', ik: 'nota', l: ['#pgsT1', '#tab4'], pendek: 'Order' },
+        { k: 'rencana', nm: 'Rencana produksi', ket: 'Daftar produk yang perlu dibuat, yang ditunggu order paling atas.', ik: 'setuju', l: ['#pgsT1', '#tabRPD'] },
+        { k: 'botol', nm: 'Botol, stiker & packaging', ket: 'Stok botol, stiker, dan packaging, serta catat barang masuk.', ik: 'stok', l: ['#pgsT1', '#tab5'], pendek: 'Botol & packing' },
         { k: 'kirimkp', nm: 'Kirim ke Kantor Packing', ket: 'Kirim produk jadi ke Kantor Packing (stok online).', ik: 'pemasok', panel: 'pkp', pendek: 'Kirim KP' },
+        { k: 'ajuan', nm: 'Pengajuan pembelian', ket: 'Ajukan pembelian, lihat statusnya, dan tandai diterima saat barang yang sudah dibayar datang.', ik: 'purch', l: ['#pgsT2'], pendek: 'Pengajuan' },
+        { grup: 'LAINNYA' },
+        { k: 'data', nm: 'Data produksi', ket: 'Rekap produksi per hari dan per produk.', ik: 'dasbor', l: ['#pgsT1', '#tab2'], pendek: 'Data' },
+        { k: 'riwayat', nm: 'Riwayat', ket: 'Laporan produksi yang sudah dikirim.', ik: 'riwayat', l: ['#pgsT1', '#tab3'] },
         { k: 'stokgu', nm: 'Stok Gudang Utama', ket: 'Sisa stok produk Moscow & Kenka di Gudang Utama.', ik: 'gudang', panel: 'pkp', pendek: 'Stok GU' },
         { k: 'sesuaigu', nm: 'Penyesuaian stok Gudang Utama', ket: 'Betulkan stok produk Moscow & Kenka di Gudang Utama dari hasil hitung fisik. Berlaku setelah disetujui manajemen.', ik: 'atur', panel: 'pkp', pendek: 'Sesuai GU' },
-        { k: 'riwayat', nm: 'Riwayat', ket: 'Laporan produksi yang sudah dikirim.', ik: 'riwayat', l: ['#pgsT1', '#tab3'] },
-        { k: 'order', nm: 'Order masuk', ket: 'Order yang menunggu produksi.', ik: 'nota', l: ['#pgsT1', '#tab4'], pendek: 'Order' },
-        { k: 'botol', nm: 'Botol, stiker & packaging', ket: 'Stok botol, stiker, dan packaging, serta catat barang masuk.', ik: 'stok', l: ['#pgsT1', '#tab5'], pendek: 'Botol & packing' },
-        // 12 Nov 2026: "Pantau produksi" digabung ke dalam Data produksi (gabungPantau).
-        { k: 'rencana', nm: 'Rencana produksi', ket: 'Daftar produk yang perlu dibuat, yang ditunggu order paling atas.', ik: 'setuju', l: ['#pgsT1', '#tabRPD'] },
-        { k: 'sesuai', nm: 'Penyesuaian stok produksi', ket: 'Betulkan stok botol, stiker, packaging, dan Kantor Packing dari hasil hitung fisik.', ik: 'atur', l: ['#pgsT1', '#tabPS'] },
-        { k: 'kemasan', nm: 'Harga kemasan', ket: 'Harga beli botol, stiker, dan packaging.', ik: 'harga', l: ['#pgsT1', '#tabKms'] },
-        { k: 'hpp', nm: 'HPP & Harga jual', ket: 'Modal (HPP) dan harga jual per produk.', ik: 'harga', l: [], modal: '#mmhBtn', kotak: 'mmhBox', pendek: 'HPP' },
-        { k: 'ajuan', nm: 'Pengajuan pembelian', ket: 'Ajukan pembelian, lihat statusnya, dan tandai diterima saat barang yang sudah dibayar datang.', ik: 'purch', l: ['#pgsT2'], pendek: 'Pengajuan' }
-        // 12 Nov 2026: "Laporan pengajuan (PDF)" jadi tombol di daftar pengajuan (lapAjuanDiDaftar), sama dengan Gudang Utama.
+        { k: 'sesuai', nm: 'Penyesuaian stok produksi', ket: 'Betulkan stok botol, stiker, packaging, dan Kantor Packing dari hasil hitung fisik.', ik: 'atur', l: ['#pgsT1', '#tabPS'] }
       ],
-      bawah: ['isi', 'data', 'order', 'botol', 'lain']
+      bawah: ['isi', 'order', 'rencana', 'botol', 'lain']
     },
     bahanbaku: {
       judul: 'STAF BAHAN BAKU', masuk: 'Form staf bahan baku', peran: ['bahan_baku', 'manajemen'],
       sembunyi: '.t:has(> #pgsT1), #tabs:has(> #tabBeli), #mmhBtn',
       menu: [
+        // 1 Des 2026: dirapikan: yang dipakai harian di atas, sisanya di "Lainnya". "HPP & Harga jual" dilepas dari aplikasi staf
+        // bahan baku (tidak pernah dipakai untuk usulan harga). "Pembelian" diganti nama supaya tidak tertukar dengan "Pengajuan pembelian".
         { k: 'produksi', nm: 'Produksi', ket: 'Catat bahan jadi yang dibuat hari ini. Bahan yang dipakai terpotong otomatis sesuai resep.', ik: 'produksi', l: ['#pgsT1', 'Produksi@#tabs'] },
         { k: 'pigment', nm: 'Mixing pigment', ket: 'Catat pembuatan pigment dari bahan mentah.', ik: 'muat', l: ['#pgsT1', 'Mixing pigment@#tabs'], pendek: 'Pigment' },
         { k: 'warna', nm: 'Mixing warna', ket: 'Catat pembuatan cat warna dari pigment dan bahan dasar.', ik: 'muat', l: ['#pgsT1', 'Mixing warna@#tabs'], pendek: 'Warna' },
         { k: 'pakai', nm: 'Pakai / rusak', ket: 'Catat bahan yang dipakai di luar resep atau yang rusak / tumpah.', ik: 'nota', l: ['#pgsT1', 'Pakai / rusak@#tabs'], pendek: 'Pakai' },
-        { k: 'beli', nm: 'Pembelian', ket: 'Pembelian bahan dan tombol tandai diterima saat barang yang sudah dibayar datang. Periksa satuan dan koma sebelum simpan.', ik: 'purch', l: ['#pgsT1', '#tabBeli'] },
-        { k: 'sesuai', nm: 'Penyesuaian', ket: 'Betulkan stok bahan dari hasil hitung fisik. Pilih alasannya dari daftar.', ik: 'atur', l: ['#pgsT1', 'Penyesuaian@#tabs'] },
         { k: 'stok', nm: 'Stok bahan', ket: 'Sisa stok setiap bahan. Stok minus berarti ada catatan yang terlewat.', ik: 'stok', l: ['#pgsT1', 'Stok bahan@#tabs'], pendek: 'Stok' },
+        { k: 'beli', nm: 'Barang datang & pembelian', ket: 'Pembelian bahan dan tombol tandai diterima saat barang yang sudah dibayar datang. Periksa satuan dan koma sebelum simpan.', ik: 'purch', pendek: 'Barang datang', l: ['#pgsT1', '#tabBeli'] },
+        { k: 'ajuan', nm: 'Pengajuan pembelian', ket: 'Ajukan pembelian bahan dan lihat statusnya sampai diterima.', ik: 'purch', l: ['#pgsT2'], pendek: 'Pengajuan' },
+        { grup: 'LAINNYA' },
+        { k: 'sesuai', nm: 'Penyesuaian', ket: 'Betulkan stok bahan dari hasil hitung fisik. Pilih alasannya dari daftar.', ik: 'atur', l: ['#pgsT1', 'Penyesuaian@#tabs'] },
         { k: 'bahanbaru', nm: 'Bahan baru', ket: 'Tambah bahan mentah baru ke daftar bahan, misalnya bahan pengganti. Kode dibuat otomatis.', ik: 'atur', panel: 'bbbaru', pendek: 'Bahan baru' },
-        { k: 'harga', nm: 'Harga', ket: 'Harga beli bahan terakhir.', ik: 'harga', l: ['#pgsT1', '#tabHarga'] },
-        { k: 'hpp', nm: 'HPP & Harga jual', ket: 'Modal (HPP) dan harga jual produk.', ik: 'harga', l: [], modal: '#mmhBtn', kotak: 'mmhBox', pendek: 'HPP' },
+        { k: 'harga', nm: 'Harga beli bahan', ket: 'Harga beli bahan terakhir.', ik: 'harga', pendek: 'Harga beli', l: ['#pgsT1', '#tabHarga'] },
         { k: 'laporan', nm: 'Laporan', ket: 'Rekap pemakaian dan pembelian bahan.', ik: 'laporan', l: ['#pgsT1', 'Laporan@#tabs'] },
         { k: 'pantau', nm: 'Pantau produksi', ket: 'Pantau hasil produksi bahan jadi.', ik: 'dasbor', l: ['#pgsT1', '#tabPP'] },
-        { k: 'rencana', nm: 'Rencana bahan', ket: 'Perkiraan bahan yang perlu dibeli untuk rencana produksi.', ik: 'setuju', l: ['#pgsT1', '#tabRBB'] },
-        { k: 'ajuan', nm: 'Pengajuan pembelian', ket: 'Ajukan pembelian bahan dan lihat statusnya sampai diterima.', ik: 'purch', l: ['#pgsT2'], pendek: 'Pengajuan' }
-        // 12 Nov 2026: "Laporan pengajuan (PDF)" jadi tombol di daftar pengajuan (lapAjuanDiDaftar), sama dengan Gudang Utama.
+        { k: 'rencana', nm: 'Rencana bahan', ket: 'Perkiraan bahan yang perlu dibeli untuk rencana produksi.', ik: 'setuju', l: ['#pgsT1', '#tabRBB'] }
       ],
       bawah: ['produksi', 'pigment', 'pakai', 'stok', 'lain']
     },
