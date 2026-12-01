@@ -1610,7 +1610,10 @@
     if (APP === 'payroll') gaya += '<style id="gjCetakRapi">@media print{@page{size:A4 landscape;margin:7mm}' +
       'html,body{margin:0!important;padding:0!important;width:auto!important;min-width:0!important;overflow:visible!important}' +
       '#cetak{font-size:8.6px!important;width:100%!important;max-width:none!important}' +
-      '#cetak table{width:100%!important;table-layout:auto!important}' +
+      '#cetak table{width:100%!important;max-width:100%!important;table-layout:fixed!important}' +
+      '#cetak thead th:nth-child(1){width:3%}#cetak thead th:nth-child(2){width:17%}#cetak thead th:nth-child(3){width:10%}' +
+      '#cetak thead th:nth-child(n+4){width:7.777%}' +
+      '#cetak td,#cetak th{overflow:hidden;word-break:break-word}' +
       '#cetak th,#cetak td{padding:2px 3px!important}' +
       '#cetak th{white-space:normal!important;font-size:8px!important;line-height:1.15}' +
       '#cetak td{white-space:normal!important}#cetak td.n{white-space:nowrap!important}' +
