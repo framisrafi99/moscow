@@ -83,6 +83,17 @@
         <button type="button" class="tbl pri lebar" id="izKirim">Kirim pengajuan</button>
         <p class="sb" style="margin:0">Izin, cuti, atau sakit yang disetujui manajemen tidak dihitung alpa. Sakit boleh diajukan sampai 7 hari ke belakang.</p>
       </div>
+      <div class="cd" id="lbKartu">
+        <h3>Ajukan lembur</h3>
+        <div class="f2">
+          <label class="lb">Tanggal<input class="isian" type="date" id="lbTgl"></label>
+          <label class="lb">Perkiraan selesai<input class="isian" type="time" id="lbJam"></label>
+        </div>
+        <label class="lb">Pekerjaan saat lembur<textarea class="isian" id="lbKerja" rows="2" maxlength="300" placeholder="mis. menyelesaikan pesanan reseller, mesin rusak"></textarea></label>
+        <button type="button" class="tbl pri lebar" id="lbKirim">Kirim pengajuan lembur</button>
+        <p class="sb" style="margin:0">Mulai 1 Desember 2026 lembur hanya dihitung kalau diajukan dan di-ACC manajemen. Paling lama 2 jam per hari. Pulang lewat jam tanpa ACC tidak dihitung lembur. Boleh diajukan sampai keesokan harinya.</p>
+        <div id="lbDaftar"></div>
+      </div>
       <div class="cd"><h3>Pengajuan saya</h3><div id="izDaftar"><div class="ksg">Belum ada pengajuan.</div></div></div>
     </div>
   </section>
@@ -146,7 +157,7 @@
     var d = r.data || {};
     if (!d.ok) { D.saya = null; gambarIzin(); await gambarDaftar(); return; }
     D.saya = d; D.selisih = new Date(d.server).getTime() - Date.now(); aturJam(d.jam_masuk, d.jam_pulang);
-    gambarAbsen(); gambarIzin(); gambarNotif();
+    gambarAbsen(); gambarIzin(); gambarLembur(); gambarNotif();
   }
 
   // ----- pendaftaran staf baru (disetujui manajemen) -----
@@ -405,6 +416,41 @@
       };
     });
   }
+  // ----- lembur (SQL 250): wajib pengajuan + ACC manajemen, maks 2 jam per hari -----
+  function gambarLembur() {
+    var d = D.saya, el = $('lbDaftar'); if (!el) return;
+    if (!d) { $('lbKirim').disabled = true; el.innerHTML = ''; return; }
+    $('lbKirim').disabled = false;
+    if (!$('lbTgl').value) $('lbTgl').value = d.tanggal;
+    var L = d.lembur || [];
+    el.innerHTML = L.length ? L.map(function (i) {
+      var st = STATUS[i.status] || [i.status, 'abu'];
+      return '<div class="iz-it"><div><b>Lembur</b> · ' + esc(tglPendek(i.tanggal)) + ' sampai ' + esc(i.jam) + '<small>' + esc(i.kerja) + (i.catatan ? ' · Manajemen: ' + esc(i.catatan) : '') + '</small></div>' +
+        '<div style="text-align:right"><span class="label ' + st[1] + '">' + st[0] + '</span>' +
+        (i.status === 'menunggu' ? '<div><button type="button" class="tbl kcl mer" data-lbatal="' + i.id + '" style="margin-top:6px">Batalkan</button></div>' : '') + '</div></div>';
+    }).join('') : '';
+    el.querySelectorAll('[data-lbatal]').forEach(function (b) {
+      b.onclick = async function () {
+        if (!confirm('Batalkan pengajuan lembur ini?')) return;
+        b.disabled = true;
+        var r = await sb.rpc('absen_lembur_batal', { p_id: +b.getAttribute('data-lbatal') });
+        if (r.error || !r.data.ok) pesan('msgIz', r.error ? r.error.message : r.data.pesan, 'bad'); else pesan('msgIz', 'Pengajuan lembur dibatalkan.', 'ok');
+        await muatSaya();
+      };
+    });
+  }
+  $('lbKirim').onclick = async function () {
+    var b = this; if (b.disabled) return; b.disabled = true; pesan('msgIz', '');
+    try {
+      var r = await sb.rpc('absen_lembur_ajukan', { p_tanggal: $('lbTgl').value || null, p_jam_selesai: $('lbJam').value || '', p_pekerjaan: $('lbKerja').value });
+      if (r.error) throw new Error(r.error.message);
+      if (!r.data.ok) throw new Error(r.data.pesan);
+      $('lbKerja').value = ''; $('lbJam').value = '';
+      pesan('msgIz', r.data.pesan, 'ok');
+      await muatSaya();
+    } catch (e) { pesan('msgIz', e.message || String(e), 'bad'); }
+    finally { b.disabled = false; }
+  };
   $('izMulai').onchange = function () { if (!$('izSelesai').value || $('izSelesai').value < this.value) $('izSelesai').value = this.value; };
   $('izKirim').onclick = async function () {
     var b = this; b.disabled = true; pesan('msgIz', '');
@@ -433,7 +479,10 @@
       var m = menit(x.masuk), p = menit(x.pulang), k = [];
       if (m != null && m > JAM.masuk + JAM.toleransi) { telat += m - JAM.masuk; k.push('<span class="label no">Telat ' + (m - JAM.masuk) + ' mnt</span>'); }
       var bl = batasLembur(m);
-      if (p != null && m != null && p > bl) { lembur += p - bl; k.push('<span class="label biru">Lembur ' + (p - bl) + ' mnt</span>'); }
+      if (p != null && m != null && p > bl) {
+        if (x.lembur_acc === false) k.push('<span class="label abu">Pulang lewat ' + (p - bl) + ' mnt (tanpa ACC lembur)</span>');
+        else { var lb = x.lembur_acc ? Math.min(p - bl, 120) : p - bl; lembur += lb; k.push('<span class="label biru">Lembur ' + lb + ' mnt</span>'); }
+      }
       if (m != null && p == null && x.tanggal !== hariIni()) k.push('<span class="label w">Tidak absen pulang</span>');
       if (x.koreksi) k.push('<span class="label abu">Dikoreksi</span>');
       if (x.uji) k.push('<span class="label w">' + esc(x.uji) + '</span>');
