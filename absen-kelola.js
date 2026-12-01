@@ -52,6 +52,9 @@
       A.data = await rpc('absen_kelola_data', { p_tanggal: A.tanggal });
       try { A.daftar = (await rpc('absen_daftar_list')).daftar || []; } catch (e) { A.daftar = null; }
       try { A.notif = await rpc('absen_pengingat_info', { p_tanggal: A.tanggal }); } catch (e) { A.notif = null; }
+      // 1 Des 2026 (SQL 241): jatah cuti tahunan. Desember menampilkan tahun depan.
+      if (!A.cutiTahun) { var hi = hariIni(); A.cutiTahun = +hi.slice(0, 4) + (hi.slice(5, 7) === '12' ? 1 : 0); }
+      try { A.cuti = await rpc('absen_cuti_daftar', { p_tahun: A.cutiTahun }); } catch (e) { A.cuti = null; }
       // Foto selfie: alamat sementara (10 menit) untuk semua foto hari itu sekaligus.
       var jalur = [];
       (A.data.hari || []).forEach(function (h) { if (h.masuk_foto) jalur.push(h.masuk_foto); if (h.pulang_foto) jalur.push(h.pulang_foto); });
@@ -169,11 +172,22 @@
       '<label style="grid-column:span 2">Keterangan<input type="text" id="icAlasan" maxlength="300" placeholder="mis. demam, kabari lewat WA"></label>' +
       '<button type="button" class="tbl pri" id="icSimpan"' + (A.sibuk ? ' disabled' : '') + '>Catat</button></div></div>';
   }
+  function kotakCuti() {
+    var c = A.cuti; if (!c) return '';
+    var rows = c.rows || [], th = A.cutiTahun;
+    return '<div class="ak-kotak"><b>Jatah cuti ' + th + '</b> <button type="button" class="tbl kcl" data-cth="-1">‹</button> <button type="button" class="tbl kcl" data-cth="1">›</button>' +
+      '<p class="sb" style="margin:4px 0 10px">12 hari kerja per tahun mulai 2027. Terpakai = cuti yang disetujui; menunggu = pengajuan yang belum diputus. Cuti yang melebihi sisa otomatis ditolak sistem.</p>' +
+      (rows.length && rows[0].kuota != null ? '<div style="overflow-x:auto"><table class="ak-tb" style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left">Staf</th><th>Jatah</th><th>Terpakai</th><th>Menunggu</th><th>Sisa</th><th></th></tr></thead><tbody>' +
+        rows.map(function (r) {
+          return '<tr><td>' + esc(r.n) + '</td><td style="text-align:center">' + r.kuota + '</td><td style="text-align:center">' + r.terpakai + '</td><td style="text-align:center">' + r.menunggu + '</td>' +
+            '<td style="text-align:center"><b' + (r.sisa <= 2 ? ' style="color:#b3261e"' : '') + '>' + r.sisa + '</b></td><td><button type="button" class="tbl kcl" data-ckuota="' + r.id + '" data-cnama="' + esc(r.n) + '" data-cnilai="' + r.kuota + '">Ubah jatah</button></td></tr>';
+        }).join('') + '</tbody></table></div>' : '<div class="ksg">Tahun ' + th + ' belum memakai jatah cuti.</div>') + '</div>';
+  }
   function tabIzin(d) {
     var daf = d.izin || [];
-    if (!daf.length) return formIzin(d) + '<div class="ak-kotak"><div class="ksg">Belum ada pengajuan izin, cuti, atau sakit.</div></div>';
+    if (!daf.length) return kotakCuti() + formIzin(d) + '<div class="ak-kotak"><div class="ksg">Belum ada pengajuan izin, cuti, atau sakit.</div></div>';
     var ST = { menunggu: ['Menunggu', 'w'], disetujui: ['Disetujui', 'ok'], ditolak: ['Ditolak', 'no'] };
-    return formIzin(d) + '<div class="ak-kotak">' + daf.map(function (i) {
+    return kotakCuti() + formIzin(d) + '<div class="ak-kotak">' + daf.map(function (i) {
       var s = staf(i.staf_id), st = ST[i.status] || [i.status, 'abu'];
       return '<div class="ak-iz"><div><b>' + esc(s ? s.nama : '?') + '</b> · ' + esc(NAMA_IZIN[i.jenis] || i.jenis) + ' <span class="label ' + st[1] + '">' + st[0] + '</span>' +
         '<small>' + esc(tgl(i.mulai)) + (i.selesai !== i.mulai ? ' – ' + esc(tgl(i.selesai)) : '') + ' · ' + esc(i.alasan) + '</small>' +
@@ -281,6 +295,21 @@
         var c = prompt('Catat ' + NAMA_IZIN[j].toLowerCase() + ' untuk ' + (st ? st.nama : 'staf') + ' tanggal ' + tgl(A.tanggal) + '.\nKeterangan (boleh dikosongkan):', j === 'sakit' ? 'Sakit, kabari manajemen' : '');
         if (c == null) return;
         jalankan('absen_izin_catat', { p_staf_id: id, p_jenis: j, p_mulai: A.tanggal, p_selesai: A.tanggal, p_alasan: c }, NAMA_IZIN[j] + ' tercatat.');
+      };
+    });
+    el.querySelectorAll('[data-cth]').forEach(function (b) {
+      b.onclick = async function () {
+        A.cutiTahun = Math.max(2026, A.cutiTahun + (+b.getAttribute('data-cth')));
+        try { A.cuti = await rpc('absen_cuti_daftar', { p_tahun: A.cutiTahun }); } catch (e) { A.cuti = null; }
+        gambar();
+      };
+    });
+    el.querySelectorAll('[data-ckuota]').forEach(function (b) {
+      b.onclick = function () {
+        var v = prompt('Jatah cuti ' + b.getAttribute('data-cnama') + ' tahun ' + A.cutiTahun + ' (hari kerja):', b.getAttribute('data-cnilai'));
+        if (v == null) return; v = Number(String(v).replace(',', '.'));
+        if (!isFinite(v) || v < 0) { alert('Isi angka hari.'); return; }
+        jalankan('absen_cuti_kuota_atur', { p_staf: +b.getAttribute('data-ckuota'), p_tahun: A.cutiTahun, p_hari: v }, 'Jatah cuti diubah.');
       };
     });
     var ic = el.querySelector('#icSimpan');

@@ -71,6 +71,7 @@
       <div id="msgIz"></div>
       <div class="cd">
         <h3>Ajukan izin, cuti, atau sakit</h3>
+        <div id="izCuti"></div>
         <label class="lb">Jenis
           <select class="isian" id="izJenis"><option value="izin">Izin</option><option value="cuti">Cuti</option><option value="sakit">Sakit</option></select>
         </label>
@@ -343,8 +344,21 @@
   // ----- izin -----
   var NAMA_JENIS = { izin: 'Izin', cuti: 'Cuti', sakit: 'Sakit' };
   var STATUS = { menunggu: ['Menunggu', 'w'], disetujui: ['Disetujui', 'ok'], ditolak: ['Ditolak', 'no'] };
+  // 1 Des 2026 (SQL 241): jatah cuti 12 hari kerja per tahun, sisa langsung terlihat.
+  async function muatCuti() {
+    var el = $('izCuti'); if (!el) return;
+    try {
+      var r = await sb.rpc('absen_cuti_saya');
+      var L = (!r.error && r.data && r.data.ok) ? (r.data.tahun || []) : [];
+      el.innerHTML = L.map(function (c) {
+        return '<div class="iz-it" style="background:#eef6fb;border-radius:10px;padding:10px 12px;margin-bottom:10px"><div><b>Sisa cuti ' + c.tahun + ': ' + c.sisa + ' dari ' + c.kuota + ' hari</b>' +
+          '<small>Terpakai ' + c.terpakai + ' hari' + (c.menunggu ? ' · menunggu persetujuan ' + c.menunggu + ' hari' : '') + '. Dihitung hari kerja saja.</small></div></div>';
+      }).join('');
+    } catch (e) { el.innerHTML = ''; }
+  }
   function gambarIzin() {
     var d = D.saya, el = $('izDaftar'); if (!el) return;
+    muatCuti();
     if (!d) { el.innerHTML = '<div class="ksg">Akun ini belum terdaftar untuk absensi.</div>'; $('izKirim').disabled = true; return; }
     $('izKirim').disabled = false;
     if (!$('izMulai').value) { $('izMulai').value = d.tanggal; $('izSelesai').value = d.tanggal; }
