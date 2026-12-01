@@ -55,6 +55,7 @@
         { k: 'beli', nm: 'Pembelian', ket: 'Pembelian bahan dan tombol tandai diterima saat barang yang sudah dibayar datang. Periksa satuan dan koma sebelum simpan.', ik: 'purch', l: ['#pgsT1', '#tabBeli'] },
         { k: 'sesuai', nm: 'Penyesuaian', ket: 'Betulkan stok bahan dari hasil hitung fisik. Pilih alasannya dari daftar.', ik: 'atur', l: ['#pgsT1', 'Penyesuaian@#tabs'] },
         { k: 'stok', nm: 'Stok bahan', ket: 'Sisa stok setiap bahan. Stok minus berarti ada catatan yang terlewat.', ik: 'stok', l: ['#pgsT1', 'Stok bahan@#tabs'], pendek: 'Stok' },
+        { k: 'bahanbaru', nm: 'Bahan baru', ket: 'Tambah bahan mentah baru ke daftar bahan, misalnya bahan pengganti. Kode dibuat otomatis.', ik: 'atur', panel: 'bbbaru', pendek: 'Bahan baru' },
         { k: 'harga', nm: 'Harga', ket: 'Harga beli bahan terakhir.', ik: 'harga', l: ['#pgsT1', '#tabHarga'] },
         { k: 'hpp', nm: 'HPP & Harga jual', ket: 'Modal (HPP) dan harga jual produk.', ik: 'harga', l: [], modal: '#mmhBtn', kotak: 'mmhBox', pendek: 'HPP' },
         { k: 'laporan', nm: 'Laporan', ket: 'Rekap pemakaian dan pembelian bahan.', ik: 'laporan', l: ['#pgsT1', 'Laporan@#tabs'] },
@@ -1318,6 +1319,9 @@
     } else if (mm && (mm.panel === 'kputus' || mm.panel === 'kimpor')) {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.KendaliImpor) KendaliImpor[mm.panel === 'kputus' ? 'keputusan' : 'impor'](el, M.sb, { buka: function (x) { M.buka(x); } });
+    } else if (mm && mm.panel === 'bbbaru') {
+      el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
+      if (window.BahanBaru) BahanBaru.gambar(el, M.sb, { nama: C.nama });
     } else if (mm && mm.panel === 'pkp') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.ProduksiKP) ProduksiKP.gambar(el, M.sb, k, { nama: C.nama, salin: salinKeSheet });
