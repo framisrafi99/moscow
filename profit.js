@@ -55,7 +55,7 @@
       '<button type="button" id="pfBaru"' + (S.i <= 0 ? ' disabled' : '') + '>›</button></div>' +
       '<div class="tiga"><div><span>Omzet</span><b>' + jt(d.omzet) + '</b><small>' + rp(d.omzet) + '</small></div>' +
       '<div><span>Total biaya</span><b>' + jt(b) + '</b><small>' + rp(b) + '</small></div>' +
-      '<div class="lb' + (d.laba < 0 ? ' mn' : '') + '"><span>Profit bersih</span><b>' + jt(d.laba) + '</b><small>' + pr(d.laba, d.omzet) + ' dari omzet' + (banding ? '' : '') + '</small>' + banding + '</div></div>';
+      '<div class="lb' + (d.laba < 0 ? ' mn' : '') + '"><span>Profit bersih</span><b>' + jt(d.laba) + '</b><small>' + (d.berjalan ? 'bulan belum selesai' : pr(d.laba, d.omzet) + ' dari omzet') + '</small>' + banding + '</div></div>';
     if (!x.final) {
       var k = d.kurang || [];
       h += '<div class="ms w">' + (d.berjalan ? 'Bulan masih berjalan, angka terus berubah.' : 'Angka sementara, belum ditutup buku.') + (k.length ? ' Belum lengkap: ' + k.map(esc).join(' ') : '') + '</div>';
@@ -81,7 +81,7 @@
     // riwayat
     h += '<div class="kt"><h3>Riwayat per bulan</h3><table><thead><tr><th>Bulan</th><th class="r">Omzet</th><th class="r hp">Biaya</th><th class="r">Profit</th><th class="r hp">%</th></tr></thead><tbody>' +
       R.map(function (y, i) { var e = y.data || {};
-        return '<tr data-i="' + i + '"' + (i === S.i ? ' class="pil"' : '') + '><td>' + esc(nmBln(y.bulan)) + (y.final ? ' ✓' : '') + '</td><td class="r">' + jt(e.omzet) + '</td><td class="r hp">' + jt(biaya(e)) + '</td><td class="r"' + (e.laba < 0 ? ' style="color:#B42318"' : '') + '><b>' + jt(e.laba) + '</b></td><td class="r hp">' + pr(e.laba, e.omzet) + '</td></tr>'; }).join('') +
+        return '<tr data-i="' + i + '"' + (i === S.i ? ' class="pil"' : '') + '><td>' + esc(nmBln(y.bulan)) + (y.final ? ' ✓' : '') + (e.berjalan ? ' <small style="color:#7a5200">berjalan</small>' : '') + '</td><td class="r">' + jt(e.omzet) + '</td><td class="r hp">' + jt(biaya(e)) + '</td><td class="r"' + (e.laba < 0 ? ' style="color:#B42318"' : '') + '><b>' + jt(e.laba) + '</b></td><td class="r hp">' + (e.berjalan ? '–' : pr(e.laba, e.omzet)) + '</td></tr>'; }).join('') +
       '</tbody></table><p class="sb" style="margin-top:8px">✓ = sudah final (tutup buku). Profit bersih = laba bersih sebelum pajak, sama dengan laporan untuk konsultan pajak. Terakhir dihitung ' + esc(x.diperbarui || '') + '.</p></div></div>';
     el.innerHTML = h;
     var q = function (i) { return el.querySelector('#' + i); };
