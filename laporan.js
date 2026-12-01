@@ -24,6 +24,10 @@
     '.lp-kp div{background:#fff;border:1px solid var(--garis);border-radius:14px;padding:14px 16px}' +
     '.lp-kp span{display:block;font-size:12.5px;color:var(--abu);font-weight:600}.lp-kp b{display:block;font-size:22px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}' +
     '.lp-kp small{display:block;font-size:12px;color:var(--abu);margin-top:2px}' +
+    '.lp-kp .lp-utama{border:2px solid #2A9D8F;background:#f1faf8}.lp-kp .lp-utama b{font-size:25px;color:#16685c}' +
+    '.lp-status{border-radius:14px;padding:12px 16px;margin:0 0 14px;border:1px solid}.lp-status.fin{background:#eef8f1;border-color:#9fd3ae;color:#14532d}' +
+    '.lp-status.blm{background:#fff7e8;border-color:#f0c98a;color:#7a4300}.lp-status b{display:block;font-size:15px}.lp-status ul{margin:6px 0 4px 18px;padding:0}.lp-status button{margin-top:6px}' +
+    '@media print{.lp-status.fin button,.lp-status button{display:none}}' +
     '.lp-sec h3 .no{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:var(--biruMuda);color:var(--biruTua);font-size:13px;margin-right:8px}' +
     '.lp-t{width:100%;border-collapse:collapse;font-size:13.5px}' +
     '.lp-t th{text-align:left;font-size:12px;color:var(--abu);font-weight:700;padding:8px 8px 8px 0;border-bottom:1px solid var(--garis);white-space:nowrap}' +
@@ -494,7 +498,9 @@
     baris('<b>Pendapatan usaha</b>', null, 'g');
     L.jual.forEach(function (x) { baris(esc(x.n), x.v); });
     baris('Penjualan (setelah retur)', L.tJual, 'sub', 'sama dengan omzet di bagian 1');
-    baris('− Potongan platform marketplace', -L.potPf, '', L.belumDana.length ? 'laporan dana cair belum diupload: ' + esc(L.belumDana.join(', ')) + ' (potongannya belum masuk)' : 'biaya admin, layanan, ongkir, iklan otomatis, affiliate & PPh 22 yang dipotong platform (penjualan − dana cair, bagian 6)');
+    var selPot = H.potAcc ? H.potAcc - L.potPf : 0;
+    baris('− Potongan platform marketplace', -L.potPf, '', (L.belumDana.length ? 'laporan dana cair belum diupload: ' + esc(L.belumDana.join(', ')) + ' (potongannya belum masuk)' : 'biaya admin, layanan, ongkir, iklan otomatis, affiliate & PPh 22 yang dipotong platform (penjualan − dana cair, bagian 6)') +
+      (Math.abs(selPot) >= 1000 ? '. Rincian biaya di laporan dana cair ' + rp(H.potAcc) + '; selisih ' + rp(Math.abs(selPot)) + ' karena waktu pencairan (dana cair bulan ini memuat sebagian pesanan bulan lalu, dan pesanan akhir bulan baru cair bulan depan)' : ''));
     baris('− Bagian toko consignment', -L.bagToko, '', L.adaBh ? 'penjualan consignment − setoran ke Moscow (potongan platform toko + bagian profit toko), bagian 6' : 'hitungan bagi hasil consignment bulan ini belum tersedia');
     baris('PENDAPATAN BERSIH', L.bersih, 'tot');
     baris('<b>Harga pokok penjualan (HPP)</b>', null, 'g');
@@ -554,22 +560,22 @@
     var gKeluar = Object.keys(kat).map(function (k) { return { n: k, v: kat[k] }; });
     var gTerima = [{ n: 'Marketplace (dana cair)', v: H.offTerima }, { n: 'Setoran consignment', v: H.moscow || 0 }, { n: 'Toko Offline', v: H.offl.bersih }, { n: 'Reseller (sudah dibayar)', v: H.res }];
     var profit = H.bersihSemua;
-    var gProfit = [{ n: 'Biaya operasional lain', v: H.op, w: '#6C8EBF' }, { n: 'Gaji & payroll', v: H.gaji, w: '#E9A23B' }, { n: 'Pembelian barang & bahan', v: H.beli, w: '#C8553D' }, { n: 'Profit bersih', v: profit, w: '#2A9D8F' }];
+    var gProfit = [{ n: 'Biaya operasional lain', v: H.op, w: '#6C8EBF' }, { n: 'Gaji & payroll', v: H.gaji, w: '#E9A23B' }, { n: 'Pembelian barang & bahan', v: H.beli, w: '#C8553D' }, { n: 'Sisa uang', v: profit, w: '#2A9D8F' }];
     var isi = ['Omzet', 'Pengeluaran harian per sumber dana', 'Gaji & payroll', 'Pemakaian bahan baku, botol, stiker & packaging', 'Sisa stok produk & produk yang bertambah', 'Penerimaan bersih', 'Aset barang per lokasi', 'Bagi hasil produk Kenka', 'Rincian biaya per kategori (semua rekening)', 'Saldo rekening & piutang', 'Laba rugi'];
     return '<div class="lp-sampul">' +
       '<div class="lp-kop"><img src="logo-warna.png" alt="Moscow Supplies"><div class="pt"><b>PT. TOENTOENAN LANGKAH ELOHIM</b>Moscow Supplies<br>Jl. Raya Kerobokan No. 8, Kuta Utara, Badung, Bali</div></div>' +
       '<div class="lp-jdl"><h1>Laporan Keuangan Bulanan</h1><p>Periode ' + tgl(D.dari) + ' – ' + tgl(D.sampai) + (D.berjalan ? ' (bulan berjalan)' : '') + ' · disiapkan oleh manajemen Moscow Supplies untuk konsultan pajak</p></div>' +
       '<div class="lp-kp">' +
       '<div style="--w:#1F3A5F"><span>Omzet</span><b>' + rp(H.omzet) + '</b><small>semua saluran penjualan</small></div>' +
-      (R.ada ? '<div style="--w:#C8553D"><span>Total pengeluaran</span><b>' + rp(totKeluar) + '</b><small>biaya operasional + pembelian, semua rekening (bagian 9)</small></div>'
-        : '<div style="--w:#C8553D"><span>Uang keluar</span><b>' + rp(H.keluar) + '</b><small>Rekening Belanja, ShopeePay, Kas Tunai</small></div>') +
-      '<div style="--w:#6C8EBF"><span>Total penerimaan</span><b>' + rp(H.terima) + '</b><small>setelah potongan platform & bagian toko</small></div>' +
-      '<div style="--w:#2A9D8F"><span>Profit bersih</span><b>' + rp(profit) + '</b><small>setelah biaya operasional, gaji & pembelian</small></div></div>' +
+      // 1 Des 2026: angka untuk pajak (laba bersih sebelum pajak) ditonjolkan; profit basis kas diberi nama "Sisa uang" supaya tidak tertukar.
+      '<div style="--w:#6C8EBF"><span>Total penerimaan</span><b>' + rp(H.terima) + '</b><small>uang yang diterima, setelah potongan platform &amp; bagian toko</small></div>' +
+      '<div class="lp-utama" style="--w:#2A9D8F"><span>Laba bersih sebelum pajak</span><b>' + rp(labaRugi(D, H).laba) + '</b><small>angka untuk pajak: penjualan − potongan − HPP terjual − beban usaha (bagian 11)</small></div>' +
+      '<div style="--w:#8A94A6"><span>Sisa uang bulan ini (arus kas)</span><b>' + rp(profit) + '</b><small>penerimaan − biaya − gaji − semua belanja stok; bukan angka untuk pajak</small></div></div>' +
       '<div class="lp-pie">' +
       donat('Omzet per saluran', gOmzet, ['Omzet', jt(H.omzet)]) +
       donat(R.ada ? 'Pengeluaran per kategori (semua rekening)' : 'Uang keluar per kategori', gKeluar, R.ada ? ['Pengeluaran', jt(totKeluar)] : ['Uang keluar', jt(H.keluar)]) +
       donat('Total penerimaan per sumber', gTerima, ['Penerimaan', jt(H.terima)]) +
-      donat('Penggunaan total penerimaan', gProfit, ['Profit bersih', jt(profit)], profit < 0 ? 'Biaya melebihi penerimaan sebesar ' + rp(-profit) + '.' : 'Profit bersih = total penerimaan − biaya operasional lain − gaji & payroll − pembelian barang & bahan.') +
+      donat('Penggunaan total penerimaan', gProfit, ['Sisa uang', jt(profit)], (profit < 0 ? 'Uang keluar melebihi penerimaan sebesar ' + rp(-profit) + '. ' : '') + 'Sisa uang = total penerimaan − biaya operasional lain − gaji & payroll − pembelian barang & bahan (arus kas, bukan laba untuk pajak).') +
       '</div>' +
       '<div class="lp-ttp"><div><table class="lp-rk"><caption>Ringkasan arus uang (rincian ada di bagian yang disebut)</caption>' +
       '<tr><td>Omzet semua saluran <small>(bagian 1)</small></td><td>' + rp(H.omzet) + '</td></tr>' +
@@ -577,7 +583,7 @@
       '<tr><td>− Biaya operasional lain <small>(bagian 9: di luar gaji dan di luar potongan platform)</small></td><td>' + rp(-H.op) + '</td></tr>' +
       '<tr><td>− Gaji &amp; payroll <small>(bagian 3: gaji kotor + BPJS ditanggung PT, termasuk bonus bagi hasil Kenka)</small></td><td>' + rp(-H.gaji) + '</td></tr>' +
       '<tr><td>− Pembelian barang &amp; bahan <small>(bagian 9)</small></td><td>' + rp(-H.beli) + '</td></tr>' +
-      '<tr class="t"><td>Profit bersih (basis kas)</td><td>' + rp(profit) + '</td></tr>' +
+      '<tr class="t"><td>Sisa uang bulan ini <small>(arus kas, bukan angka untuk pajak)</small></td><td>' + rp(profit) + '</td></tr>' +
       '<tr class="t"><td>Laba bersih sebelum pajak <small>(bagian 11: penjualan − potongan platform − HPP barang terjual − beban usaha)</small></td><td>' + rp(labaRugi(D, H).laba) + '</td></tr></table>' +
       (R.ada ? '<p class="lp-cat">Total biaya operasional semua kategori ' + rp(R.op) + ' = gaji &amp; bonus ' + rp(R.gaji) + ' + potongan platform ' + rp(R.pot) + ' (sudah terpotong dari dana cair, tidak dikurangkan lagi) + biaya operasional lain ' + rp(R.op - R.gaji - R.pot) + '.</p>' : '') + '</div>' +
       '<div class="lp-ttd">Badung, ' + tgl(D.hari) + '<div class="gs"></div><b>manajemen Moscow Supplies</b></div></div>' +
@@ -595,6 +601,7 @@
       '<button type="button" class="tbl" id="lpExcel">Unduh Excel</button><button type="button" class="tbl" id="lpPdf">Cetak / Simpan PDF</button>' +
       (D.berjalan ? '<button type="button" class="tbl" id="lpArsip" title="Simpan posisi stok & bagi hasil saat ini untuk laporan bulan ini">Arsipkan posisi akhir bulan</button>' : '') + '</div></div>';
     if (S.pesan) h += '<div class="msg ' + (S.kelas || 'ok') + '">' + esc(S.pesan) + '</div>';
+    h += kotakStatus(D, H);
     if (D.arsip) h += '<p class="lp-cat lp-layar" style="margin:-6px 0 12px">Arsip posisi akhir bulan dibuat ' + esc(String(D.arsip.dibuat || '').slice(0, 16).replace('T', ' ')) + (D.arsip.oleh ? ' oleh ' + esc(D.arsip.oleh) : '') + '.</p>';
     else if (D.berjalan) h += '<p class="lp-cat lp-layar" style="margin:-6px 0 12px">Sisa stok dan aset per lokasi di bawah adalah posisi saat ini. Pada tanggal terakhir bulan (setelah hitung fisik), tekan "Arsipkan posisi akhir bulan" supaya laporan ' + esc(namaBulan(D.bulan)) + ' tetap bisa dibuka bulan depan.</p>';
     h += sampul(D, H);
@@ -604,6 +611,23 @@
     var q = function (i) { return el.querySelector('#' + i); };
     q('lpBulan').onchange = function () { S.pesan = ''; muat(el, opsi, this.value); };
     q('lpPdf').onclick = function () { cetak(el); };
+    if (q('lpFinal')) q('lpFinal').onclick = async function () {
+      var k = kurangData(D, H);
+      if (!confirm('Tandai laporan ' + namaBulan(D.bulan) + ' FINAL?\n\nSeluruh angka disimpan dan tidak berubah lagi walau data dikoreksi.' + (k.length ? '\n\nMASIH ADA YANG BELUM LENGKAP:\n- ' + k.join('\n- ') : ''))) return;
+      this.disabled = true;
+      var salin = JSON.parse(JSON.stringify(D, function (kk, v) { return kk === '_lr' || kk === '_rinci' || kk === 'final' ? undefined : v; }));
+      var r = await opsi.sb.rpc('laporan_final_atur', { p_bulan: D.bulan, p_aksi: 'final', p_data: salin, p_alasan: k.length ? 'Final dengan catatan: ' + k.join(' ') : '' });
+      S.pesan = r.error ? 'Gagal: ' + r.error.message : (r.data && r.data.pesan) || 'Tersimpan.'; S.kelas = r.error || !(r.data && r.data.ok) ? 'bad' : 'ok';
+      muat(el, opsi, D.bulan);
+    };
+    if (q('lpBukaFinal')) q('lpBukaFinal').onclick = async function () {
+      var al = prompt('Buka kunci laporan ' + namaBulan(D.bulan) + '?\nAngka akan dihitung ulang dari data terbaru dan bisa berbeda dari yang sudah dikirim ke konsultan.\n\nTulis alasannya:');
+      if (al == null) return;
+      this.disabled = true;
+      var r = await opsi.sb.rpc('laporan_final_atur', { p_bulan: D.bulan, p_aksi: 'buka', p_data: null, p_alasan: al });
+      S.pesan = r.error ? 'Gagal: ' + r.error.message : (r.data && r.data.pesan) || 'Selesai.'; S.kelas = r.error || !(r.data && r.data.ok) ? 'bad' : 'ok';
+      muat(el, opsi, D.bulan);
+    };
     q('lpExcel').onclick = function () { excel(D, H, this); };
     if (q('lpArsip')) q('lpArsip').onclick = async function () {
       if (!confirm('Simpan posisi stok dan bagi hasil saat ini sebagai posisi akhir ' + namaBulan(D.bulan) + '?\nLakukan setelah hitung fisik akhir bulan. Arsip lama bulan ini (kalau ada) diganti.')) return;
@@ -614,10 +638,40 @@
     };
   }
 
+  // 1 Des 2026 (SQL 243): status kelengkapan + tanda FINAL (seluruh data laporan disimpan, angka tidak berubah lagi).
+  function kurangData(D, H) {
+    var k = [], L = labaRugi(D, H), g = D.gaji || [];
+    if (D.berjalan) k.push('Bulan ' + namaBulan(D.bulan) + ' belum selesai.');
+    if (L.belumDana.length) k.push('Laporan dana cair belum diunggah: ' + L.belumDana.join(', ') + '.');
+    if (!g.length) k.push('Payroll bulan ini belum ada.');
+    else if (g.some(function (x) { return x.status !== 'Disetujui'; })) k.push('Gaji belum di-ACC (masih ' + (g.filter(function (x) { return x.status !== 'Disetujui'; })[0].status || 'Draft') + ').');
+    if (D.kenka && !D.kenka.terbit) k.push('Bagi hasil Kenka bulan ini belum terbit.');
+    try { saldoBersih(D).forEach(function (a) { if (/belum dijelaskan/i.test(a.n) && Math.round(a.akhir)) k.push('Transaksi bank belum dijelaskan ' + rp(a.akhir) + ' (cocokkan dengan rekening koran).'); }); } catch (e) { }
+    return k;
+  }
+  function kotakStatus(D, H) {
+    if (D.final) return '<div class="lp-status fin"><b>✓ Laporan FINAL</b>Ditandai final ' + esc(D.final.waktu || '') + '. Angka di laporan ini tidak berubah lagi walau data di accounting, payroll, atau bagi hasil dikoreksi.' +
+      '<div><button type="button" class="tbl" id="lpBukaFinal">Buka kunci laporan</button></div></div>';
+    var k = kurangData(D, H), L = labaRugi(D, H);
+    var info = L.tanpaV ? ['Penjualan barang lama tanpa HPP ' + rp(L.tanpaV) + ' dihitung HPP 0.'] : [];
+    return '<div class="lp-status blm"><b>' + (k.length ? 'Belum final: data belum lengkap' : 'Data lengkap, belum ditandai final') + '</b>' +
+      (k.length ? '<ul>' + k.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+      (info.length ? '<div style="font-size:12.5px">Catatan: ' + info.map(esc).join(' ') + '</div>' : '') +
+      '<div><button type="button" class="tbl pri" id="lpFinal">Tandai FINAL &amp; kunci angka</button></div></div>';
+  }
   async function muat(el, opsi, bulan) {
     if (S.memuat) return; S.memuat = true;
     if (S.data) el.style.opacity = '.55';
     var r = await opsi.sb.rpc('laporan_pajak', { p_bulan: bulan || '' });
+    if (!r.error && r.data) {
+      try {
+        var fn = await opsi.sb.rpc('laporan_final_baca', { p_bulan: r.data.bulan });
+        if (!fn.error && fn.data && fn.data.ok && fn.data.ada && fn.data.data) {
+          var fd = fn.data.data; fd.final = { waktu: fn.data.waktu, oleh: fn.data.oleh }; fd.bulanAda = r.data.bulanAda || fd.bulanAda;
+          S.memuat = false; el.style.opacity = ''; S.data = fd; gambar(el, opsi); return;
+        }
+      } catch (e) { }
+    }
     if (!r.error && r.data) {
       // Payroll bulan itu dari form Payroll.
       var g = await opsi.sb.rpc('laporan_gaji', { p_bulan: r.data.bulan });
@@ -719,7 +773,7 @@
     var sp = wb.addWorksheet('Sampul', opsiLembar());
     sp.columns = [{ width: 48 }, { width: 24 }, { width: 4 }, { width: 30 }];
     var r0 = kop(sp, 'Laporan Keuangan Bulanan · ' + nb, 4);
-    var kv = [['Omzet semua saluran (sheet 1)', H.omzet], ['Total penerimaan, setelah potongan platform & bagian toko (sheet 6)', H.terima], ['− Biaya operasional lain, di luar gaji & potongan platform (sheet 9)', -H.op], ['− Gaji & payroll, total biaya PT (sheet 3)', -H.gaji], ['− Pembelian barang & bahan (sheet 9)', -H.beli], ['Profit bersih (basis kas)', H.bersihSemua]];
+    var kv = [['Omzet semua saluran (sheet 1)', H.omzet], ['Total penerimaan, setelah potongan platform & bagian toko (sheet 6)', H.terima], ['− Biaya operasional lain, di luar gaji & potongan platform (sheet 9)', -H.op], ['− Gaji & payroll, total biaya PT (sheet 3)', -H.gaji], ['− Pembelian barang & bahan (sheet 9)', -H.beli], ['Sisa uang bulan ini (arus kas, bukan angka untuk pajak)', H.bersihSemua], ['Laba bersih sebelum pajak (angka untuk pajak, sheet 11)', labaRugi(D, H).laba]];
     var c0 = sp.getCell(r0, 1); c0.value = 'Ringkasan'; c0.font = { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
     [1, 2].forEach(function (k) { sp.getCell(r0, k).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: NAVY } }; });
     kv.forEach(function (x, i) {
