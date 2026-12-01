@@ -25,6 +25,8 @@
   .sub-botol button { height:40px; padding:0 18px; border:1px solid var(--garis); border-radius:999px; background:#fff; font-weight:700; font-size:14px; color:var(--teks2); cursor:pointer; }
   .sub-botol button[aria-pressed="true"] { background:var(--navy); border-color:var(--navy); color:#fff; }
   section.pk-mode #bingkai, section.pk-mode #muatan { display:none !important; }
+  /* 1 Des 2026: di HP, isi panel paling bawah (mis. Riwayat data staf) tertutup menu bawah; beri ruang setinggi menu bawah. */
+  html.m-m #mIsi > section.pk-mode { padding-bottom:calc(84px + env(safe-area-inset-bottom)) !important; }
   #packing, #absen, #absenKelola, #stafKelola { padding:18px 20px 60px; max-width:1100px; }
 </style>
 </head>
