@@ -10,17 +10,20 @@
       judul: 'GUDANG UTAMA', masuk: 'Gudang Utama & Purchasing', peran: ['gudang', 'purchasing_shopeepay', 'manajemen'],
       sembunyi: '.m:has(> [data-m]), #mmhBtn',
       menu: [
-        { k: 'stok', nm: 'Stok', ket: 'Sisa stok barang di Gudang Utama. Barang minus berarti ada catatan yang terlewat.', ik: 'stok', l: ['Stok@.m'] },
+        // 1 Des 2026: dirapikan. "Barang datang" jadi menu sendiri (dulu tersembunyi di bawah daftar pengajuan, sehingga banyak barang
+        // yang sudah dibayar tidak pernah ditandai diterima dan stoknya tidak bertambah).
         { k: 'order', nm: 'Order toko & reseller', ket: 'Order dari toko consignment, Toko Offline, dan reseller. Proses lalu kirim barangnya dari sini.', ik: 'nota', l: ['Order Masuk@.m'], pendek: 'Order' },
-        { k: 'ajuan', nm: 'Pengajuan', ket: 'Ajukan pembelian barang, lihat statusnya, dan tandai diterima saat barang yang sudah dibayar datang.', ik: 'purch', l: ['Pengajuan@.m'] },
-        { k: 'salur', nm: 'Kirim ke saluran', ket: 'Kirim barang dari Gudang Utama ke Kantor Packing, toko, atau consignment.', ik: 'pemasok', l: ['Penyaluran@.m'] },
+        { k: 'salur', nm: 'Kirim ke saluran', ket: 'Kirim barang dari Gudang Utama ke Kantor Packing, toko, atau consignment.', ik: 'pemasok', l: ['Penyaluran@.m'], pendek: 'Kirim' },
+        { k: 'datang', nm: 'Barang datang', ket: 'Barang yang sudah dibayar dan menunggu datang. Saat barangnya sampai dan sudah dicek, tekan Diterima supaya stok bertambah.', ik: 'gudang', l: ['Pengajuan@.m'], ptr: true, pendek: 'Datang' },
+        { k: 'ajuan', nm: 'Pengajuan', ket: 'Ajukan pembelian barang dan lihat statusnya.', ik: 'purch', l: ['Pengajuan@.m'] },
+        { k: 'stok', nm: 'Stok', ket: 'Sisa stok barang di Gudang Utama. Barang minus berarti ada catatan yang terlewat.', ik: 'stok', l: ['Stok@.m'] },
+        { grup: 'LAINNYA' },
         { k: 'riwayat', nm: 'Riwayat', ket: 'Semua catatan barang masuk dan keluar Gudang Utama.', ik: 'riwayat', l: ['Riwayat@.m'] },
-        { k: 'hpp', nm: 'HPP & Harga', ket: 'Modal (HPP) dan harga jual per barang.', ik: 'harga', l: [], modal: '#mmhBtn', kotak: 'mmhBox' },
         // 27 Nov 2026: daftar produk per kategori (Kuas, Sikat, Retail, Moscow, Kenka, ...) + tambah produk baru (produk-gu.js).
-        { k: 'produk', nm: 'Daftar produk', ket: 'Daftar produk per kategori beserta harga jual dan stok. Tambah produk baru di kategorinya; kode dibuat otomatis.', ik: 'produk', panel: 'produk', pendek: 'Produk' }
-        // 12 Nov 2026: "Laporan pengajuan (PDF)" pindah jadi tombol di Pengajuan > Daftar pengajuan (lapAjuanDiDaftar).
+        { k: 'produk', nm: 'Daftar produk', ket: 'Daftar produk per kategori beserta harga jual dan stok. Tambah produk baru di kategorinya; kode dibuat otomatis.', ik: 'produk', panel: 'produk', pendek: 'Produk' },
+        { k: 'hpp', nm: 'Usul HPP & harga', ket: 'Lihat modal (HPP) dan harga jual, dan usulkan perubahan kalau harga beli naik.', ik: 'harga', l: [], modal: '#mmhBtn', kotak: 'mmhBox', pendek: 'HPP' }
       ],
-      bawah: ['stok', 'order', 'salur', 'ajuan', 'lain']
+      bawah: ['order', 'salur', 'datang', 'stok', 'lain']
     },
     produksi: {
       judul: 'STAF PRODUKSI', masuk: 'Form staf produksi', peran: ['produksi', 'manajemen'],
@@ -33,7 +36,8 @@
         { k: 'rencana', nm: 'Rencana produksi', ket: 'Daftar produk yang perlu dibuat, yang ditunggu order paling atas.', ik: 'setuju', l: ['#pgsT1', '#tabRPD'] },
         { k: 'botol', nm: 'Botol, stiker & packaging', ket: 'Stok botol, stiker, dan packaging, serta catat barang masuk.', ik: 'stok', l: ['#pgsT1', '#tab5'], pendek: 'Botol & packing' },
         { k: 'kirimkp', nm: 'Kirim ke Kantor Packing', ket: 'Kirim produk jadi ke Kantor Packing (stok online).', ik: 'pemasok', panel: 'pkp', pendek: 'Kirim KP' },
-        { k: 'ajuan', nm: 'Pengajuan pembelian', ket: 'Ajukan pembelian, lihat statusnya, dan tandai diterima saat barang yang sudah dibayar datang.', ik: 'purch', l: ['#pgsT2'], pendek: 'Pengajuan' },
+        { k: 'datang', nm: 'Barang datang', ket: 'Botol, stiker, atau bahan yang sudah dibayar dan menunggu datang. Saat barangnya sampai, tekan Diterima supaya stok bertambah.', ik: 'gudang', l: ['#pgsT2'], ptr: true, pendek: 'Datang' },
+        { k: 'ajuan', nm: 'Pengajuan pembelian', ket: 'Ajukan pembelian dan lihat statusnya.', ik: 'purch', l: ['#pgsT2'], pendek: 'Pengajuan' },
         { grup: 'LAINNYA' },
         { k: 'data', nm: 'Data produksi', ket: 'Rekap produksi per hari dan per produk.', ik: 'dasbor', l: ['#pgsT1', '#tab2'], pendek: 'Data' },
         { k: 'riwayat', nm: 'Riwayat', ket: 'Laporan produksi yang sudah dikirim.', ik: 'riwayat', l: ['#pgsT1', '#tab3'] },
@@ -1361,6 +1365,12 @@
     var fr = C.frame; if (!fr || !fr.contentDocument) return;
     var m = F.menu.filter(function (x) { return x.k === k && x.l; })[0]; if (!m) return;
     m.l.forEach(function (lk) { var b = cariTombol(fr.contentDocument, lk); if (b) b.click(); });
+    // 1 Des 2026: menu "Barang datang" langsung membuka daftar barang dibayar yang menunggu ditandai diterima.
+    if (m.ptr) setTimeout(function () {
+      var d = fr.contentDocument; if (!d) return;
+      var sg = d.querySelector('#pgsSg button[data-s="daftar"]'); if (sg) sg.click();
+      var pb = d.getElementById('ptrBtn'); if (pb) pb.click();
+    }, 250);
     try { fr.contentWindow.scrollTo(0, 0); } catch (x) { }
   }
 
