@@ -140,6 +140,12 @@
     // Potongan platform yang dicatat di akun "(belum cair)" sudah terpotong dari dana cair: jangan dihitung lagi sebagai biaya (SQL 137).
     var semuaDana = O.official.every(function (x) { return !x.v || danaOff(D, x.pf); });
     var potAcc = semuaDana && typeof D.potAcc === 'number' ? D.potAcc : 0;
+    // 1 Des 2026: potongan dikeluarkan per platform yang laporan dana cairnya sudah diunggah (dulu semua-atau-tidak sama sekali,
+    // dan catatan "[DC Official ...]" dari unggahan dana cair tidak dikenali, sehingga potongan terhitung dua kali di Profit bersih).
+    if (D.rinci) {
+      var R0 = rinci(D), pfAkun = function (a) { return /shopee/i.test(a) ? 'Shopee' : /tokopedia|tiktok/i.test(a) ? 'Tokopedia' : /lazada/i.test(a) ? 'Lazada' : ''; };
+      if (R0.ada) potAcc = jml((R0.potL || []).filter(function (x) { var pf = pfAkun(x.akun); return pf && danaOff(D, pf); }), function (x) { return x.v; });
+    }
     var G = ringkasGaji(D.gaji || []), gaji = G.n ? G.biaya : gajiAcc, opTanpa = op - gajiAcc - potAcc;
     return { off: off, offTerima: offTerima, cons: cons, consB: consB, offl: offl, res: res, omzet: off + consB + offl.bersih + res + resBelum, keluar: keluar, kel: kel,
       moscow: moscow, terima: terima, resBelum: resBelum, op: opTanpa, gaji: gaji, gajiAcc: gajiAcc, potAcc: potAcc, G: G, beli: beli,
@@ -372,7 +378,7 @@
     var pot = op.filter(function (x) { return !gajiPayroll(x) && /\(belum cair\)/i.test(x.akun) && (RE_POT.test(x.ket) || /\[DC Official /.test(x.ket || '')); });
     D._rinci = {
       grup: grup, ada: T.length > 0,
-      op: jml(op, function (x) { return x.v; }), gaji: jml(gaji, function (x) { return x.v; }), pot: jml(pot, function (x) { return x.v; }),
+      op: jml(op, function (x) { return x.v; }), gaji: jml(gaji, function (x) { return x.v; }), pot: jml(pot, function (x) { return x.v; }), potL: pot,
       lain: op.filter(function (x) { return gaji.indexOf(x) < 0 && pot.indexOf(x) < 0; }).sort(function (a, b) { return a.kat.localeCompare(b.kat) || String(a.t).localeCompare(String(b.t)); }),
       pajak: keluar.filter(function (x) { return /^Pajak/i.test(x.kat) && /\(belum cair\)/i.test(x.akun); }),
       masuk: T.filter(function (x) { return x.j === 'Masuk' && !sesuai(x); }),
