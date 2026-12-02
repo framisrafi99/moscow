@@ -79,6 +79,8 @@
     // 1 Des 2026: Mike cukup satu aplikasi.
     kendali_bisnis: [['Kendali Bisnis', 'form.html?f=mike', 'Keputusan, profit, impor, payroll']],
     toko: [['Form toko', 'consignment.html']],
+    // 2 Des 2026: konsultan pajak hanya melihat laporan yang sudah FINAL.
+    konsultan_pajak: [['Konsultan Pajak', 'konsultan.html', 'Laporan bulanan, omzet, payroll, dokumen']],
     manajemen: [['Master Data', 'master.html'],
       ['#Consignment'], ['Consignment Sidoarjo', 'consignment.html?toko=Consignment%20Sidoarjo'], ['Consignment Medan', 'consignment.html?toko=Consignment%20Medan'],
       ['Consignment Renon', 'consignment.html?toko=Consignment%20Renon'],
@@ -86,7 +88,7 @@
       ['Purchasing', 'form.html?f=purchasing'], ['Gudang Utama', 'form.html?f=gudang'],
       ['Reseller', 'master.html#jual', 'Order reseller di Master Data › Penjualan'],
       ['Staf Produksi', 'form.html?f=produksi'], ['Staf Bahan Baku', 'form.html?f=bahanbaku'],
-      ['#Lainnya'], ['Payroll', 'form.html?f=payroll'], ['Absensi', 'absensi.html', 'Halaman absen staf'], ['Form accounting', 'form.html?f=akunting'], ['Stok semua lokasi', 'stok.html'], ['Kendali Bisnis', 'form.html?f=mike', 'Khusus Mike dan Junior']]
+      ['#Lainnya'], ['Payroll', 'form.html?f=payroll'], ['Konsultan pajak', 'konsultan.html', 'Halaman yang dilihat konsultan pajak'], ['Absensi', 'absensi.html', 'Halaman absen staf'], ['Form accounting', 'form.html?f=akunting'], ['Stok semua lokasi', 'stok.html'], ['Kendali Bisnis', 'form.html?f=mike', 'Khusus Mike dan Junior']]
   };
   M.logoPutih(); $('ilus').outerHTML = M.ILUS; $('aksesIk').outerHTML = M.KUNCI_IK;
   // Google menolak masuk dari browser di dalam aplikasi (WhatsApp, Instagram, Facebook, LINE, TikTok di Android/iPhone).

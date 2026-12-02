@@ -580,6 +580,7 @@
     var profit = H.bersihSemua;
     var gProfit = [{ n: 'Biaya operasional lain', v: H.op, w: '#6C8EBF' }, { n: 'Gaji & payroll', v: H.gaji, w: '#E9A23B' }, { n: 'Pembelian barang & bahan', v: H.beli, w: '#C8553D' }, { n: 'Sisa uang', v: profit, w: '#2A9D8F' }];
     var isi = ['Laba rugi', 'Omzet per saluran', 'Penerimaan bersih (dana cair & setoran consignment)', 'Gaji & payroll (termasuk bonus Kenka & komisi)', 'Rincian biaya per kategori (semua rekening)', 'Saldo rekening & piutang', 'Sisa stok produk & produk yang bertambah', 'Lampiran manajemen: Bagi hasil produk Kenka', 'Lampiran manajemen: Pengeluaran harian per sumber dana', 'Lampiran manajemen: Pemakaian bahan baku, botol, stiker & packaging', 'Lampiran manajemen: Aset barang per lokasi'];
+    if (D._konsultan) isi = isi.filter(function (t) { return !/^Lampiran manajemen/.test(t); });
     return '<div class="lp-sampul">' +
       '<div class="lp-kop"><img src="logo-warna.png" alt="Moscow Supplies"><div class="pt"><b>PT. TOENTOENAN LANGKAH ELOHIM</b>Moscow Supplies<br>Jl. Raya Kerobokan No. 8, Kuta Utara, Badung, Bali</div></div>' +
       '<div class="lp-jdl"><h1>Laporan Keuangan Bulanan</h1><p>Periode ' + tgl(D.dari) + ' – ' + tgl(D.sampai) + (D.berjalan ? ' (bulan berjalan)' : '') + ' · disiapkan oleh manajemen Moscow Supplies untuk konsultan pajak</p></div>' +
@@ -615,20 +616,20 @@
     var D = S.data;
     if (!D) { el.innerHTML = '<div class="ksg">Memuat laporan…</div>'; muat(el, opsi, ''); return; }
     var H = hitung(D), bulan = (D.bulanAda || [D.bulan]).slice(); if (bulan.indexOf(D.bulan) < 0) bulan.unshift(D.bulan);
-    simpanProfit(D, H, opsi);
+    if (!opsi.konsultan) simpanProfit(D, H, opsi);
     var h = '<div class="lp-top"><div><h2>Laporan bulanan · ' + esc(namaBulan(D.bulan)) + '</h2><p>Untuk konsultan pajak · PT. Toentoenan Langkah Elohim (Moscow Supplies) · periode ' + tgl(D.dari) + ' – ' + tgl(D.sampai) + (D.berjalan ? ' (bulan berjalan)' : '') + '</p></div>' +
       '<div class="lp-aksi"><select id="lpBulan" aria-label="Pilih bulan">' + bulan.map(function (m) { return '<option value="' + esc(m) + '"' + (m === D.bulan ? ' selected' : '') + '>' + esc(namaBulan(m)) + '</option>'; }).join('') + '</select>' +
       '<button type="button" class="tbl" id="lpExcel">Unduh Excel</button><button type="button" class="tbl" id="lpPdf">Cetak / Simpan PDF</button>' +
-      (D.berjalan ? '<button type="button" class="tbl" id="lpArsip" title="Simpan posisi stok & bagi hasil saat ini untuk laporan bulan ini">Arsipkan posisi akhir bulan</button>' : '') + '</div></div>';
+      (D.berjalan && !opsi.konsultan ? '<button type="button" class="tbl" id="lpArsip" title="Simpan posisi stok & bagi hasil saat ini untuk laporan bulan ini">Arsipkan posisi akhir bulan</button>' : '') + '</div></div>';
     if (S.pesan) h += '<div class="msg ' + (S.kelas || 'ok') + '">' + esc(S.pesan) + '</div>';
-    h += kotakStatus(D, H);
+    h += opsi.konsultan ? '<div class="lp-status fin"><b>✓ Laporan FINAL</b>Ditandai final oleh manajemen Moscow Supplies ' + esc((D.final && D.final.waktu) || '') + '. Angka di laporan ini tidak berubah lagi.</div>' : kotakStatus(D, H);
     if (D.arsip) h += '<p class="lp-cat lp-layar" style="margin:-6px 0 12px">Arsip posisi akhir bulan dibuat ' + esc(String(D.arsip.dibuat || '').slice(0, 16).replace('T', ' ')) + (D.arsip.oleh ? ' oleh ' + esc(D.arsip.oleh) : '') + '.</p>';
     else if (D.berjalan) h += '<p class="lp-cat lp-layar" style="margin:-6px 0 12px">Sisa stok dan aset per lokasi di bawah adalah posisi saat ini. Pada tanggal terakhir bulan (setelah hitung fisik), tekan "Arsipkan posisi akhir bulan" supaya laporan ' + esc(namaBulan(D.bulan)) + ' tetap bisa dibuka bulan depan.</p>';
     h += sampul(D, H);
     // 1 Des 2026: disusun ulang mengikuti alur laba (laba rugi dulu, lalu rinciannya), bagian khusus manajemen dipindah ke lampiran.
     h += bagianLR(D, H) + bagian1(D, H) + bagian5(D, H) + bagianGaji(D, H) + bagianRinci(D) + bagianSaldo(D) + bagian4(D, H) +
-      '<div class="lp-lamp"><h3>Lampiran untuk manajemen</h3><p class="lp-cat">Bagian berikut untuk Mike, Junior, dan manajemen Moscow Supplies. Tidak mengubah angka laba di bagian 1.</p></div>' +
-      bagianKenka(D) + bagian2(D, H) + bagian3(D) + bagian6(D, H);
+      (opsi.konsultan ? '' : '<div class="lp-lamp"><h3>Lampiran untuk manajemen</h3><p class="lp-cat">Bagian berikut untuk Mike, Junior, dan manajemen Moscow Supplies. Tidak mengubah angka laba di bagian 1.</p></div>' +
+      bagianKenka(D) + bagian2(D, H) + bagian3(D) + bagian6(D, H));
     h += '<p class="lp-cat lp-print-only">Dicetak dari Master Data Moscow Supplies, ' + tgl(D.hari) + '.</p>';
     el.innerHTML = h;
     var q = function (i) { return el.querySelector('#' + i); };
@@ -699,6 +700,14 @@
   async function muat(el, opsi, bulan) {
     if (S.memuat) return; S.memuat = true;
     if (S.data) el.style.opacity = '.55';
+    // 2 Des 2026 (SQL 257): form konsultan pajak hanya membaca laporan yang sudah FINAL.
+    if (opsi.konsultan) {
+      var rk = await opsi.sb.rpc('konsultan_laporan', { p_bulan: bulan || '' });
+      S.memuat = false; el.style.opacity = '';
+      if (rk.error || !rk.data || !rk.data.ok) { el.innerHTML = '<div class="msg w">' + esc((rk.error && rk.error.message) || (rk.data && rk.data.pesan) || 'Belum ada laporan final.') + '</div>'; return; }
+      var kd = rk.data.data; kd._konsultan = true; kd.final = { waktu: rk.data.waktu }; kd.bulanAda = rk.data.bulanAda || [rk.data.bulan];
+      S.data = kd; gambar(el, opsi); return;
+    }
     var r = await opsi.sb.rpc('laporan_pajak', { p_bulan: bulan || '' });
     if (!r.error && r.data) {
       try {
