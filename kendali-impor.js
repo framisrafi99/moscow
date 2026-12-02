@@ -216,9 +216,9 @@
     var waS = {}; (c.wa || []).forEach(function (w) { waS[w.n] = w; });
     var kirim = rows.filter(function (x) { return n0(x.thp) > 0; });
     // 1 Des 2026 (SQL 244): staf yang slipnya tidak dikirim lewat WA (penanda di data staf, atas permintaan Mike).
-    var tanpaWa = {}; ((SF && SF.rows) || []).forEach(function (s) { if (s.tw) tanpaWa[s.n] = 1; });
+    var tanpaWa = {}, ditahan = {}; ((SF && SF.rows) || []).forEach(function (s) { if (s.tw) tanpaWa[s.n] = 1; if (s.th) ditahan[s.n] = 1; });
     var kirimWa = kirim.filter(function (x) { return !tanpaWa[x.n]; });
-    var belumTf = kirim.filter(function (x) { return !tf[x.n]; });
+    var belumTf = kirim.filter(function (x) { return !tf[x.n] && !ditahan[x.n]; });
     var antre = kirimWa.filter(function (x) { return tf[x.n] && x.wa && x.slip && !waS[x.n]; });
     var nTf = kirim.filter(function (x) { return tf[x.n]; }).length, nWa = kirimWa.filter(function (x) { return waS[x.n]; }).length;
     var LBL = { Disetujui: ['ok', 'Disetujui'], Menunggu: ['warn', 'Menunggu ACC'], Draft: ['', 'Draft'], Kosong: ['', 'Belum diisi'] };
@@ -287,12 +287,13 @@
             var j = n0(x.thp), t = tf[x.n], w = waS[x.n], pesan = 'Halo ' + x.n + ', berikut slip gaji ' + nmBl + ' dari Moscow Supplies: ' + x.slip;
             var aksi;
             if (!ACC) aksi = '';
+            else if (ditahan[x.n] && !t) aksi = '<span class="chip warn">Ditahan dulu: menunggu keputusan manajemen</span>';
             else if (tanpaWa[x.n]) aksi = '<span class="chip">Slip tidak lewat WA</span>';
             else if (!x.slip) aksi = '<span class="chip">Slip belum ada</span>';
             else if (!t) aksi = '<span class="chip">Kirim WA setelah dicentang</span>';
             else if (!x.wa) aksi = '<span class="chip warn">No. WA kosong</span>';
             else aksi = '<a class="bt" data-gwa="' + esc(x.n) + '" style="text-decoration:none;padding:7px 12px' + (w ? ';background:#5b6777' : '') + '" target="_blank" rel="noopener" href="https://wa.me/' + esc(x.wa) + '?text=' + encodeURIComponent(pesan) + '">' + (w ? 'Kirim lagi' : 'Kirim WA') + '</a>';
-            return '<div class="row"><input type="checkbox" data-gtf="1" data-nm="' + esc(x.n) + '" data-j="' + j + '"' + (t ? ' checked' : '') + (ACC ? '' : ' disabled') + ' aria-label="Sudah ditransfer"><div class="n"><b>' + esc(x.n) + '</b>' +
+            return '<div class="row"><input type="checkbox" data-gtf="1" data-nm="' + esc(x.n) + '" data-j="' + j + '"' + (t ? ' checked' : '') + (ACC && !(ditahan[x.n] && !t) ? '' : ' disabled') + ' aria-label="Sudah ditransfer"><div class="n"><b>' + esc(x.n) + '</b>' +
               '<div class="kc">' + esc(x.div || '') + (t ? ' · <span style="color:#14532d">✓ ditransfer ' + esc(t.w) + '</span>' : '') + (w ? ' · <span style="color:#14532d">✓ slip dikirim ' + esc(w.w) + '</span>' : '') + '</div>' +
               (ACC ? '<div style="margin-top:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">' + aksi + (x.slip ? ' <a class="lk" target="_blank" rel="noopener" href="' + esc(x.slip) + '">Lihat slip</a>' : '') + '</div>' : '') + '</div>' +
               '<div style="text-align:right;white-space:nowrap"><b' + (t ? ' style="text-decoration:line-through;color:#5b6777"' : '') + '>' + rp(j) + '</b><div><button type="button" class="lk" data-salin="' + j + '">Salin</button></div></div></div>';
