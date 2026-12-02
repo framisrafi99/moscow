@@ -202,7 +202,10 @@
     opsi = opsi || {};
     css(); if (!document.getElementById('kiCssGj')) { var s = document.createElement('style'); s.id = 'kiCssGj'; s.textContent = CSS_GJ; document.head.appendChild(s); }
     var per = opsi.per || perTarget();
-    el.innerHTML = '<div class="ki"><h2>Payroll</h2><div class="kc">Memuat…</div></div>';
+    // 2 Des 2026: muat ulang diam (setelah centang) tidak mengosongkan halaman dan menjaga posisi gulir.
+    var gulir = [];
+    if (opsi.diam) { for (var pg = el; pg; pg = pg.parentElement) if (pg.scrollTop) gulir.push([pg, pg.scrollTop]); gulir.push([null, window.scrollY]); }
+    else el.innerHTML = '<div class="ki"><h2>Payroll</h2><div class="kc">Memuat…</div></div>';
     var R;
     try {
       R = await Promise.all([rpc(sb, 'gaji_data', { p_per: per }), rpc(sb, 'gaji_cek', { p_per: per }), rpc(sb, 'gaji_transfer_baca', { p_per: per }),
@@ -334,9 +337,12 @@
     if (RW && RW.ok) h += '<details class="kt"><summary style="cursor:pointer;font-weight:700;font-size:15.5px">Riwayat perubahan data staf</summary><div class="kc" style="margin:6px 0">Setiap perubahan gaji pokok, uang makan, BPJS, jabatan, dan status staf tercatat otomatis.</div>' +
       (RW.rows.length ? RW.rows.map(function (r) { return '<div class="row"><div class="n"><b>' + esc(r.n) + '</b> · ' + esc(NK[r.k] || r.k) + ': ' + angka(r.k, r.a) + ' → <b>' + angka(r.k, r.b) + '</b><div class="kc">' + esc(r.w) + ' · oleh ' + esc(r.o) + '</div></div></div>'; }).join('') : '<div class="kc">Belum ada perubahan.</div>') + '</details>';
     el.innerHTML = h + '</div>';
+    gulir.forEach(function (g) { if (g[0]) g[0].scrollTop = g[1]; else window.scrollTo(0, g[1]); });
 
     // ---------- aksi ----------
-    var ulang = function () { return gaji(el, sb, Object.assign({}, opsi, { per: per })); };
+    var ulang = function () { return gaji(el, sb, Object.assign({}, opsi, { per: per, diam: false })); };
+    var tUlang = null, jalan = 0;
+    var ulangDiam = function () { clearTimeout(tUlang); tUlang = setTimeout(function () { if (jalan) return ulangDiam(); gaji(el, sb, Object.assign({}, opsi, { per: per, diam: true })); }, 2500); };
     var pesan = function (id, t, ok) { var m = el.querySelector('#' + id); if (!m) return; m.hidden = false; m.className = 'ms ' + (ok ? 'ok' : 'bad'); m.textContent = t; m.scrollIntoView({ block: 'nearest' }); };
     var kotor = false;
     var hitung = function () {
@@ -417,12 +423,16 @@
       if ((t = e.target.closest('[data-gwaall]'))) { kirimBeruntun(); return; }
       if ((t = e.target.closest('[data-gwa]'))) { rpc(sb, 'gaji_wa_tandai', { p_per: per, p_nama: t.getAttribute('data-gwa') }).then(function () { setTimeout(ulang, 1500); }).catch(function () { }); return; }
       if ((t = e.target.closest('[data-gtf]'))) {
+        // 2 Des 2026: centang langsung tersimpan tanpa memuat ulang halaman, jadi beberapa orang bisa dicentang berturut-turut.
         var nm = t.getAttribute('data-nm'), j = Number(t.getAttribute('data-j')), on = t.checked;
-        if (on && !confirm('Tandai gaji ' + nm + ' ' + rp(j) + ' SUDAH ditransfer?')) { t.checked = false; return; }
         if (!on && !confirm('Batalkan tanda transfer ' + nm + '?')) { t.checked = true; return; }
-        t.disabled = true;
-        try { var r = await rpc(sb, 'gaji_transfer_tandai', { p_per: per, p_nama: nm, p_jumlah: j, p_sudah: on }); if (!r || !r.ok) throw new Error((r && r.pesan) || 'gagal'); ulang(); }
-        catch (er) { t.checked = !on; t.disabled = false; pesan('gjTfMs', 'Gagal menyimpan: ' + er.message); }
+        t.disabled = true; jalan++;
+        var ket = t.closest('.row').querySelector('.n .kc');
+        try {
+          var r = await rpc(sb, 'gaji_transfer_tandai', { p_per: per, p_nama: nm, p_jumlah: j, p_sudah: on }); if (!r || !r.ok) throw new Error((r && r.pesan) || 'gagal');
+          if (ket) { var tn = ket.querySelector('[data-tfbaru]'); if (tn) tn.remove(); if (on) ket.insertAdjacentHTML('beforeend', '<span data-tfbaru="1" style="color:#14532d"> · ✓ ditransfer barusan</span>'); }
+        } catch (er) { t.checked = !on; pesan('gjTfMs', 'Gagal menyimpan ' + nm + ': ' + er.message); }
+        t.disabled = false; jalan--; ulangDiam();
         return;
       }
       if (sibuk) return;
