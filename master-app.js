@@ -28,6 +28,7 @@
       { k: 'app-kreatif', nm: 'Manager Kreatif', ik: 'produksi', href: 'kreatif.html' },
       { k: 'app-akunting', nm: 'Form accounting', ik: 'uang', href: 'form.html?f=akunting' },
       { k: 'app-payroll', nm: 'Payroll & absensi', ik: 'pelanggan', href: 'form.html?f=payroll' },
+      { k: 'app-konsultan', nm: 'Konsultan pajak', ik: 'nota', href: 'konsultan.html#saran' },   // 2 Des 2026: lencana = permintaan baru dari konsultan
       { grup: 'MENU STAF', lipat: true },   // dilipat: tekan judulnya untuk membuka daftar aplikasi staf
       { k: 'f-gudang', nm: 'Gudang Utama', ik: 'gudang', href: 'form.html?f=gudang' },
       { k: 'f-purch', nm: 'Purchasing', ik: 'purch', href: 'form.html?f=purchasing' },
@@ -44,6 +45,9 @@
     pindah: function (k, m) { document.documentElement.classList.toggle('m-bx', k === 'beranda');
       if (k === 'upload') gambarUpload(); if (k === 'laporan' && window.LaporanPajak && !LaporanPajak.dimuat) { LaporanPajak.dimuat = true; LaporanPajak.gambar($('bLaporan'), { sb: sb }); } if ($('lamaJudul')) $('lamaJudul').textContent = m.nm + ' masih di Master Data lama'; if (k === 'jual' && !J.mulai) { J.mulai = true; siapJual(); } if (k === 'riwayat' && !RW.mulai) { RW.mulai = true; siapRiwayat(); } if (k === 'atur' && !AT.mulai) { AT.mulai = true; muatAtur(); } if (k === 'jaga' && window.PenjagaSistem) window.PenjagaSistem.gambar($('bJaga'), { sb: sb }); },
     siap: function (ctx) {
+      // 2 Des 2026 (SQL 258): jumlah permintaan baru dari konsultan pajak di menu "Konsultan pajak".
+      var cekSaran = function () { M.sb.rpc('konsultan_saran_daftar').then(function (r) { var d = r && r.data; if (d && d.ok) M.badge('app-konsultan', (d.rows || []).filter(function (x) { return x.status === 'baru'; }).length); }, function () { }); };
+      cekSaran(); setInterval(cekSaran, 5 * 60 * 1000);
       D.email = String((ctx && ctx.email) || '').toLowerCase();
       var um = (ctx && ctx.sesi && ctx.sesi.user && ctx.sesi.user.user_metadata) || {}; D.nama = um.full_name || um.name || '';
       M.aksi([
