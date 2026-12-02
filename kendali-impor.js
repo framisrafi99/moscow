@@ -218,6 +218,8 @@
     // 1 Des 2026 (SQL 244): staf yang slipnya tidak dikirim lewat WA (penanda di data staf, atas permintaan Mike).
     var tanpaWa = {}; ((SF && SF.rows) || []).forEach(function (s) { if (s.tw) tanpaWa[s.n] = 1; });
     var kirimWa = kirim.filter(function (x) { return !tanpaWa[x.n]; });
+    var belumTf = kirim.filter(function (x) { return !tf[x.n]; });
+    var antre = kirimWa.filter(function (x) { return tf[x.n] && x.wa && x.slip && !waS[x.n]; });
     var nTf = kirim.filter(function (x) { return tf[x.n]; }).length, nWa = kirimWa.filter(function (x) { return waS[x.n]; }).length;
     var LBL = { Disetujui: ['ok', 'Disetujui'], Menunggu: ['warn', 'Menunggu ACC'], Draft: ['', 'Draft'], Kosong: ['', 'Belum diisi'] };
     var lb = LBL[st] || ['', st];
@@ -275,7 +277,10 @@
       h += '<details class="kt"' + (ACC && belum ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700;font-size:15.5px">Transfer &amp; kirim slip · ' + nTf + ' / ' + kirim.length + ' ditransfer · ' + nWa + ' / ' + kirimWa.length + ' slip terkirim</summary>' +
         (!ACC ? '<div class="ms bad">Gaji ' + esc(nmBl) + ' belum di-ACC. Angka masih bisa berubah; transfer setelah ACC.</div>' :
           '<div class="kc" style="margin:6px 0">Untuk setiap orang: <b>1.</b> transfer gajinya, <b>2.</b> centang kotaknya, <b>3.</b> tekan <b>Kirim WA</b> (WA terbuka dengan pesan dan link slip, tinggal kirim). Tanda centang terlihat di semua HP, jadi tidak ada yang ditransfer dua kali.' +
-          (sisa ? ' Sisa belum ditransfer <b>' + rp(sisa) + '</b>.' : ' Semua sudah ditransfer.') + '</div>') +
+          (sisa ? ' Sisa belum ditransfer <b>' + rp(sisa) + '</b>.' : ' Semua sudah ditransfer.') + '</div>' +
+          // 2 Des 2026: tombol massal untuk Mike (centang semua, lalu kirim semua slip berurutan tanpa dobel)
+          '<div class="g2" style="margin:8px 0">' + (belumTf.length ? '<button type="button" class="bt" data-gtfall="1" style="background:#fff;color:#1a78a0;border:1px solid #1a78a0">Centang semua sudah ditransfer (' + belumTf.length + ')</button>' : '<span class="chip">✓ Semua sudah dicentang</span>') +
+          (antre.length ? '<button type="button" class="bt" data-gwaall="1">Kirim slip ke semua (' + antre.length + ')</button>' : '<span class="chip">' + (nWa ? '✓ Semua slip WA sudah dikirim' : 'Centang transfer dulu, lalu kirim slip') + '</span>') + '</div>') +
         KEL_URUT.concat(kirim.map(function (x) { return x.kel; })).filter(function (k, i, A) { return k && A.indexOf(k) === i; }).map(function (k) {
           var rr = kirim.filter(function (x) { return x.kel === k; }); if (!rr.length) return '';
           return '<div class="kc" style="margin-top:8px;font-weight:700">' + esc(k) + '</div>' + rr.map(function (x) {
@@ -363,10 +368,52 @@
       var r = await rpc(sb, 'gaji_putus', { p_per: per, p_aksi: 'setuju', p_catatan: tanpaKenka ? 'ACC tanpa bonus Kenka' : '' });
       return r || {};
     };
+    // Kirim slip berurutan: satu layar, satu tombol per orang. Ketuk -> WA terbuka dengan pesan siap kirim -> tandai terkirim -> orang berikutnya.
+    // Yang sudah terkirim tidak masuk antrean, tombol dikunci sesaat supaya ketukan ganda tidak membuka dua kali.
+    var kirimBeruntun = function () {
+      var Q = antre.slice(), i = 0, kunci = false, lama = document.getElementById('gjQ'); if (lama) lama.remove();
+      var ov = document.createElement('div'); ov.id = 'gjQ';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(12,31,64,.55);display:flex;align-items:flex-end;justify-content:center;padding:16px';
+      document.body.appendChild(ov);
+      var tutup = function () { ov.remove(); ulang(); };
+      var gambarQ = function () {
+        if (i >= Q.length) {
+          ov.innerHTML = '<div class="kt" style="width:100%;max-width:440px;margin:0"><h3>Selesai ✓</h3><div class="kc">' + Q.length + ' slip sudah dibuka di WhatsApp. Pastikan setiap pesan sudah benar-benar terkirim di WhatsApp.</div><div style="margin-top:12px"><button type="button" class="bt" data-qt="1" style="width:100%">Tutup</button></div></div>';
+          ov.querySelector('[data-qt]').onclick = tutup; return;
+        }
+        var x = Q[i], psn = 'Halo ' + x.n + ', berikut slip gaji ' + nmBl + ' dari Moscow Supplies: ' + x.slip;
+        ov.innerHTML = '<div class="kt" style="width:100%;max-width:440px;margin:0"><div class="kc">Kirim slip ' + (i + 1) + ' dari ' + Q.length + '</div><h3 style="margin:4px 0">' + esc(x.n) + '</h3>' +
+          '<div class="kc">' + esc(x.div || '') + ' · ' + rp(x.thp) + '</div><div class="kc" style="margin-top:8px">Ketuk tombol di bawah, tekan <b>Kirim</b> di WhatsApp, lalu kembali ke sini untuk orang berikutnya.</div>' +
+          '<a class="bt" data-qk="1" target="_blank" rel="noopener" href="https://wa.me/' + esc(x.wa) + '?text=' + encodeURIComponent(psn) + '" style="display:block;text-align:center;text-decoration:none;margin-top:12px;padding:13px">Buka WhatsApp ' + esc(x.n.split(' ')[0]) + '</a>' +
+          '<div style="display:flex;justify-content:space-between;margin-top:10px"><button type="button" class="lk" data-ql="1">Lewati orang ini</button><button type="button" class="lk" data-qb="1">Berhenti</button></div></div>';
+        ov.querySelector('[data-qk]').onclick = function (ev) {
+          if (kunci) { ev.preventDefault(); return; } kunci = true;
+          rpc(sb, 'gaji_wa_tandai', { p_per: per, p_nama: x.n }).catch(function () { });
+          setTimeout(function () { kunci = false; i++; gambarQ(); }, 1200);
+        };
+        ov.querySelector('[data-ql]').onclick = function () { i++; gambarQ(); };
+        ov.querySelector('[data-qb]').onclick = tutup;
+      };
+      gambarQ();
+    };
     el.onclick = async function (e) {
       var t;
       if ((t = e.target.closest('[data-gper]'))) { opsi.per = perGeser(per, +t.getAttribute('data-gper')); gaji(el, sb, opsi); return; }
       if ((t = e.target.closest('[data-salin]'))) { var v = t.getAttribute('data-salin'); try { await navigator.clipboard.writeText(v); t.textContent = 'Tersalin'; } catch (er) { prompt('Salin angka ini:', v); } setTimeout(function () { t.textContent = 'Salin'; }, 1500); return; }
+      if ((t = e.target.closest('[data-gtfall]'))) {
+        if (sibuk) return;
+        var tot2 = belumTf.reduce(function (a, x) { return a + n0(x.thp); }, 0);
+        if (!confirm('Tandai ' + belumTf.length + ' orang SUDAH ditransfer, total ' + rp(tot2) + '?\n\n' + belumTf.map(function (x) { return '• ' + x.n + '  ' + rp(x.thp); }).join('\n') + '\n\nPastikan semuanya benar-benar sudah ditransfer.')) return;
+        sibuk = true; t.disabled = true; var gagal2 = [];
+        for (var i2 = 0; i2 < belumTf.length; i2++) {
+          var x2 = belumTf[i2]; t.textContent = 'Mencentang ' + (i2 + 1) + ' / ' + belumTf.length + '…';
+          try { var r2 = await rpc(sb, 'gaji_transfer_tandai', { p_per: per, p_nama: x2.n, p_jumlah: n0(x2.thp), p_sudah: true }); if (!r2 || !r2.ok) gagal2.push(x2.n); } catch (er) { gagal2.push(x2.n); }
+        }
+        sibuk = false;
+        if (gagal2.length) { pesan('gjTfMs', 'Gagal dicentang: ' + gagal2.join(', ') + '. Coba centang manual.'); setTimeout(ulang, 2500); } else ulang();
+        return;
+      }
+      if ((t = e.target.closest('[data-gwaall]'))) { kirimBeruntun(); return; }
       if ((t = e.target.closest('[data-gwa]'))) { rpc(sb, 'gaji_wa_tandai', { p_per: per, p_nama: t.getAttribute('data-gwa') }).then(function () { setTimeout(ulang, 1500); }).catch(function () { }); return; }
       if ((t = e.target.closest('[data-gtf]'))) {
         var nm = t.getAttribute('data-nm'), j = Number(t.getAttribute('data-j')), on = t.checked;

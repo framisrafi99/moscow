@@ -17,10 +17,14 @@ function kunciServer(): string {
 }
 const sb = createClient(Deno.env.get('SUPABASE_URL')!, kunciServer(), { auth: { persistSession: false } });
 
-const PESAN: Record<string, { title: string; body: string }> = {
-  masuk: { title: 'Jangan lupa absen masuk', body: 'Sudah sampai di tempat kerja? Ketuk untuk absen masuk.' },
-  pulang: { title: 'Waktunya pulang', body: 'Jangan lupa absen pulang sebelum meninggalkan tempat kerja. Ketuk untuk absen.' },
-};
+function pesanAbsen(jenis: string, ke: number, lembur: boolean) {
+  if (jenis === 'masuk') return ke <= 1
+    ? { title: '⏰ 5 menit lagi jam masuk', body: 'Ketuk untuk absen masuk. Kalau izin, sakit, atau cuti, ajukan di menu Absensi.' }
+    : { title: '⏰ Kamu belum absen masuk (' + ke + ')', body: 'Pengingat ini muncul tiap 5 menit sampai kamu absen masuk atau mengajukan izin/sakit/cuti.' };
+  return ke <= 1
+    ? { title: lembur ? '⏰ Lembur selesai, absen pulang' : '⏰ Waktunya absen pulang', body: lembur ? 'Ketuk untuk absen pulang.' : 'Ketuk untuk absen pulang. Mau lembur? Ajukan lembur dulu dan tunggu ACC.' }
+    : { title: '⏰ Kamu belum absen pulang (' + ke + ')', body: 'Pengingat ini muncul tiap 5 menit sampai kamu absen pulang. Lembur tanpa ACC tidak dihitung.' };
+}
 
 function json(isi: unknown, status = 200) {
   return new Response(JSON.stringify(isi), { status, headers: { 'Content-Type': 'application/json' } });
@@ -83,12 +87,13 @@ Deno.serve(async (req) => {
   if (!t?.ok) return json(t);
 
   webpush.setVapidDetails('https://app.moscowsupplies.com', k.publik, k.privat);
-  const isi = { ...PESAN[jenis], url: '/absensi.html', tag: 'absen-' + jenis };
-  if (t.uji) isi.body += ' (' + t.uji + ')';
   let kirim = 0, gagal = 0;
-  await Promise.all((t.target || []).map(async (s: { endpoint: string; p256dh: string; auth: string }) => {
+  // 2 Des 2026 (SQL 255): diulang tiap 5 menit sampai staf absen; "ke" = pengingat ke berapa hari ini.
+  await Promise.all((t.target || []).map(async (s: { endpoint: string; p256dh: string; auth: string; ke?: number; lembur?: boolean }) => {
+    const isi = { ...pesanAbsen(jenis, Number(s.ke) || 1, !!s.lembur), url: '/absensi.html', tag: 'absen-' + jenis };
+    if (t.uji) isi.body += ' (' + t.uji + ')';
     try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(isi), { TTL: 3 * 3600, urgency: 'high' });
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(isi), { TTL: 290, urgency: 'high' });
       kirim++;
     } catch (e) {
       gagal++;
