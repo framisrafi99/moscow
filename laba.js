@@ -468,7 +468,7 @@
   var BATAS_RESMI = '2026-10';
   function dariProfit(row) {
     var d = row.data || {};
-    return { b: row.bulan, sumber: d.berjalan ? 'jalan' : (row.final ? 'resmi' : 'jalan'), aset: 0, bonus: 0,
+    return { b: row.bulan, sumber: d.berjalan ? 'jalan' : (row.final ? 'resmi' : 'jalan'), berjalan: !!d.berjalan, aset: 0, bonus: 0,
       pend: [['Omzet (semua saluran)', Number(d.omzet) || 0]].concat(Number(d.lain) ? [['Pendapatan lain-lain', Number(d.lain) || 0]] : []),
       potmp: [['Potongan marketplace (semua saluran)', Number(d.potongan) || 0]],
       beli: [['HPP barang terjual', Number(d.hpp) || 0]],
@@ -489,11 +489,11 @@
     if (adaKas) cat.push('Bulan bertanda Kas (Jan–Sep 2026) memakai kajian dari rekening koran: uang masuk dikurangi uang keluar pada bulan itu. Kenaikan stok (±' + jt((Number(asli.stok.akhir) || 0) - (Number(asli.stok.awal) || 0)) + ' untuk 1 Jan–31 Okt) tidak dimasukkan, jadi laba bulan-bulan ini sedikit lebih rendah dari sebenarnya.');
     if (adaResmi) cat.push('Bulan bertanda Resmi memakai Profit bulanan dari accounting: omzet dikurangi potongan marketplace, HPP barang yang terjual, gaji dan operasional. Rincian per saluran belum tersedia untuk bulan-bulan ini. Gaji direksi sudah termasuk di gaji, jadi bonus direksi tidak dipisahkan.');
     if (adaKas && adaResmi) cat.push('Dua cara hitung ini berbeda. Contoh Oktober 2026: cara kas ±127 jt, cara resmi 69,3 jt. Bandingkan bulan dengan sumber yang sama.');
-    if (jalan.length) cat.push('Angka sementara (belum tutup buku): ' + jalan.join(', ') + '. Bisa berubah.');
+    if (jalan.length) cat.push('Angka sementara (belum tutup buku): ' + jalan.join(', ') + '. Bisa berubah. Bulan yang sedang berjalan baru berisi sebagian hari.');
     return { dibuat: new Date().toISOString(), isi: { bulan: bulan, stok: { awal: 0, akhir: 0 }, catatan: cat, bonus_ket: adaResmi && !adaKas ? 'Tidak dipisahkan, sudah termasuk gaji.' : (asli.bonus_ket || ''),
       kaki: 'Pembelian aset/peralatan tidak dihitung sebagai biaya.' + (adaKas ? ' Kenaikan stok bulan Kas tidak dimasukkan.' : '') }, campur: true };
   }
-  function opsiBln(L, pilih) { return L.map(function (m) { return '<option value="' + m.b + '"' + (m.b === pilih ? ' selected' : '') + '>' + esc(nmBln(m.b) + ' ' + m.b.slice(0, 4)) + (m.sumber === 'jalan' ? ' (sementara)' : '') + '</option>'; }).join(''); }
+  function opsiBln(L, pilih) { return L.map(function (m) { return '<option value="' + m.b + '"' + (m.b === pilih ? ' selected' : '') + '>' + esc(nmBln(m.b) + ' ' + m.b.slice(0, 4)) + (m.berjalan ? ' (berjalan)' : m.sumber === 'jalan' ? ' (sementara)' : '') + '</option>'; }).join(''); }
   var CSS_PL = '.lb-pl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin-bottom:14px;padding:14px 16px;border:1px solid var(--garis);border-radius:14px;background:var(--kartu)}' +
     '.lb-pl label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:700;color:var(--abu)}.lb-pl select{height:42px;min-width:150px;border:1px solid var(--garis);border-radius:10px;padding:0 10px;font:inherit;font-size:14px;background:var(--kartu);color:var(--tinta)}' +
     '.lb-pl .cp{display:flex;flex-wrap:wrap;gap:6px}.lb-pl .cp button{height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--garis);background:transparent;font:inherit;font-size:13px;font-weight:700;color:var(--teks2);cursor:pointer}' +
@@ -507,7 +507,7 @@
     var L = semuaBulan(lap, profit), asli = lap.isi || {};
     if (!L.length) { el.innerHTML = '<div class="msg w">Belum ada data laba.</div>'; return; }
     var tahun = []; L.forEach(function (m) { var t = m.b.slice(0, 4); if (tahun.indexOf(t) < 0) tahun.push(t); });
-    var akhir = L[L.length - 1].b, P = bacaPilih();
+    var lengkap = L.filter(function (m) { return !m.berjalan; }), akhir = (lengkap[lengkap.length - 1] || L[L.length - 1]).b, P = bacaPilih();
     if (!P || (P.mode !== 'asli' && (!P.dari || !P.sampai))) P = { mode: 'rentang', dari: akhir.slice(0, 4) + '-01', sampai: akhir };
     var tahunIni = tahun[tahun.length - 1];
     function chip(k, t) { return '<button type="button" data-cp="' + k + '">' + esc(t) + '</button>'; }
@@ -519,8 +519,8 @@
     function jalan() {
       el.querySelectorAll('[data-cp]').forEach(function (b) {
         var k = b.getAttribute('data-cp'), on = P.mode === 'asli' ? k === 'asli' :
-          (k === 't' + P.dari.slice(0, 4) && P.dari === P.dari.slice(0, 4) + '-01' && (P.sampai === P.dari.slice(0, 4) + '-12' || (P.sampai === akhir && akhir.slice(0, 4) === P.dari.slice(0, 4)))) ||
-          (k === 'bln' && P.dari === akhir && P.sampai === akhir) || (k === '12' && P.sampai === akhir && P.dari === (L[Math.max(0, L.length - 12)] || {}).b && P.dari !== P.sampai);
+          (k === 't' + P.dari.slice(0, 4) && P.dari === P.dari.slice(0, 4) + '-01' && (P.sampai === P.dari.slice(0, 4) + '-12' || (P.sampai === akhir && akhir.slice(0, 4) === P.dari.slice(0, 4)) || P.sampai === (L.filter(function (m) { return m.b.slice(0, 4) === P.dari.slice(0, 4) && !m.berjalan; }).slice(-1)[0] || {}).b)) ||
+          (k === 'bln' && P.dari === akhir && P.sampai === akhir) || (k === '12' && P.sampai === akhir && P.dari === (L[Math.max(0, L.map(function (m) { return m.b; }).indexOf(akhir) - 11)] || {}).b && P.dari !== P.sampai);
         b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
       sD.disabled = sS.disabled = P.mode === 'asli';
@@ -535,8 +535,8 @@
       var k = b.getAttribute('data-cp');
       if (k === 'asli') P = { mode: 'asli', dari: sD.value, sampai: sS.value };
       else if (k === 'bln') P = { mode: 'rentang', dari: akhir, sampai: akhir };
-      else if (k === '12') P = { mode: 'rentang', dari: L[Math.max(0, L.length - 12)].b, sampai: akhir };
-      else { var t = k.slice(1), dl = L.filter(function (m) { return m.b.slice(0, 4) === t; }); P = { mode: 'rentang', dari: dl[0].b, sampai: dl[dl.length - 1].b }; }
+      else if (k === '12') { var iA = L.map(function (m) { return m.b; }).indexOf(akhir); P = { mode: 'rentang', dari: L[Math.max(0, iA - 11)].b, sampai: akhir }; }
+      else { var t = k.slice(1), dl = L.filter(function (m) { return m.b.slice(0, 4) === t && (!m.berjalan || m.b === L[0].b); }); if (!dl.length) dl = L.filter(function (m) { return m.b.slice(0, 4) === t; }); P = { mode: 'rentang', dari: dl[0].b, sampai: dl[dl.length - 1].b }; }
       if (P.mode !== 'asli') { sD.value = P.dari; sS.value = P.sampai; }
       jalan();
     }; });
