@@ -421,7 +421,7 @@
         return;
       }
       if ((t = e.target.closest('[data-gwaall]'))) { kirimBeruntun(); return; }
-      if ((t = e.target.closest('[data-gwa]'))) { rpc(sb, 'gaji_wa_tandai', { p_per: per, p_nama: t.getAttribute('data-gwa') }).then(function () { setTimeout(ulang, 1500); }).catch(function () { }); return; }
+      if ((t = e.target.closest('[data-gwa]'))) { rpc(sb, 'gaji_wa_tandai', { p_per: per, p_nama: t.getAttribute('data-gwa') }).then(function () { ulangDiam(); }).catch(function () { }); return; }
       if ((t = e.target.closest('[data-gtf]'))) {
         // 2 Des 2026: centang langsung tersimpan tanpa memuat ulang halaman, jadi beberapa orang bisa dicentang berturut-turut.
         var nm = t.getAttribute('data-nm'), j = Number(t.getAttribute('data-j')), on = t.checked;
