@@ -7,6 +7,8 @@
   var BLN3 = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   var WARNA = ['#0C1F40', '#1E78A8', '#5FA8D3', '#E8833A', '#146C43', '#C9A227', '#8EA3C4', '#B42318', '#6B4FA0', '#2F8F83'];
   var PT = 'PT. Toentoenan Langkah Elohim';
+  var SUMBER = { kas: 'Kas', resmi: 'Resmi', jalan: 'Sementara' };
+  var SUMBER_PJ = { kas: 'Angka kajian (cara kas)', resmi: 'Angka Profit bulanan (resmi)', jalan: 'Profit bulanan, belum tutup buku' };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function angka(n, des) { return Math.abs(n).toLocaleString('id-ID', { minimumFractionDigits: des, maximumFractionDigits: des }); }
   function jt(n, tanda) {
@@ -34,6 +36,7 @@
   function pr(a, b) { return b ? angka(Math.round(a / b * 1000) / 10, 1) + '%' : '–'; }
   function jml(L) { return (L || []).reduce(function (a, x) { return a + (Number(x[1]) || 0); }, 0); }
   function nmBln(b) { return BLN[Number(String(b).slice(5, 7)) - 1] || b; }
+  function labelBln(L, i) { var n = L.length, k = Math.ceil(n / 12); if (n > 12 && i % k) return ''; var b = L[i].b; return bln3(b) + (n > 12 ? ' ' + String(b).slice(2, 4) : ''); }
   function bln3(b) { return BLN3[Number(String(b).slice(5, 7)) - 1] || b; }
   function hitung(m) {
     var o = { pend: jml(m.pend), pot: jml(m.potmp), beli: jml(m.beli), biaya: jml(m.biaya), bonus: Number(m.bonus) || 0 };
@@ -55,7 +58,7 @@
     var pend = gabung(bulan, 'pend'), pot = gabung(bulan, 'potmp'), beli = gabung(bulan, 'beli'), biaya = gabung(bulan, 'biaya');
     var keluar = [['Potongan marketplace', T.pot]].concat(beli).concat(biaya).map(function (x) { return [pendekNama(x[0]), x[1]]; });
     return {
-      lap: lap, isi: isi, bulan: bulan, stok: stok, H: H, T: T, dStok: dStok, usaha: usaha, bersih: usaha - T.bonus,
+      lap: lap, isi: isi, bulan: bulan, campur: !!lap.campur, stok: stok, H: H, T: T, dStok: dStok, usaha: usaha, bersih: usaha - T.bonus,
       pend: pend, pot: pot, beli: beli, biaya: biaya,
       dPend: pend.map(function (x, i) { return { n: x[0], v: x[1], c: WARNA[i % WARNA.length] }; }),
       dKeluar: keluar.map(function (x, i) { return { n: x[0], v: x[1], c: WARNA[i % WARNA.length] }; }),
@@ -109,7 +112,7 @@
         '<rect class="lb-hit" x="' + (cx - lebarKol / 2).toFixed(1) + '" y="' + atas + '" width="' + lebarKol.toFixed(1) + '" height="' + (tinggi + bawah) + '"/>' +
         bar(h.usaha, cx - bw - 1.5, 'lb-b1') + bar(h.bersih, cx + 1.5, 'lb-b2') +
         (h.bonus ? '<circle cx="' + cx.toFixed(1) + '" cy="' + (y(Math.max(h.usaha, 0)) - 9).toFixed(1) + '" r="3.5" class="lb-tb"/>' : '') +
-        '<text x="' + cx.toFixed(1) + '" y="' + (Hh - 10) + '" text-anchor="middle" class="lb-bl3">' + bln3(M.bulan[i].b) + '</text></g>';
+        '<text x="' + cx.toFixed(1) + '" y="' + (Hh - 10) + '" text-anchor="middle" class="lb-bl3">' + labelBln(M.bulan, i) + '</text></g>';
       void y0;
     });
     return '<svg class="lb-bt" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Grafik laba usaha dan laba bersih per bulan, juta rupiah">' + s + '</svg>';
@@ -118,10 +121,10 @@
     var m = M.bulan[i], h = M.H[i]; if (!m) return '';
     var top = (m.pend || []).slice().sort(function (a, b) { return b[1] - a[1]; }).slice(0, 3).map(function (x) { return esc(pendekNama(x[0])) + ' ' + jt(x[1]); }).join(' · ');
     var br = function (n, v, kelas, minus) { return '<tr class="' + (kelas || '') + '"><td>' + n + '</td><td class="r angka">' + (minus && v ? '−' : '') + jt(minus ? Math.abs(v) : v) + '</td></tr>'; };
-    return '<div class="lb-rb-kp"><b>' + esc(nmBln(m.b) + ' ' + m.b.slice(0, 4)) + '</b><span>Margin laba usaha ' + pr(h.usaha, h.pend) + '</span></div>' +
+    return '<div class="lb-rb-kp"><b>' + esc(nmBln(m.b) + ' ' + m.b.slice(0, 4)) + '</b><span>' + (m.sumber ? esc(SUMBER_PJ[m.sumber]) + ' · ' : '') + 'Margin ' + pr(h.usaha, h.pend) + '</span></div>' +
       '<table class="lb-rb"><tbody>' + br('Pendapatan', h.pend) + br('Potongan marketplace', h.pot, '', true) + br('Pembelian barang & bahan', h.beli, '', true) +
       br('Biaya usaha', h.biaya, '', true) + br('Laba usaha', h.usaha, 'sub') + (h.bonus ? br('Bonus direksi', h.bonus, '', true) : '') + br('Laba bersih', h.bersih, 'akhir') +
-      '</tbody></table><p class="lb-rb-ket">Penjualan terbesar: ' + top + '</p>';
+      '</tbody></table><p class="lb-rb-ket">' + (m.sumber && m.sumber !== 'kas' ? 'Rincian per saluran belum tersedia untuk bulan ini.' : 'Penjualan terbesar: ' + top) + '</p>';
   }
 
 
@@ -132,10 +135,11 @@
     { n: 'Lazada', c: '#6B4FA0', cocok: /^lazada/i },
     { n: 'Consignment', c: '#1E78A8', cocok: /^consignment/i, anak: true, ket: 'Bagi hasil yang diterima Moscow; bagian toko consignment tidak tercatat.' },
     { n: 'Toko offline', c: '#0C1F40', cocok: /^toko offline/i, ket: 'Potongan QRIS ±0,3%, tidak dipisahkan.' },
-    { n: 'Reseller & lainnya', c: '#8EA3C4', cocok: /reseller|pembeli lain/i, ket: 'Diskon reseller tidak tercatat terpisah.' }
+    { n: 'Omzet bulan resmi (belum dirinci)', c: '#C9A227', cocok: /^omzet/i, ket: 'Bulan dari Profit bulanan: omzet semua saluran jadi satu, potongan marketplace ikut di sini.' },
+    { n: 'Reseller & lainnya', c: '#8EA3C4', cocok: /reseller|pembeli lain|pendapatan lain/i, ket: 'Diskon reseller tidak tercatat terpisah.' }
   ];
   function kelOf(nama) { for (var i = 0; i < KEL.length; i++) if (KEL[i].cocok.test(nama)) return i; return KEL.length - 1; }
-  function potKel(nama) { var t = String(nama).replace(/^potongan\s+/i, ''); for (var i = 0; i < 3; i++) if (KEL[i].cocok.test(t)) return i; return -1; }
+  function potKel(nama) { if (/^potongan marketplace \(semua/i.test(nama)) return 5; var t = String(nama).replace(/^potongan\s+/i, ''); for (var i = 0; i < 3; i++) if (KEL[i].cocok.test(t)) return i; return -1; }
   function saluran(bulan) {
     var bar = KEL.map(function (k) { return { n: k.n, c: k.c, ket: k.ket || '', jual: 0, pot: 0, anak: {}, bln: bulan.map(function () { return { jual: 0, pot: 0 }; }) }; });
     bulan.forEach(function (m, i) {
@@ -143,7 +147,7 @@
       (m.potmp || []).forEach(function (x) { var k = potKel(x[0]), v = Number(x[1]) || 0; if (k < 0) return; bar[k].pot += v; bar[k].bln[i].pot += v; });
     });
     var tot = bar.reduce(function (a, b) { return a + b.jual; }, 0);
-    bar.forEach(function (b) { b.bersih = b.jual - b.pot; b.porsi = tot ? b.jual / tot : 0; b.adaPot = KEL.indexOf(KEL.filter(function (k) { return k.n === b.n; })[0]) < 3; });
+    bar.forEach(function (b) { b.bersih = b.jual - b.pot; b.porsi = tot ? b.jual / tot : 0; b.adaPot = KEL.indexOf(KEL.filter(function (k) { return k.n === b.n; })[0]) < 3 || b.pot > 0; });
     return { daftar: bar.filter(function (b) { return Math.round(b.jual); }), tot: tot };
   }
   function tabelSaluran(M) {
@@ -169,7 +173,7 @@
       var cx = kiri + lk * (i + 0.5), dasar = 0, tumpuk = '';
       D.forEach(function (b, k) { var v = b.bln[i].jual; if (v <= 0) return; tumpuk += '<rect class="lb-st" data-k="' + k + '" x="' + (cx - bw / 2).toFixed(1) + '" y="' + y(dasar + v).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0.6, y(dasar) - y(dasar + v)).toFixed(1) + '" fill="' + b.c + '"/>'; dasar += v; });
       s += '<g class="lb-kol2" data-m="' + i + '"' + (interaktif ? ' tabindex="0" role="button" aria-label="' + esc(nmBln(m.b) + ': penjualan ' + jt(totB[i])) + '"' : '') + '><rect class="lb-hit" x="' + (cx - lk / 2).toFixed(1) + '" y="' + atas + '" width="' + lk.toFixed(1) + '" height="' + (tinggi + bawah) + '"/>' + tumpuk +
-        '<text x="' + cx.toFixed(1) + '" y="' + (Hh - 10) + '" text-anchor="middle" class="lb-bl3">' + bln3(m.b) + '</text></g>';
+        '<text x="' + cx.toFixed(1) + '" y="' + (Hh - 10) + '" text-anchor="middle" class="lb-bl3">' + labelBln(M.bulan, i) + '</text></g>';
     });
     var lg = '<div class="lb-lgk lb-lgs">' + D.map(function (b, k) { return interaktif ? '<button type="button" data-k="' + k + '"><i style="background:' + b.c + '"></i>' + esc(b.n) + '</button>' : '<span><i style="background:' + b.c + '"></i>' + esc(b.n) + '</span>'; }).join('') + '</div>';
     return '<svg class="lb-bt lb-sgr" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Grafik penjualan per bulan per saluran, juta rupiah">' + s + '</svg>' + lg;
@@ -195,7 +199,7 @@
       baris('Potongan marketplace', 'Biaya admin, komisi, ongkir dan iklan yang dipotong langsung oleh Shopee, Tokopedia/TikTok dan Lazada.', T.pot, 'min', '−') + anak(M.pot) +
       baris('Pembelian barang & bahan', 'Barang dagang, bahan baku dan kemasan yang dibeli.', T.beli, 'min', '−') + anak(M.beli) +
       baris('Biaya usaha', 'Iklan, gaji karyawan, pajak dan operasional.', T.biaya, 'min', '−') + anak(M.biaya) +
-      baris('Kenaikan stok barang', 'Stok barang naik dari ' + jt(st.awal) + ' (1 Jan) ke ' + jt(st.akhir) + ' (31 Okt). Barang yang dibeli tapi belum terjual masih jadi milik usaha.', M.dStok, 'min', M.dStok < 0 ? '−' : '+') +
+      (M.dStok ? baris('Kenaikan stok barang', 'Stok barang naik dari ' + jt(st.awal) + ' (1 Jan) ke ' + jt(st.akhir) + ' (31 Okt). Barang yang dibeli tapi belum terjual masih jadi milik usaha.', M.dStok, 'min', M.dStok < 0 ? '−' : '+') : '') +
       baris('Laba usaha (sebelum bonus direksi)', 'Hasil usaha yang sebenarnya, sebelum dibagikan ke direksi.', M.usaha, 'sub') +
       baris('Bonus direksi', M.isi.bonus_ket || '', T.bonus, 'min', '−') +
       baris('Laba bersih setelah bonus direksi', 'Laba usaha dikurangi bonus direksi ' + jt(T.bonus) + '.', M.bersih, 'akhir') + '</tbody></table>';
@@ -205,7 +209,7 @@
     var br = function (nama, ambil, kelas, minus) {
       var tot = 0; return '<tr class="' + (kelas || '') + '"><td>' + esc(nama) + '</td>' + M.H.map(function (x) { var v = ambil(x); v = minus ? -v : v; tot += v; return sel(v, false, minus); }).join('') + sel(tot, true, minus) + '</tr>';
     };
-    return '<table class="lb-bl"><thead><tr><th></th>' + M.bulan.map(function (m) { return '<th>' + bln3(m.b) + '</th>'; }).join('') + '<th>Total</th></tr></thead><tbody>' +
+    return '<table class="lb-bl"><thead><tr><th></th>' + M.bulan.map(function (m) { return '<th>' + bln3(m.b) + (M.campur ? ' ' + String(m.b).slice(2, 4) : '') + '</th>'; }).join('') + '<th>Total</th></tr>' + (M.campur ? '<tr class="lb-smb"><th>Sumber</th>' + M.bulan.map(function (m) { return '<th>' + esc(SUMBER[m.sumber] || '') + '</th>'; }).join('') + '<th></th></tr>' : '') + '</thead><tbody>' +
       br('Pendapatan', function (x) { return x.pend; }) + br('Potongan marketplace', function (x) { return x.pot; }, '', true) +
       br('Pembelian barang & bahan', function (x) { return x.beli; }, '', true) + br('Biaya usaha', function (x) { return x.biaya; }, '', true) +
       br('Laba usaha', function (x) { return x.usaha; }, 'sub') + br('Bonus direksi', function (x) { return x.bonus; }, '', true) +
@@ -282,6 +286,7 @@
     '.lb-bl{width:100%;border-collapse:collapse;font-size:13.5px;min-width:760px}.lb-bl th,.lb-bl td{padding:8px 6px;border-bottom:1px solid var(--garis2);text-align:right;white-space:nowrap}' +
     '.lb-bl th:first-child,.lb-bl td:first-child{text-align:left;position:sticky;left:0;background:var(--kartu)}.lb-bl thead th{font-size:12px;color:#fff;background:var(--lbN)}' +
     '.lb-bl thead th:first-child{background:var(--lbN)}.lb-bl tr.sub td{font-weight:800;background:var(--latar)}.lb-bl tr.akhir td{font-weight:800;border-top:2px solid var(--lbN)}.lb-bl td.neg{color:#B42318}' +
+    '.lb-bl thead tr.lb-smb th{background:#E8EEF6;color:var(--lbN);font-size:11px;font-weight:700}.lb-bl thead tr.lb-smb th:first-child{background:#E8EEF6}' +
     '.lb-ks{min-width:0}.lb-ks td small{margin-left:0!important;white-space:normal}.lb-ks td:first-child{white-space:normal}.lb-ks tr.sub td{font-weight:800;background:var(--latar)}.lb-ks tr.lb-merah td{color:#B42318;background:#FDECEA}.lb-ks tr.lb-kata2 td{text-align:right;font-size:12px;font-style:italic;color:#B42318;border-bottom:0;padding-top:2px}' +
     '.lb-pg{margin:0;font-size:13.5px;color:var(--teks2);line-height:1.5}.lb-h4{margin:6px 0 0;font-size:14px;font-weight:800;color:var(--lbN)}' +
     '.lb-cat{margin:0;padding-left:18px;font-size:13.5px;color:var(--teks2);display:flex;flex-direction:column;gap:6px}' +
@@ -313,7 +318,7 @@
       '<div class="lb-gr" style="margin-top:6px"><div><div class="sb" style="margin-bottom:6px">Penjualan per bulan · klik bulan untuk rinciannya, klik nama saluran untuk menyorot</div>' + grafikSaluran(M, true, M.sempit) + '</div><div class="lb-rbx" id="lbRinci2"></div></div></div>';
     h += '<div class="cd"><h3>Ringkasan ' + M.bulan.length + ' bulan</h3>' + tangga(M) + '</div>';
     h += '<div class="cd"><div class="kpl"><h3>Per bulan</h3><span class="sb">dalam juta rupiah</span></div><div class="gulir">' + tabelBulan(M) + '</div>' +
-      '<p class="sb" style="margin:0">Laba per bulan belum memasukkan kenaikan stok (' + jt(M.dStok, true) + '), yang hanya bisa dihitung untuk seluruh periode. Pembelian aset/peralatan ' + jt(M.aset) + ' tidak dihitung sebagai biaya.</p></div>';
+      '<p class="sb" style="margin:0">' + esc(M.isi.kaki || ('Laba per bulan belum memasukkan kenaikan stok (' + jt(M.dStok, true) + '), yang hanya bisa dihitung untuk seluruh periode. Pembelian aset/peralatan ' + jt(M.aset) + ' tidak dihitung sebagai biaya.')) + '</p></div>';
     h += bagianKas(M, false);
     h += '<div class="cd"><h3>Cara menghitung</h3>' + catatan(M) + '</div></div>';
     return h;
@@ -386,7 +391,7 @@
       '<h2>Penjualan per bulan per saluran (juta rupiah)</h2>' + grafikSaluran(M, false, false) + kaki +
       '<div class="hal"></div><h2>Ringkasan ' + M.bulan.length + ' bulan</h2>' + tangga(M) + kaki +
       '<div class="hal"></div><h2>Per bulan (juta rupiah)</h2>' + tabelBulan(M) +
-      '<p class="ket">Laba per bulan belum memasukkan kenaikan stok (' + jt(M.dStok, true) + '), yang hanya bisa dihitung untuk seluruh periode. Pembelian aset/peralatan ' + jt(M.aset) + ' tidak dihitung sebagai biaya.</p>' +
+      '<p class="ket">' + esc(M.isi.kaki || ('Laba per bulan belum memasukkan kenaikan stok (' + jt(M.dStok, true) + '), yang hanya bisa dihitung untuk seluruh periode. Pembelian aset/peralatan ' + jt(M.aset) + ' tidak dihitung sebagai biaya.')) + '</p>' +
       kaki + '<div class="hal"></div>' + bagianKas(M, true) +
       '<h2>Cara menghitung</h2>' + catatan(M) + kaki + '</body></html>';
   }
@@ -458,15 +463,95 @@
     el.querySelectorAll('[data-lbx]').forEach(function (b) { b.onclick = function () { if (b.getAttribute('data-lbx') === 'pdf') unduhPdf(M, b); else unduhCsv(M); }; });
   }
 
+  // ---------- Pilih rentang bulan & tahun (2 Des 2026) ----------
+  // Jan–Sep 2026: angka kajian (cara kas, dari rekening koran). Mulai Okt 2026: angka Profit bulanan (resmi, dari accounting).
+  var BATAS_RESMI = '2026-10';
+  function dariProfit(row) {
+    var d = row.data || {};
+    return { b: row.bulan, sumber: d.berjalan ? 'jalan' : (row.final ? 'resmi' : 'jalan'), aset: 0, bonus: 0,
+      pend: [['Omzet (semua saluran)', Number(d.omzet) || 0]].concat(Number(d.lain) ? [['Pendapatan lain-lain', Number(d.lain) || 0]] : []),
+      potmp: [['Potongan marketplace (semua saluran)', Number(d.potongan) || 0]],
+      beli: [['HPP barang terjual', Number(d.hpp) || 0]],
+      biaya: [['Gaji & upah karyawan', Number(d.gaji) || 0], ['Operasional (iklan, listrik, sewa, ongkir, lain-lain)', Number(d.operasional) || 0]] };
+  }
+  function semuaBulan(lap, profit) {
+    var L = [];
+    ((lap && lap.isi && lap.isi.bulan) || []).forEach(function (m) { if (m.b < BATAS_RESMI) { var x = Object.assign({}, m); x.sumber = 'kas'; L.push(x); } });
+    (profit || []).forEach(function (row) { if (row.bulan >= BATAS_RESMI) L.push(dariProfit(row)); });
+    L.sort(function (a, b) { return a.b < b.b ? -1 : 1; });
+    return L;
+  }
+  function lapRentang(L, dari, sampai, asli) {
+    var bulan = L.filter(function (m) { return m.b >= dari && m.b <= sampai; });
+    var adaKas = bulan.some(function (m) { return m.sumber === 'kas'; }), adaResmi = bulan.some(function (m) { return m.sumber !== 'kas'; });
+    var jalan = bulan.filter(function (m) { return m.sumber === 'jalan'; }).map(function (m) { return nmBln(m.b) + ' ' + m.b.slice(0, 4); });
+    var cat = [];
+    if (adaKas) cat.push('Bulan bertanda Kas (Jan–Sep 2026) memakai kajian dari rekening koran: uang masuk dikurangi uang keluar pada bulan itu. Kenaikan stok (±' + jt((Number(asli.stok.akhir) || 0) - (Number(asli.stok.awal) || 0)) + ' untuk 1 Jan–31 Okt) tidak dimasukkan, jadi laba bulan-bulan ini sedikit lebih rendah dari sebenarnya.');
+    if (adaResmi) cat.push('Bulan bertanda Resmi memakai Profit bulanan dari accounting: omzet dikurangi potongan marketplace, HPP barang yang terjual, gaji dan operasional. Rincian per saluran belum tersedia untuk bulan-bulan ini. Gaji direksi sudah termasuk di gaji, jadi bonus direksi tidak dipisahkan.');
+    if (adaKas && adaResmi) cat.push('Dua cara hitung ini berbeda. Contoh Oktober 2026: cara kas ±127 jt, cara resmi 69,3 jt. Bandingkan bulan dengan sumber yang sama.');
+    if (jalan.length) cat.push('Angka sementara (belum tutup buku): ' + jalan.join(', ') + '. Bisa berubah.');
+    return { dibuat: new Date().toISOString(), isi: { bulan: bulan, stok: { awal: 0, akhir: 0 }, catatan: cat, bonus_ket: adaResmi && !adaKas ? 'Tidak dipisahkan, sudah termasuk gaji.' : (asli.bonus_ket || ''),
+      kaki: 'Pembelian aset/peralatan tidak dihitung sebagai biaya.' + (adaKas ? ' Kenaikan stok bulan Kas tidak dimasukkan.' : '') }, campur: true };
+  }
+  function opsiBln(L, pilih) { return L.map(function (m) { return '<option value="' + m.b + '"' + (m.b === pilih ? ' selected' : '') + '>' + esc(nmBln(m.b) + ' ' + m.b.slice(0, 4)) + (m.sumber === 'jalan' ? ' (sementara)' : '') + '</option>'; }).join(''); }
+  var CSS_PL = '.lb-pl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin-bottom:14px;padding:14px 16px;border:1px solid var(--garis);border-radius:14px;background:var(--kartu)}' +
+    '.lb-pl label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:700;color:var(--abu)}.lb-pl select{height:42px;min-width:150px;border:1px solid var(--garis);border-radius:10px;padding:0 10px;font:inherit;font-size:14px;background:var(--kartu);color:var(--tinta)}' +
+    '.lb-pl .cp{display:flex;flex-wrap:wrap;gap:6px}.lb-pl .cp button{height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--garis);background:transparent;font:inherit;font-size:13px;font-weight:700;color:var(--teks2);cursor:pointer}' +
+    '.lb-pl .cp button.on{background:#0C1F40;border-color:#0C1F40;color:#fff}.lb-pl .cp button:focus-visible,.lb-pl select:focus-visible{outline:2px solid #1E78A8;outline-offset:2px}' +
+    '@media (max-width:620px){.lb-pl label{flex:1 1 40%}.lb-pl select{min-width:0;width:100%}}';
+  var KUNCI = 'moscow_kajian_rentang';
+  function simpanPilih(v) { try { localStorage.setItem(KUNCI, JSON.stringify(v)); } catch (_) { /* abaikan */ } }
+  function bacaPilih() { try { return JSON.parse(localStorage.getItem(KUNCI) || 'null'); } catch (_) { return null; } }
+
+  function tampil(el, lap, profit) {
+    var L = semuaBulan(lap, profit), asli = lap.isi || {};
+    if (!L.length) { el.innerHTML = '<div class="msg w">Belum ada data laba.</div>'; return; }
+    var tahun = []; L.forEach(function (m) { var t = m.b.slice(0, 4); if (tahun.indexOf(t) < 0) tahun.push(t); });
+    var akhir = L[L.length - 1].b, P = bacaPilih();
+    if (!P || (P.mode !== 'asli' && (!P.dari || !P.sampai))) P = { mode: 'rentang', dari: akhir.slice(0, 4) + '-01', sampai: akhir };
+    var tahunIni = tahun[tahun.length - 1];
+    function chip(k, t) { return '<button type="button" data-cp="' + k + '">' + esc(t) + '</button>'; }
+    el.innerHTML = '<style>' + CSS_PL + '</style><div class="lb-pl" role="group" aria-label="Pilih periode"><label>Dari<select id="lbDari">' + opsiBln(L, P.dari) + '</select></label>' +
+      '<label>Sampai<select id="lbSampai">' + opsiBln(L, P.sampai) + '</select></label><div class="cp">' +
+      tahun.map(function (t) { return chip('t' + t, 'Tahun ' + t); }).join('') + chip('12', '12 bulan terakhir') + chip('bln', 'Bulan terakhir') +
+      ((asli.bulan || []).length ? chip('asli', 'Kajian asli Jan–Okt 2026') : '') + '</div></div><div id="lbIsi"></div>';
+    var sD = el.querySelector('#lbDari'), sS = el.querySelector('#lbSampai'), isi = el.querySelector('#lbIsi');
+    function jalan() {
+      el.querySelectorAll('[data-cp]').forEach(function (b) {
+        var k = b.getAttribute('data-cp'), on = P.mode === 'asli' ? k === 'asli' :
+          (k === 't' + P.dari.slice(0, 4) && P.dari === P.dari.slice(0, 4) + '-01' && (P.sampai === P.dari.slice(0, 4) + '-12' || (P.sampai === akhir && akhir.slice(0, 4) === P.dari.slice(0, 4)))) ||
+          (k === 'bln' && P.dari === akhir && P.sampai === akhir) || (k === '12' && P.sampai === akhir && P.dari === (L[Math.max(0, L.length - 12)] || {}).b && P.dari !== P.sampai);
+        b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      sD.disabled = sS.disabled = P.mode === 'asli';
+      simpanPilih(P);
+      if (P.mode === 'asli') { gambar(isi, lap); return; }
+      if (P.dari > P.sampai) { var t = P.dari; P.dari = P.sampai; P.sampai = t; sD.value = P.dari; sS.value = P.sampai; }
+      gambar(isi, lapRentang(L, P.dari, P.sampai, asli));
+    }
+    sD.onchange = function () { P = { mode: 'rentang', dari: sD.value, sampai: sS.value }; jalan(); };
+    sS.onchange = function () { P = { mode: 'rentang', dari: sD.value, sampai: sS.value }; jalan(); };
+    el.querySelectorAll('[data-cp]').forEach(function (b) { b.onclick = function () {
+      var k = b.getAttribute('data-cp');
+      if (k === 'asli') P = { mode: 'asli', dari: sD.value, sampai: sS.value };
+      else if (k === 'bln') P = { mode: 'rentang', dari: akhir, sampai: akhir };
+      else if (k === '12') P = { mode: 'rentang', dari: L[Math.max(0, L.length - 12)].b, sampai: akhir };
+      else { var t = k.slice(1), dl = L.filter(function (m) { return m.b.slice(0, 4) === t; }); P = { mode: 'rentang', dari: dl[0].b, sampai: dl[dl.length - 1].b }; }
+      if (P.mode !== 'asli') { sD.value = P.dari; sS.value = P.sampai; }
+      jalan();
+    }; });
+    void tahunIni;
+    jalan();
+  }
+
   window.LabaBersih = {
     muat: async function (el, sb) {
       el.innerHTML = '<div class="ksg">Memuat laporan laba…</div>';
-      var r = await sb.rpc('laporan_laba_baca');
+      var hs = await Promise.all([sb.rpc('laporan_laba_baca'), sb.rpc('laporan_profit_baca')]), r = hs[0], rp = hs[1];
       if (r.error || !r.data || !r.data.ok) { el.innerHTML = '<div class="msg bad">Laporan laba gagal dimuat: ' + esc((r.error && r.error.message) || (r.data && r.data.pesan) || '') + '</div>'; return; }
-      var L = r.data.laporan || [];
-      if (!L.length) { el.innerHTML = '<div class="msg w">Belum ada laporan laba.</div>'; return; }
-      gambar(el, L[0]);
+      var L = r.data.laporan || [], profit = (rp.data && rp.data.ok && rp.data.rows) || [];
+      tampil(el, L[0] || { isi: { bulan: [], stok: {} }, dibuat: new Date().toISOString() }, profit);
     },
-    _uji: { olah: olah, dokCetak: dokCetak }
+    _uji: { olah: olah, dokCetak: dokCetak, semuaBulan: semuaBulan, lapRentang: lapRentang }
   };
 })();
