@@ -36,9 +36,8 @@ begin
    order by id desc limit 1;
   akun := coalesce((select nilai ->> 'akun' from bb_atur where kunci = 'gaji_rekening'), 'Rekening PT');
   bln := (array['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'])[substr(p_per, 6, 2)::int] || ' ' || substr(p_per, 1, 4);
-  -- tanggal = akhir bulan gaji (seperti payroll Oktober); kalau bulan itu sudah tutup buku, tanggal transfer
-  tgl := (date_trunc('month', to_date(p_per || '-01', 'YYYY-MM-DD')) + interval '1 month - 1 day')::date;
-  if public._tb_tolak(to_char(tgl, 'YYYY-MM-DD')) <> '' then tgl := (coalesce(p_waktu, now()) at time zone 'Asia/Makassar')::date; end if;
+  -- tanggal = tanggal transfer (sama dengan mutasi bank; diputuskan 4 Des 2026)
+  tgl := (coalesce(p_waktu, now()) at time zone 'Asia/Makassar')::date;
   kas := round(coalesce(g.kasbon, 0));
   -- bonus bagi hasil Kenka (Mike / Junior) sudah dicatat sendiri di accounting (kategori Bonus bagi hasil Kenka): tidak dicatat lagi di sini
   bon := case when coalesce(g.catatan, '') ilike '%bagi hasil Kenka%' then round(coalesce(g.bonus, 0)) else 0 end;
