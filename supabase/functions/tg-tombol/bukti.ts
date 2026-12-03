@@ -185,6 +185,7 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
   // ---------- kartu ----------
   function kartu(b: Any): { text: string; markup: Any } {
     const r = b.baca || {};
+    if (r.pj) return kartuPinjam(b, r.pj);
     if (r.pisah) {
       // 3 Des 2026: barangnya sudah dicatat Purchasing, tapi rekening di bukti beda
       const ps = r.pisah, cb = (op: string) => 'b|' + b.id + '|' + op;
@@ -393,6 +394,106 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     return true;
   }
 
+  // ---------- 3 Des 2026: grup Kasbon & Pinjaman ----------
+  const PJ: Record<string, { l: string; arah: string; piutang: boolean }> = {
+    kasbon: { l: 'Kasbon karyawan', arah: 'keluar', piutang: true },
+    beri: { l: 'Moscow meminjamkan', arah: 'keluar', piutang: true },
+    kembali: { l: 'Pengembalian ke Moscow', arah: 'masuk', piutang: true },
+    terima: { l: 'Moscow meminjam', arah: 'masuk', piutang: false },
+    bayar: { l: 'Moscow bayar pinjaman', arah: 'keluar', piutang: false },
+  };
+  // hanya dari kata yang jelas; "pinjam" saja tidak ditebak (bisa Moscow meminjamkan atau meminjam)
+  function jenisDari(s: string) {
+    s = ' ' + String(s || '').toLowerCase() + ' ';
+    if (/kembali|pengembalian|pelunasan|lunas|cicil|balikin|bayar kasbon/.test(s)) return 'kembali';
+    if (/kasbon/.test(s)) return 'kasbon';
+    if (/bayar (utang|hutang|pinjaman)/.test(s)) return 'bayar';
+    if (/pinjam(an)? dari|moscow pinjam/.test(s)) return 'terima';
+    if (/pinjam(an|kan)? (ke|untuk)|dipinjam/.test(s)) return 'beri';
+    return '';
+  }
+  const ALIAS_ORANG: [RegExp, string][] = [[/\b(mike|michael)\b/i, 'Michael Bogaard'], [/\b(jun|junior|francois)\b/i, 'Francois Junior Bogaard'], [/\b(iqbal|framis|frames)\b/i, 'Frames Rapi Iqbal']];
+  const KATA_BUKAN_NAMA = new Set(['made', 'nyoman', 'ketut', 'gede', 'wayan', 'komang', 'putu', 'kadek', 'bogaard']);
+  async function cariOrang(...teks: string[]) {
+    const daftar = (((await sb.rpc('pj_orang')).data) || []) as string[];
+    const s = ' ' + teks.filter(Boolean).join(' ').toLowerCase() + ' ';
+    for (const [re, n] of ALIAS_ORANG) if (re.test(s) && daftar.indexOf(n) > -1) return n;
+    let best = '', skor = 0;
+    for (const n of daftar) {
+      const w = String(n).toLowerCase().split(/[^a-z]+/).filter((x) => x.length >= 4 && !KATA_BUKAN_NAMA.has(x));
+      const k = w.filter((x) => new RegExp('\\b' + x + '\\b').test(s)).length;
+      if (k > skor) { skor = k; best = n; }
+    }
+    return best;
+  }
+  async function prosesPinjam(id: number, r: Any, teks: string, nama: string, uid: string, tglPesan: string) {
+    const nominal = Math.round(Number(r.nominal) || 0) || (teks ? angka(teks) || 0 : 0);
+    const tanggal = /^\d{4}-\d{2}-\d{2}$/.test(String(r.tanggal || '')) && String(r.tanggal) <= tglPesan ? String(r.tanggal) : tglPesan;
+    // foto yang sama dikirim dua kali: tidak dibuatkan kartu kedua
+    if (nominal && r.ref) {
+      const k = await sb.from('bb_bukti').select('id,acc_no').neq('id', id).contains('baca', { ref: r.ref }).eq('nominal', nominal).not('status', 'in', '(gagal,bukan)').limit(1);
+      const x = (k.data || [])[0];
+      if (x) { const b0 = await ubah(id, { status: 'sama', acc_no: x.acc_no, catatan: 'Sama dengan bukti #' + x.id, nominal, tanggal }); await tampil(b0, '📎 Bukti ini sama dengan yang sudah dikirim sebelumnya' + (x.acc_no ? ' (' + esc(x.acc_no) + ')' : '') + '. Tidak dicatat lagi.'); return; }
+    }
+    const jenis = jenisDari(teks);
+    const ak = akunDariTeks(teks) || (AKUN.indexOf(String(r.sumber)) > -1 ? String(r.sumber) : '') || akunBawaan(nama, nominal);
+    const am = akunDariTeks(teks) || (['Rekening PT', 'Rekening Belanja', 'Rekening Danamon'].indexOf(String(r.tujuan)) > -1 ? String(r.tujuan) : '');
+    // nama dari caption dulu; kalau tidak ada, dari penerima / pengirim uang di bukti
+    const orang = (await cariOrang(teks)) || (await cariOrang(String(r.penerima || ''), String(r.pengirim_dana || ''), String(r.atas_nama || '')));
+    const pj = { jenis, orang, ak, am, manual: !!akunDariTeks(teks) };
+    const akun = jenis ? (PJ[jenis].arah === 'masuk' ? am : ak) : ak;
+    const b = await ubah(id, { baca: { ...r, pj }, nominal: nominal || null, tanggal, akun: akun || null, status: 'usul', kategori: null,
+      keterangan: t(r.ringkasan || teks || 'Kasbon / pinjaman', 150), catatan: null });
+    await tampil(b);
+  }
+  function kartuPinjam(b: Any, pj: Any): { text: string; markup: Any } {
+    const cb = (op: string) => 'b|' + b.id + '|' + op, masuk = pj.jenis && PJ[pj.jenis].arah === 'masuk';
+    const siap = !!(pj.jenis && pj.orang && b.akun && b.nominal);
+    let h = '💼 <b>Kasbon / pinjaman</b> · bukti dari ' + esc(b.pengirim) +
+      '\n💵 <b>' + (b.nominal ? rp(b.nominal) : 'nominal belum terbaca') + '</b> · ' + tglId(b.tanggal) +
+      '\n📌 Jenis: ' + (pj.jenis ? '<b>' + esc(PJ[pj.jenis].l) + '</b>' : '❓ <b>pilih di bawah</b>') +
+      '\n👤 Orang: ' + (pj.orang ? '<b>' + esc(pj.orang) + '</b>' : '❓ <b>siapa?</b> Tekan ✏️ Ubah lalu tulis namanya') +
+      '\n🏦 ' + (b.akun ? (masuk ? 'Masuk ke ' : 'Dari ') + '<b>' + esc(b.akun) + '</b>' : '❓ <b>rekening mana?</b> Tekan 🏦 Rekening');
+    h += siap ? '\n\n<i>Sudah benar? Tekan ✅ Catat.</i>' : '';
+    if (b.catatan) h += '\n\n<i>' + esc(b.catatan) + '</i>';
+    const kunci = Object.keys(PJ), rows: Any[] = [];
+    for (let k = 0; k < kunci.length; k += 2) rows.push(kunci.slice(k, k + 2).map((j) => ({ text: (pj.jenis === j ? '✅ ' : '') + PJ[j].l, callback_data: cb('W|' + j) })));
+    if (siap) rows.push([{ text: '✅ Catat', callback_data: cb('V') }]);
+    rows.push([{ text: '✏️ Ubah', callback_data: cb('u') }, { text: '🏦 Rekening', callback_data: cb('a') }, { text: '❌ Bukan', callback_data: cb('x') }]);
+    return { text: h, markup: { inline_keyboard: rows } };
+  }
+  async function ubahPinjam(b: Any, teks: string, m: Any) {
+    if (b.status !== 'usul') return;
+    const pj = { ...b.baca.pj }, isi: Any = {};
+    let s = String(teks || '');
+    if (adaNominal(s)) { const n = angka(s); if (n) { isi.nominal = n; s = s.replace(/rp\.?\s*/ig, '').replace(/\d[\d.,]*\s*(k|rb|ribu|jt|juta)?\b/i, ' '); } }
+    const ak = akunDariTeks(s); if (ak) { isi.akun = ak; pj.manual = true; }
+    const jn = jenisDari(s); if (jn) pj.jenis = jn;
+    const sisa = s.replace(/\b(kasbon|pinjam\w*|kembali\w*|pengembalian|pelunasan|bayar|dari|ke|untuk|cash|tunai|kas|transfer|tf|rek(ening)?|belanja|pt|bca|danamon|shopee ?pay)\b/ig, ' ').replace(/\s+/g, ' ').trim();
+    if (sisa.length >= 3) pj.orang = (await cariOrang(sisa)) || t(sisa.replace(/\b\w/g, (c) => c.toUpperCase()), 60);
+    if (!pj.manual && pj.jenis && !isi.akun) isi.akun = (PJ[pj.jenis].arah === 'masuk' ? pj.am : pj.ak) || null;
+    await tampil(await ubah(b.id, { ...isi, baca: { ...b.baca, pj } }));
+    await api('sendMessage', { chat_id: m.chat.id, reply_to_message_id: m.message_id, text: '👍 Kartu diperbarui' + (pj.orang ? ': ' + pj.orang : '') + '.' });
+  }
+  async function teksSisa(orang: string) {
+    const r = await sb.rpc('pj_saldo', { p_orang: orang });
+    const x = Array.isArray(r.data) ? r.data[0] : null;
+    if (!x) return '';
+    let h = '';
+    if (Number(x.keluar) || Number(x.kembali) || Number(x.potong_gaji)) h += '\n\n📒 Sisa kasbon / pinjaman ' + esc(x.orang) + ': <b>' + rp(x.sisa_piutang) + '</b>' + (Number(x.potong_gaji) ? ' <i>(sudah termasuk potong gaji ' + rp(x.potong_gaji) + ')</i>' : '');
+    if (Number(x.utang_moscow)) h += '\n📒 Utang Moscow ke ' + esc(x.orang) + ': <b>' + rp(x.utang_moscow) + '</b>';
+    return h + (h ? '\n<i>Dihitung sejak 1 Des 2026.</i>' : '');
+  }
+  async function kirimSisa(chat: Any, balasKe: number, nama: string) {
+    const orang = nama ? (await cariOrang(nama)) || nama : null;
+    const r = await sb.rpc('pj_saldo', { p_orang: orang });
+    const d = (Array.isArray(r.data) ? r.data : []).filter((x: Any) => Number(x.sisa_piutang) || Number(x.utang_moscow));
+    let h = '📒 <b>Sisa kasbon & pinjaman</b> <i>(sejak 1 Des 2026)</i>';
+    if (!d.length) h += '\n\nTidak ada yang tersisa' + (orang ? ' untuk ' + esc(orang) : '') + '.';
+    d.forEach((x: Any) => { h += '\n• ' + esc(x.orang) + (Number(x.sisa_piutang) ? ': belum kembali <b>' + rp(x.sisa_piutang) + '</b>' : '') + (Number(x.utang_moscow) ? (Number(x.sisa_piutang) ? ' ·' : ':') + ' utang Moscow <b>' + rp(x.utang_moscow) + '</b>' : ''); });
+    await api('sendMessage', { chat_id: chat, reply_to_message_id: balasKe, parse_mode: 'HTML', text: h.slice(0, 4000) });
+  }
+
   // 3 Des 2026: catatan Purchasing yang cocok barangnya, tapi rekening di bukti BEDA (mis. Purchasing ShopeePay, bukti transfer BCA).
   // Hasil: data untuk kartu "Rekeningnya beda" (tombol ✂️ Pisahkan / 📎 Tetap). null = rekening sama / tidak bisa dipastikan.
   async function cekBedaRekening(b: Any, r: Any, trs: string[], nominal: number, ikut: number[]) {
@@ -585,6 +686,9 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
         : '⚠️ Bukti belum terbaca (' + esc(r.pesan || 'AI') + '). Admin Accounting akan membaca ulang otomatis dalam 1 jam, atau kirim ulang sekarang.');
       await ubah(id, { status: 'gagal', catatan: p }); await tampil({ chat: String(chat.id), robot_msg: robotMsg }, p); return;
     }
+    // 3 Des 2026: grup Kasbon & Pinjaman -> tidak dicocokkan ke Purchasing; kartu khusus (jenis + orang)
+    const gp = await atur('grup_pinjam');
+    if (gp && String(gp.chat) === String(chat.id)) { await prosesPinjam(id, r, teks, nama, uid, tglPesan); return; }
     let nominal = Math.round(Number(r.nominal) || 0) || (teks ? angka(teks) || 0 : 0);
     const tanggal = /^\d{4}-\d{2}-\d{2}$/.test(String(r.tanggal || '')) && String(r.tanggal) <= tglPesan ? String(r.tanggal) : tglPesan;
     if (nominal < 0) nominal = 0;
@@ -775,8 +879,18 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
       await api('sendMessage', { chat_id: chat.id, reply_to_message_id: m.message_id, parse_mode: 'HTML', text: '✅ Grup ini sekarang <b>grup Bukti Bayar Moscow</b>. Setiap anggota ketik sekali: <b>/saya NAMA</b> (Junior / Mike / Viory / Daffa / Ronny / Iqbal).' });
       return true;
     }
-    const g = await atur('grup');
-    if (!g || String(g.chat) !== String(chat.id)) return false;
+    if (/^\/grup_kasbon\b/i.test(teks)) {
+      if ((await peran(dari.id)) !== 'manajemen') { await api('sendMessage', { chat_id: chat.id, reply_to_message_id: m.message_id, text: 'Hanya manajemen Moscow Supplies yang bisa mengatur grup ini.' }); return true; }
+      const g0 = await atur('grup');
+      if (g0 && String(g0.chat) === String(chat.id)) { await api('sendMessage', { chat_id: chat.id, reply_to_message_id: m.message_id, text: 'Grup ini sudah dipakai untuk Bukti Bayar. Buat grup baru untuk kasbon & pinjaman.' }); return true; }
+      await sb.from('bb_atur').upsert({ kunci: 'grup_pinjam', nilai: { chat: String(chat.id), nama: chat.title || '' }, diubah: new Date().toISOString() });
+      await api('sendMessage', { chat_id: chat.id, reply_to_message_id: m.message_id, parse_mode: 'HTML', text: '✅ Grup ini sekarang <b>grup Kasbon & Pinjaman Moscow</b>.\n\nKirim foto bukti transfer / nota kasbon, pinjaman, atau pengembalian. Tulis di caption siapa orangnya, mis. <b>kasbon Yopy</b>.\nAdmin Accounting menanyakan jenis dan orangnya, lalu mencatat ke accounting dan menghitung sisa per orang.\n\nSetiap anggota ketik sekali: <b>/saya NAMA</b> (Mike / Junior / Iqbal).' });
+      return true;
+    }
+    const g = await atur('grup'), gp = await atur('grup_pinjam');
+    const diPinjam = !!(gp && String(gp.chat) === String(chat.id));
+    if ((!g || String(g.chat) !== String(chat.id)) && !diPinjam) return false;
+    if (diPinjam && /^\/sisa\b/i.test(teks)) { await kirimSisa(chat.id, m.message_id, teks.replace(/^\/sisa(@\w+)?/i, '').trim()); return true; }
     const ms = /^\/saya(?:@\w+)?\s+(\S+)/i.exec(teks);
     if (ms) {
       const nm = ANGGOTA.filter((a) => a.toLowerCase() === ms[1].toLowerCase().replace(/^fiori$/, 'viory').replace(/^roni$/, 'ronny').replace(/^dava$/, 'daffa'))[0];
@@ -814,6 +928,7 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
   async function terapkanUbah(id: number, teks: string, m: Any) {
     const b = await ambil(id); if (!b || ['sama', 'bukan'].indexOf(b.status) > -1) return;
     if (b.status === 'dicatat' || b.status === 'cocok') return ubahTercatat(b, teks, m);
+    if (b.baca && b.baca.pj) return ubahPinjam(b, teks, m);
     const isi: Any = {};
     let sisa = teks;
     // "dibayar Junior" -> pembayar diganti; akun ikut bawaan pembayar kalau belum dipilih
@@ -1036,6 +1151,32 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
         '\n= ' + rp(kd.sum) + ' (' + esc(kd.tr.join(', ')) + ')\n📎 Bukti dilampirkan, tidak dicatat dua kali.');
       return jawab('Bukti ditempel ke ' + kd.tr.join(', '));
     }
+    // 3 Des 2026: grup Kasbon & Pinjaman
+    if (b.baca && b.baca.pj && (op === 'W' || op === 'V')) {
+      const pj = { ...b.baca.pj };
+      if (op === 'W') {
+        const j = String(p[3] || '');
+        if (!PJ[j]) return jawab('Jenis tidak dikenal.');
+        pj.jenis = j;
+        const isi: Any = { baca: { ...b.baca, pj } };
+        if (!pj.manual) { const ak = PJ[j].arah === 'masuk' ? pj.am : pj.ak; isi.akun = ak || null; }
+        await tampil(await ubah(id, isi)); return jawab(PJ[j].l);
+      }
+      if (!pj.jenis || !pj.orang) return jawab('Pilih jenis dan isi nama orangnya dulu.', true);
+      const h = await sb.rpc('pj_catat', { p_id: id, p_jenis: pj.jenis, p_orang: pj.orang, p_oleh: pengisi });
+      if (h.error || !h.data || !h.data.ok) return jawab('⚠️ ' + (h.data?.pesan || 'Gagal mencatat. Coba lagi.'), true);
+      const baru = await ambil(id);
+      await tampil(baru, '✅ <b>Dicatat ' + esc(h.data.no) + '</b> oleh ' + esc(oleh) + '\n💵 ' + rp(baru.nominal) + ' · ' + tglId(baru.tanggal) + ' · ' + esc(baru.akun) +
+        '\n📌 ' + esc(PJ[pj.jenis].l) + ' · 👤 ' + esc(pj.orang) + await teksSisa(pj.orang));
+      return jawab('Dicatat ' + h.data.no);
+    }
+    if (b.baca && b.baca.pj && op === 'u') {
+      const r = await api('sendMessage', { chat_id: b.chat, reply_to_message_id: b.robot_msg, parse_mode: 'HTML',
+        text: '✏️ <b>Balas pesan ini</b> dengan nama orangnya. Boleh ditambah nominal atau rekening.\nContoh: <code>Yopy</code> atau <code>Yopy 500000 cash</code>',
+        reply_markup: { force_reply: true, selective: true, input_field_placeholder: 'mis. Yopy' } });
+      if (r && r.ok) await sb.from('tg_sementara').upsert({ kunci: 'bu|' + b.chat + '|' + r.result.message_id, data: { id, uid }, kedaluwarsa: new Date(Date.now() + 6 * 3600e3).toISOString() }, { onConflict: 'kunci' });
+      return jawab('Balas pesan Admin Accounting dengan namanya.');
+    }
     // 3 Des 2026: rekening bukti beda dengan catatan Purchasing -> pisahkan (Z) atau tetap (Y). Aman diklik dua kali (dikunci di database).
     if (op === 'Z' || op === 'Y') {
       const ps = b.baca && b.baca.pisah;
@@ -1068,7 +1209,8 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     if (op === 'A' || op === 'K') {
       const i = Number(p[3]), v = (op === 'A' ? AKUN : KATEGORI)[i];
       if (!v) return jawab('Pilihan tidak dikenal.');
-      const baru = await ubah(id, op === 'A' ? { akun: v, ...(String(b.catatan || '').startsWith('💬') ? { catatan: null } : {}) } : { kategori: v });
+      const manual = op === 'A' && b.baca && b.baca.pj ? { baca: { ...b.baca, pj: { ...b.baca.pj, manual: true } } } : {};
+      const baru = await ubah(id, op === 'A' ? { akun: v, ...manual, ...(String(b.catatan || '').startsWith('💬') ? { catatan: null } : {}) } : { kategori: v });
       await tampil(baru); return jawab((op === 'A' ? 'Akun: ' : 'Kategori: ') + v);
     }
     if (op === 'm') { await tampil(b); return jawab(''); }

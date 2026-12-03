@@ -148,6 +148,8 @@ async function pesan(m: any, upd: number) {
   if (m.migrate_to_chat_id) {
     const g = await sb.from('bb_atur').select('nilai').eq('kunci', 'grup').maybeSingle();
     if (g.data && String(g.data.nilai.chat) === String(chat.id)) await sb.from('bb_atur').upsert({ kunci: 'grup', nilai: { ...g.data.nilai, chat: String(m.migrate_to_chat_id) } });
+    const gp = await sb.from('bb_atur').select('nilai').eq('kunci', 'grup_pinjam').maybeSingle();
+    if (gp.data && String(gp.data.nilai.chat) === String(chat.id)) await sb.from('bb_atur').upsert({ kunci: 'grup_pinjam', nilai: { ...gp.data.nilai, chat: String(m.migrate_to_chat_id) } });
     return;
   }
   if (chat.type === 'group' || chat.type === 'supergroup') { if (await bukti.grup(m)) return; }
