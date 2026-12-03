@@ -20,7 +20,7 @@ type Any = any;
 const AKUN = ['Rekening Belanja', 'ShopeePay', 'Kas Tunai', 'Rekening PT', 'Kas Toko Offline', 'Dana Shopee (belum cair)', 'Dana Tokopedia/TikTok (belum cair)', 'Rekening Danamon'];   // akun baru selalu di AKHIR: tombol memakai nomor urut
 const KATEGORI = ['Pembelian bahan baku', 'Botol, stiker & kemasan', 'Pembelian barang dagang / impor', 'Ongkos kirim & ekspedisi', 'Listrik, air & internet',
   'Gaji & upah', 'Sewa tempat', 'Iklan & promosi', 'Perlengkapan & ATK', 'Transportasi & bensin', 'Pajak & perizinan', 'Pembelian aset / peralatan',
-  'Biaya admin marketplace', 'Bayar pinjaman', 'Biaya lain-lain'];
+  'Biaya admin marketplace', 'Bayar pinjaman', 'Biaya lain-lain', 'Perbaikan & pemeliharaan'];   // kategori baru selalu di AKHIR: tombol memakai nomor urut
 const BELANJA = ['Pembelian bahan baku', 'Botol, stiker & kemasan', 'Pembelian barang dagang / impor', 'Perlengkapan & ATK'];
 const ANGGOTA = ['Junior', 'Mike', 'Viory', 'Daffa', 'Ronny', 'Iqbal'];
 const MODEL = (Deno.env.get('BB_MODEL') || 'claude-sonnet-5-5').trim();
@@ -143,7 +143,7 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
       'dibayar dari saldo toko / saldo penjual TikTok Shop atau Tokopedia = Dana Tokopedia/TikTok (belum cair); kalau tidak terlihat isi "". ' +
       'Isi saldo / top up iklan (Iklan Shopee, Iklan Eksternal Shopee / Meta, TikTok Ads) = kategori Iklan & promosi dan BUKAN pindah dana; nominal = Total Pembayaran (termasuk PPN). ' +
       'kategori pilih tepat salah satu: ' + KATEGORI.join(' | ') + '. ' +
-      'Contoh: listrik/token PLN/air/wifi = Listrik, air & internet; servis AC/konsumsi/uang operasional = Biaya lain-lain; botol/stiker/kemasan/plastik = Botol, stiker & kemasan; ' +
+      'Contoh: listrik/token PLN/air/wifi = Listrik, air & internet; servis AC/servis mesin/upah tukang/material perbaikan gedung = Perbaikan & pemeliharaan; konsumsi/uang operasional = Biaya lain-lain; botol/stiker/kemasan/plastik = Botol, stiker & kemasan; ' +
       'bahan kimia/cat sablon/lem = Pembelian bahan baku; gaji DW/upah = Gaji & upah; ongkir/grab/kargo = Ongkos kirim & ekspedisi.\n' +
       'pindah = isi HANYA kalau uang dipindahkan ANTAR akun milik Moscow sendiri (bukan bayar ke orang / toko lain). Akun Moscow: ' +
       'Rekening PT (BCA 770-0875355, a.n. TOENTOENAN LANGKAH ELOHIM), Rekening Danamon (Bank Danamon, a.n. TOENTOENAN LANGKAH ELOHIM), Rekening Belanja (BCA 613-0358401 / 613-0**-**01), ShopeePay (top up / isi saldo ShopeePay), ' +
