@@ -1281,8 +1281,8 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
   }
 
   // pengumuman manajemen: robot mengirim teks ke grup Bukti Bayar lalu menyematkannya (dipanggil lewat kunci robot)
-  async function umumkan(teks: string, sematkan = true, balasKe = 0) {
-    const g = await atur('grup');
+  async function umumkan(teks: string, sematkan = true, balasKe = 0, kunciGrup = 'grup') {
+    const g = await atur(kunciGrup === 'grup_pinjam' ? 'grup_pinjam' : 'grup');
     if (!g || !g.chat) return { ok: false, pesan: 'Grup Bukti Bayar belum diatur.' };
     const k = await api('sendMessage', { chat_id: g.chat, text: String(teks).slice(0, 4000), disable_web_page_preview: true, ...(balasKe ? { reply_to_message_id: balasKe, allow_sending_without_reply: true } : {}) });
     if (!(k && k.ok)) return { ok: false, pesan: 'Kirim gagal: ' + t(k && k.description, 120) };

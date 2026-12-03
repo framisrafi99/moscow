@@ -278,7 +278,7 @@ Deno.serve(async (req) => {
     if (isi && isi.kartu) return json(await bukti.kartuTeks(Number(isi.kartu.id), String(isi.kartu.teks || '')));
     if (isi && isi.nama_bot) return json(await api('setMyName', { name: String(isi.nama_bot).slice(0, 64) }));
     if (isi && isi.undang) return json(await undang());
-    if (isi && isi.umumkan) return json(await bukti.umumkan(String(isi.umumkan), isi.sematkan !== false, Number(isi.balas) || 0));
+    if (isi && isi.umumkan) return json(await bukti.umumkan(String(isi.umumkan), isi.sematkan !== false, Number(isi.balas) || 0, String(isi.grup || 'grup')));
     const a =await bukti.periksaTunggu(), n = await bukti.bacaUlang();
     return json({ ok: true, ...a, bacaUlang: n });
   }
