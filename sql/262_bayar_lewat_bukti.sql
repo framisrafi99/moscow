@@ -50,3 +50,6 @@ revoke all on function public.plx_bayar_darurat(text, text, text, jsonb, text, t
 revoke all on function public.pl_po_bayar_darurat(text, text, text, text, text) from public, anon;
 grant execute on function public.plx_bayar_darurat(text, text, text, jsonb, text, text) to authenticated;
 grant execute on function public.pl_po_bayar_darurat(text, text, text, text, text) to authenticated;
+
+-- bb_bayar: alasan belanja ulang ikut dikirim dari kartu Telegram (rencana.alasan); pesan tidak lagi menyuruh bayar di aplikasi.
+-- (diterapkan dengan replace() pada definisi yang berjalan, lihat riwayat 4 Des 2026)

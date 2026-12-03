@@ -952,6 +952,14 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     const b = await ambil(id); if (!b || ['sama', 'bukan'].indexOf(b.status) > -1) return;
     if (b.status === 'dicatat' || b.status === 'cocok') return ubahTercatat(b, teks, m);
     if (b.baca && b.baca.pj) return ubahPinjam(b, teks, m);
+    // 4 Des 2026: jawaban alasan belanja ulang -> langsung lanjut ✅ Sudah dibayar
+    if (b.baca && b.baca.rencana && b.baca.rencana.minta_alasan) {
+      const al = t(String(teks || '').replace(/\s+/g, ' ').trim(), 200);
+      if (al.length < 5) { await api('sendMessage', { chat_id: m.chat.id, reply_to_message_id: m.message_id, text: 'Alasannya minimal 5 huruf ya.' }); return; }
+      await ubah(b.id, { baca: { ...b.baca, rencana: { ...b.baca.rencana, alasan: al, minta_alasan: false } } });
+      await tombol({ id: '', data: 'b|' + b.id + '|p', from: m.from });
+      return;
+    }
     const isi: Any = {};
     let sisa = teks;
     // "dibayar Junior" -> pembayar diganti; akun ikut bawaan pembayar kalau belum dipilih
@@ -1068,6 +1076,17 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
       if (rc.calon && !rc.i.length && !(rc.p || []).length) return jawab('Centang dulu pesanan yang dibayar.', true);
       if (rc.kurang) return jawab('Total pesanan lebih besar dari nota. Cek dulu, atau tekan 📝 Catat biasa.', true);
       const r = await sb.rpc('bb_bayar', { p_id: id, p_oleh: pengisi });
+      const psn = String(r.data?.pesan || '');
+      if (!r.error && r.data && !r.data.ok && /sudah pernah dibelanjakan/.test(psn)) {
+        // 4 Des 2026: belanja ulang -> alasan diminta di Telegram (tidak lagi lewat aplikasi)
+        await ubah(id, { baca: { ...b.baca, rencana: { ...rc, minta_alasan: true } } });
+        const nos = (/\(([^)]*)\)/.exec(psn) || [])[1] || '';
+        const r2 = await api('sendMessage', { chat_id: b.chat, reply_to_message_id: b.robot_msg, parse_mode: 'HTML',
+          text: '🔁 <b>Barang ini sudah pernah dibeli</b> belum lama ini' + (nos ? ' (' + esc(nos) + ')' : '') + '.\n<b>Balas pesan ini</b> dengan alasan belanja lagi. Contoh: <code>stok habis lagi</code>',
+          reply_markup: { force_reply: true, selective: true, input_field_placeholder: 'alasan belanja lagi' } });
+        if (r2 && r2.ok) await sb.from('tg_sementara').upsert({ kunci: 'bu|' + b.chat + '|' + r2.result.message_id, data: { id, uid }, kedaluwarsa: new Date(Date.now() + 6 * 3600e3).toISOString() }, { onConflict: 'kunci' });
+        return jawab('Barang ini sudah pernah dibeli. Balas pesan Admin Accounting dengan alasannya.', true);
+      }
       if (r.error || !r.data?.ok) return jawab('⚠️ ' + (r.data?.pesan || r.error?.message || 'Gagal menyimpan.'), true);
       await tempelLampiran(b, r.data.trs || []);
       await simpanPadanan(rc.p.map((x: Any) => ({ nota: x.nota, sistem: x.n })).concat(rc.bps || []));
