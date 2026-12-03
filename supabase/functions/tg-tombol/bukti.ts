@@ -185,6 +185,24 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
   // ---------- kartu ----------
   function kartu(b: Any): { text: string; markup: Any } {
     const r = b.baca || {};
+    if (r.pisah) {
+      // 3 Des 2026: barangnya sudah dicatat Purchasing, tapi rekening di bukti beda
+      const ps = r.pisah, cb = (op: string) => 'b|' + b.id + '|' + op;
+      let hs = '🧾 <b>Bukti dari ' + esc(b.pengirim) + '</b> · ' + rp(b.nominal) + ' · ' + tglId(b.tanggal) +
+        '\n⚠️ <b>Rekeningnya beda dengan catatan Purchasing</b>' +
+        '\n• Purchasing: ' + esc(ps.ket) + ' dicatat dari <b>' + esc(ps.akun_lama) + '</b> (' + esc(ps.tr) +
+        (Number(ps.tot) > Number(ps.v) + 1000 ? ', digabung dengan barang lain, total ' + rp(ps.tot) : '') + ')' +
+        '\n• Bukti ini: ' + (ps.akun ? 'dibayar dari <b>' + esc(ps.akun) + '</b>' : 'transfer bank') +
+        '\n\n<i>' + (ps.akun ? 'Benar dari ' + esc(ps.akun) + '? Tekan ✂️ Pisahkan.' : 'Dibayar dari rekening mana? Pilih di bawah.') +
+        ' Kalau memang dari ' + esc(ps.akun_lama) + ', tekan 📎 Tetap.</i>';
+      if (b.catatan && !String(b.catatan).startsWith('💬')) hs += '\n\n<i>' + esc(b.catatan) + '</i>';
+      const rows: Any[] = [];
+      if (ps.akun) rows.push([{ text: '✂️ Pisahkan ke ' + ps.akun, callback_data: cb('Z|' + AKUN.indexOf(ps.akun)) }]);
+      const lain = ['Rekening Belanja', 'Rekening PT', 'Rekening Danamon', 'ShopeePay', 'Kas Tunai'].filter((a) => a !== ps.akun && a !== ps.akun_lama);
+      for (let k = 0; k < lain.length; k += 2) rows.push(lain.slice(k, k + 2).map((a) => ({ text: (ps.akun ? '' : '✂️ ') + a, callback_data: cb('Z|' + AKUN.indexOf(a)) })));
+      rows.push([{ text: '📎 Tetap ' + ps.akun_lama, callback_data: cb('Y') }]);
+      return { text: hs, markup: { inline_keyboard: rows } };
+    }
     if (r.masuk) {
       const ms = r.masuk, cb = (op: string) => 'b|' + b.id + '|' + op;
       let hm = '💰 <b>Uang masuk</b> (bukti dari ' + esc(b.pengirim) + ')\n💵 <b>' + (b.nominal ? rp(b.nominal) : 'nominal belum terbaca') + '</b> · ' + tglId(b.tanggal) +
@@ -373,6 +391,22 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     if (r.data.baru) h += '\n➕ <b>Barang tambahan</b>' + (pc.ket ? ' (' + esc(pc.ket) + ')' : '') + ' · ' + rp(pc.sisa) + ' dicatat <b>' + esc(r.data.baru) + '</b>';
     await tampil(b, h + '\n📎 Bukti dilampirkan, tidak dicatat dua kali.');
     return true;
+  }
+
+  // 3 Des 2026: catatan Purchasing yang cocok barangnya, tapi rekening di bukti BEDA (mis. Purchasing ShopeePay, bukti transfer BCA).
+  // Hasil: data untuk kartu "Rekeningnya beda" (tombol ✂️ Pisahkan / 📎 Tetap). null = rekening sama / tidak bisa dipastikan.
+  async function cekBedaRekening(b: Any, r: Any, trs: string[], nominal: number, ikut: number[]) {
+    if (!Array.isArray(trs) || trs.length !== 1 || !nominal) return null;
+    const q = await sb.from('acc_log').select('no,akun,nominal,pengisi').eq('no', trs[0]).eq('status', 'Aktif').limit(1);
+    const l = (q.data || [])[0];
+    if (!l || !/^purchasing:/i.test(String(l.pengisi || ''))) return null;
+    if (nominal > Number(l.nominal) + 1000) return null;
+    const akunB = AKUN.indexOf(String(b.akun || '')) > -1 ? String(b.akun) : '';
+    const bank = !!(r && (r.jenis_bayar === 'transfer_bank' || adalahTransfer(r)));
+    if (akunB ? akunB === l.akun : !(bank && !/^Rekening /.test(String(l.akun)))) return null;
+    const it = (await barangSistem(String(b.tanggal || hariWita()))).filter((x: Any) => String(x.tr) === String(trs[0]).trim() && Math.abs(Number(x.v) - nominal) <= 1000)[0];
+    return { tr: String(trs[0]).trim(), akun_lama: String(l.akun), tot: Number(l.nominal), v: Math.round(nominal), akun: akunB,
+      ket: t(it ? it.n : (r && (r.ringkasan || r.penerima)) || 'barang', 60), ikut };
   }
 
   // Pasangan dari AI (kode Bn) dulu; kalau tidak ada / jumlahnya jauh, cadangan: kombinasi harga + kata nama.
@@ -610,6 +644,13 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
           return;
         }
         if (nosSib.length) {
+          // 3 Des 2026: catatan Purchasing yang ditempeli invoice memakai rekening lain (mis. ShopeePay, padahal transfer BCA): tunjukkan, jangan langsung cocok
+          const bd = await cekBedaRekening(b, r, nosSib, nominal, [sib.id]);
+          if (bd) {
+            b = await ubah(id, { baca: { ...r, lampiran: [sib.id], pisah: bd } });
+            await ubah(sib.id, { baca: { ...sib.baca, lampiran_untuk: id } });
+            await tampil(b); return;
+          }
           // invoice terlanjur dicatat: bukti transfer ditempel ke transaksi yang sama; tanggal ikut tanggal bayar (bulan berjalan saja)
           await sb.rpc('bb_tempel', { p_id: id, p_nos: nosSib });
           if (tanggal.slice(0, 7) === hariWita().slice(0, 7)) await sb.from('acc_log').update({ tanggal }).in('no', nosSib).eq('status', 'Aktif');
@@ -708,6 +749,8 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
       if (hasil && (hasil.yakin || putusMirip(b, nominal, hasil.kd.beda, (hasil.kd.n || []).join(' ')) === 'tanya')) {
         const kand = hasil.kd;
         if (hasil.yakin) {
+          const bd = await cekBedaRekening(b, r, kand.tr, nominal, []);
+          if (bd) { b = await ubah(id, { baca: { ...r, pisah: bd } }); await tampil(b); return; }
           await sb.rpc('bb_tempel', { p_id: id, p_nos: kand.tr }); await tempelLampiran(b, kand.tr);
           await simpanPadanan(kand.pasang);
           await tampil(b, '🧾 <b>' + esc(nama) + '</b> · ' + rp(nominal) + ' · ' + tglId(tanggal) + '\n✅ <b>Sudah tercatat</b> dari belanja lewat aplikasi (nota → sistem):' + barisPasang(kand) +
@@ -992,6 +1035,27 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
       await tampil(b, '🧾 <b>' + esc(b.pengirim) + '</b> · ' + rp(b.nominal) + ' · ' + tglId(b.tanggal) + '\n✅ <b>Sudah tercatat</b> (dikonfirmasi ' + esc(oleh) + ', nota → sistem):' + barisPasang(kd) +
         '\n= ' + rp(kd.sum) + ' (' + esc(kd.tr.join(', ')) + ')\n📎 Bukti dilampirkan, tidak dicatat dua kali.');
       return jawab('Bukti ditempel ke ' + kd.tr.join(', '));
+    }
+    // 3 Des 2026: rekening bukti beda dengan catatan Purchasing -> pisahkan (Z) atau tetap (Y). Aman diklik dua kali (dikunci di database).
+    if (op === 'Z' || op === 'Y') {
+      const ps = b.baca && b.baca.pisah;
+      if (!ps) return jawab('Tidak ada yang perlu dipisahkan.');
+      if (op === 'Y') {
+        await sb.rpc('bb_tempel', { p_id: id, p_nos: [ps.tr] }); await tempelLampiran(b, [ps.tr]);
+        await tampil(b, '🧾 <b>' + esc(b.pengirim) + '</b> · ' + rp(b.nominal) + ' · ' + tglId(b.tanggal) + '\n✅ <b>Tetap tercatat</b> di ' + esc(ps.tr) + ' (' + esc(ps.akun_lama) + '), dikonfirmasi ' + esc(oleh) + '.\n📎 Bukti dilampirkan, tidak dicatat dua kali.');
+        return jawab('Tetap ' + ps.akun_lama);
+      }
+      const akun = AKUN[Number(p[3])];
+      if (!akun) return jawab('Rekening tidak dikenal.', true);
+      const h = await sb.rpc('bb_pisah_akun', { p_id: id, p_tr: ps.tr, p_v: ps.v, p_akun: akun, p_ket: ps.ket, p_ikut: ps.ikut || [], p_oleh: pengisi });
+      if (h.error || !h.data || !h.data.ok) return jawab('⚠️ ' + (h.data?.pesan || 'Gagal memisahkan. Coba lagi.'), true);
+      const d = h.data;
+      await tempelLampiran(b, [d.baru]);
+      await tampil(await ubah(id, { akun }), '🧾 <b>' + esc(b.pengirim) + '</b> · ' + rp(b.nominal) + ' · ' + tglId(b.tanggal) + '\n✅ <b>Sudah dibetulkan</b> oleh ' + esc(oleh) +
+        (d.baru === d.lama ? '\n• ' + esc(d.lama) + ' sekarang dari <b>' + esc(akun) + '</b>'
+          : '\n• ' + esc(ps.ket) + ' ' + rp(ps.v) + ' → <b>' + esc(akun) + '</b> (' + esc(d.baru) + ')\n• ' + esc(d.lama) + ' (' + esc(d.akun_lama) + ') sekarang ' + rp(d.sisa)) +
+        '\n📎 Bukti dilampirkan, tidak dicatat dua kali.');
+      return jawab('Dipisahkan ke ' + akun);
     }
     if (op === 'x') { await ubah(id, { status: 'bukan' }); await tampil(b, '❌ Ditandai bukan pengeluaran oleh ' + esc(oleh) + '. Tidak dicatat.'); return jawab('Tidak dicatat.'); }
     if (op === 'a' || op === 'k') {

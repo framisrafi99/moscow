@@ -18,6 +18,7 @@ const PANDUAN = 'Cara kerja Admin Accounting di grup Bukti Bayar Moscow:\n' +
   '- Invoice / tagihan yang belum dibayar jangan dicatat dulu; kirim bukti transfernya saat sudah dibayar.\n' +
   '- Pengajuan barang staf (stiker, botol, bahan baku, dll) yang dibayar Junior / Mike: kirim bukti bayar / nota ke grup, Admin Accounting otomatis mencatat dan menandai pengajuannya sudah dibayar di Purchasing (Viory tidak perlu menekan apa-apa). Viory hanya menandai barang yang ia bayar sendiri di aplikasi Purchasing.\n' +
   '- Belanja Viory: bayar lewat aplikasi (Purchasing / PO), bukti ditempel otomatis. Kalau Admin Accounting menunggu (⏳), input dulu di aplikasi atau tekan ✅ Catat.\n' +
+  '- Di Purchasing, pesanan yang dibayar dari rekening berbeda (ShopeePay vs transfer bank) ditandai dibayar TERPISAH, jangan digabung. Kalau rekening di bukti beda dengan catatan Purchasing, Admin Accounting menunjukkan bedanya: tekan ✂️ Pisahkan (dipindah ke rekening yang benar, tidak dobel) atau 📎 Tetap kalau catatan Purchasing sudah benar.\n' +
   '- Pindah dana antar akun Moscow (PT -> Belanja, top up ShopeePay, tarik tunai) dicatat sebagai pindah dana, bukan pengeluaran.\n' +
   '- Foto sama dikirim dua kali: Admin Accounting menandai "sama", tidak dicatat lagi.\n' +
   '- Kalau Admin Accounting salah baca: tekan ✏️ Ubah lalu balas dengan angka / keterangan yang benar, atau ❌ Bukan lalu kirim ulang foto yang lebih jelas. Kalau sudah terlanjur dicatat dan salah, laporkan di grup; manajemen Moscow Supplies (Iqbal) yang membetulkan di Master Data.';
