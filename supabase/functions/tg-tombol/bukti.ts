@@ -786,6 +786,20 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     // pindah dana antar akun Moscow (PT -> Belanja, Belanja -> ShopeePay / Kas): dicatat sebagai Pindah, bukan pengeluaran
     const pd = pindahValid(r.pindah, pembayar);
     if (pd && nominal) {
+      // 3 Des 2026: bayar pesanan Shopee lewat VA BCA. Kalau pesanan yang sama (nominal sama, pengirim sama, < 3 jam)
+      // sudah dicatat dari rekening asal yang sama, transfer ini HANYA bukti bayarnya -> dilampirkan, bukan pindah dana (hindari dobel)
+      if (pd.ke === 'ShopeePay' && pd.dari) {
+        const s = await sb.from('bb_bukti').select('id,acc_no,akun').eq('uid', uid).neq('id', id).eq('nominal', nominal)
+          .in('status', ['dicatat', 'cocok']).eq('akun', pd.dari).gte('waktu', new Date(Date.now() - 3 * 3600e3).toISOString()).not('acc_no', 'is', null).limit(1);
+        const sib = (s.data || [])[0];
+        if (sib) {
+          const nos = String(sib.acc_no).split(',').map((x) => x.trim()).filter(Boolean);
+          await sb.rpc('bb_tempel', { p_id: id, p_nos: nos }); await tempelLampiran(b, nos);
+          await tampil(b, '📎 <b>' + esc(nama) + '</b> · ' + rp(nominal) + ' · ' + tglId(tanggal) +
+            '\n✅ Ini bukti bayar pesanan yang sudah dicatat (' + esc(nos.join(', ')) + ', ' + esc(pd.dari) + '). Dilampirkan, tidak dicatat lagi.');
+          return;
+        }
+      }
       const c = await sb.rpc('bb_cocok_pindah', { p_nominal: nominal, p_tanggal: tanggal, p_dari: pd.dari, p_ke: pd.ke });
       const cand = Array.isArray(c.data) && c.data[0];
       if (cand) {
