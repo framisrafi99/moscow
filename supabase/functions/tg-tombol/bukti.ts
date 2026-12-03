@@ -483,7 +483,11 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     const x = Array.isArray(r.data) ? r.data[0] : null;
     if (!x) return '';
     let h = '';
-    if (Number(x.keluar) || Number(x.kembali) || Number(x.potong_gaji)) h += '\n\n📒 Sisa kasbon / pinjaman ' + esc(x.orang) + ': <b>' + rp(x.sisa_piutang) + '</b>' + (Number(x.potong_gaji) ? ' <i>(sudah termasuk potong gaji ' + rp(x.potong_gaji) + ')</i>' : '');
+    // 4 Des 2026: sisa 0 = Lunas; minus = kelebihan bayar (bukan hutang minus, membingungkan)
+    const sp = Number(x.sisa_piutang) || 0;
+    if (Number(x.keluar) || Number(x.kembali) || Number(x.potong_gaji)) h += '\n\n📒 Kasbon / pinjaman ' + esc(x.orang) + ': ' +
+      (sp > 0 ? 'sisa <b>' + rp(sp) + '</b>' : sp === 0 ? '<b>✅ Lunas</b>' : '<b>✅ Lunas</b>, kelebihan bayar ' + rp(-sp) + ' <i>(cek ke manajemen)</i>') +
+      (Number(x.potong_gaji) ? ' <i>(sudah termasuk potong gaji ' + rp(x.potong_gaji) + ')</i>' : '');
     if (Number(x.utang_moscow)) h += '\n📒 Utang Moscow ke ' + esc(x.orang) + ': <b>' + rp(x.utang_moscow) + '</b>';
     return h + (h ? '\n<i>Dihitung sejak 1 Des 2026.</i>' : '');
   }
@@ -493,7 +497,7 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     const d = (Array.isArray(r.data) ? r.data : []).filter((x: Any) => Number(x.sisa_piutang) || Number(x.utang_moscow));
     let h = '📒 <b>Sisa kasbon & pinjaman</b> <i>(sejak 1 Des 2026)</i>';
     if (!d.length) h += '\n\nTidak ada yang tersisa' + (orang ? ' untuk ' + esc(orang) : '') + '.';
-    d.forEach((x: Any) => { h += '\n• ' + esc(x.orang) + (Number(x.sisa_piutang) ? ': belum kembali <b>' + rp(x.sisa_piutang) + '</b>' : '') + (Number(x.utang_moscow) ? (Number(x.sisa_piutang) ? ' ·' : ':') + ' utang Moscow <b>' + rp(x.utang_moscow) + '</b>' : ''); });
+    d.forEach((x: Any) => { h += '\n• ' + esc(x.orang) + (Number(x.sisa_piutang) > 0 ? ': belum kembali <b>' + rp(x.sisa_piutang) + '</b>' : Number(x.sisa_piutang) < 0 ? ': lunas, kelebihan bayar ' + rp(-Number(x.sisa_piutang)) : '') + (Number(x.utang_moscow) ? (Number(x.sisa_piutang) ? ' ·' : ':') + ' utang Moscow <b>' + rp(x.utang_moscow) + '</b>' : ''); });
     await api('sendMessage', { chat_id: chat, reply_to_message_id: balasKe, parse_mode: 'HTML', text: h.slice(0, 4000) });
   }
 
