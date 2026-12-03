@@ -5,6 +5,9 @@
 (function () {
   var S = { el: null, sb: null, tab: 'belanja', D: null, HT: {}, memuat: false, PIL: {}, IN: {}, PERLU: {}, KQ: {}, FIL: 'Semua', ACCF: 'Belum diterima', sibuk: false, pesan: null, nama: '', salin: null };
   var BAYAR_LIST = ['ShopeePay', 'Kas Tunai', 'Rekening Belanja'];
+  var INFO_BUKTI = '<div class="rb" style="background:#EAF6EE;color:#14532D"><b>Kirim bukti bayarnya ke grup Telegram BUKTI BAYAR MOSCOW</b> (screenshot pesanan Shopee, bukti transfer, atau nota).' +
+    '<br>Admin Accounting menanyakan pesanan mana yang dibayar. Tekan ✅ Sudah dibayar di kartunya, lalu pesanan otomatis berstatus <b>Dibayar</b> dan tercatat di accounting.' +
+    '<br>Tidak perlu menekan apa-apa di sini.</div>';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function f(n) { n = Math.round((Number(n) || 0) * 100) / 100; var p = String(Math.abs(n)).split('.'); return (n < 0 ? '-' : '') + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (p[1] ? ',' + p[1] : ''); }
@@ -34,6 +37,7 @@
   async function muat(lalu) {
     if (S.memuat) return; S.memuat = true;
     try {
+      if (S.peran === undefined) { try { var pr = await S.sb.rpc('peran_saya'); S.peran = String((pr && pr.data) || ''); } catch (e1) { S.peran = ''; } }
       var d = await window.Purchasing.plxData(S.sb);
       if (!d || !d.ok) throw new Error('Data purchasing belum bisa dibaca.');
       S.D = d;
@@ -103,13 +107,22 @@
     if (!L.length) return h + '<div class="cd"><div class="aman">Tidak ada pengajuan lokal yang menunggu dibelanjakan.</div></div>';
     var bl = D.bayarList || BAYAR_LIST;
     h += '<div class="cd">' + L.map(kartuBelanja).join('') + '</div>';
-    h += '<div class="cd"><h3>Pembayaran barang terpilih</h3><div class="mini"><label>Toko / supplier<input class="isian" id="puToko" maxlength="80" value="' + esc(f0.toko || '') + '"></label>' +
+    // 4 Des 2026: satu pintu pembayaran = bukti di Telegram. Purchasing tidak menandai dibayar sendiri; manajemen hanya untuk darurat.
+    var man = S.peran === 'manajemen';
+    if (!man) {
+      h += '<div class="cd"><h3>Sudah dibelanjakan?</h3>' + INFO_BUKTI + kotakTercatat() +
+        '<details style="margin-top:10px"><summary class="sb" style="cursor:pointer">Tolak barang terpilih</summary><div class="mini"><label style="grid-column:1/-1">Alasan penolakan (wajib)<input class="isian" id="puCat" maxlength="300"></label></div>' +
+        '<div class="aksi-baris"><button type="button" class="tbl mer" data-pa="tolak">Tolak terpilih</button></div></details></div>';
+      return h;
+    }
+    h += '<div class="cd"><h3>Tandai dibayar tanpa bukti (darurat)</h3><p class="sb" style="margin:0 0 6px">Biasanya pesanan ditandai dibayar dari bukti di Telegram. Pakai ini hanya kalau Admin Accounting / Telegram sedang bermasalah.</p><div class="mini"><label>Toko / supplier<input class="isian" id="puToko" maxlength="80" value="' + esc(f0.toko || '') + '"></label>' +
       '<label>Cara bayar<select class="isian" id="puBy">' + bl.map(function (b) { return '<option' + (b === f0.by ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select></label>' +
       '<label>Tanggal bayar<input class="isian" id="puTg" type="date" max="' + esc(D.hariIni) + '" value="' + esc(f0.tg || D.hariIni) + '"></label>' +
       '<label>Ongkir / biaya kirim (Rp, kalau dibayar terpisah)<input class="isian angka" inputmode="numeric" id="puOng" placeholder="0" value="' + esc(f0.ong || '') + '"></label></div>' +
       '<p class="sb" style="margin:6px 0 0">Ongkir di sini dibagi otomatis ke barang terpilih sesuai nilainya, jadi harga satuan sudah termasuk ongkir. Kalau ongkir sudah dimasukkan ke total tiap barang, kosongkan saja.</p>' +
       '<div class="tot" id="puTot">Total ' + rp(total()) + '</div>' +
-      '<div class="aksi-baris"><button type="button" class="tbl pri" data-pa="bayar">Sudah dibelanjakan &amp; dibayar</button></div>' +
+      '<div class="mini"><label style="grid-column:1/-1">Alasan tanpa bukti (wajib)<input class="isian" id="puAl" maxlength="200" value="' + esc(f0.al || '') + '"></label></div>' +
+      '<div class="aksi-baris"><button type="button" class="tbl pri" data-pa="bayar">Tandai dibayar tanpa bukti</button></div>' +
       kotakTercatat() +
       '<details style="margin-top:10px"><summary class="sb" style="cursor:pointer">Tolak barang terpilih</summary><div class="mini"><label style="grid-column:1/-1">Alasan penolakan (wajib)<input class="isian" id="puCat" maxlength="300"></label></div>' +
       '<div class="aksi-baris"><button type="button" class="tbl mer" data-pa="tolak">Tolak terpilih</button></div></details></div>';
@@ -142,6 +155,7 @@
     var x = (S.TC || []).filter(function (y) { return y.no === tr; })[0];
     if (!L.length) { pesan('bad', 'Centang barang yang sudah dibayar.'); return; }
     if (!x) { pesan('bad', 'Pilih transaksi accounting yang sudah dibayar.'); return; }
+    if (toko.length < 2) toko = String(x.ket || x.oleh || 'Belanja').replace(/\s+/g, ' ').slice(0, 60);   // 4 Des 2026: kolom toko hanya ada di mode darurat
     var R = rinciBayar();
     L.forEach(function (a) {
       if (err) return;
@@ -215,15 +229,16 @@
 
   function isiBayarPo(D) {
     var PO = D.po || [], BL = D.bayarList || BAYAR_LIST;
-    var h = '<div class="cd"><h2>Bayar PO lokal dari gudang</h2><p class="sb" style="margin:0">PO lokal yang dibuat staf gudang. Belanja sesuai PO, lalu tekan Sudah dibayar.</p></div>';
+    var man = S.peran === 'manajemen';
+    var h = '<div class="cd"><h2>Bayar PO lokal dari gudang</h2><p class="sb" style="margin:0">PO lokal yang dibuat staf gudang. Belanja sesuai PO, lalu kirim bukti bayarnya ke grup Telegram BUKTI BAYAR MOSCOW. PO otomatis berstatus Dibayar setelah dikonfirmasi di kartu Admin Accounting.</p></div>';
     if (!PO.length) return h + '<div class="cd"><div class="aman">Tidak ada PO lokal yang menunggu dibayar.</div></div>';
     return h + PO.map(function (o) {
       return '<div class="cd"><div class="kpl"><b>' + esc(o.no) + ' · ' + esc(o.sup) + '</b><b>' + rp(o.tot) + '</b></div>' +
         '<div class="sb">' + tgl(o.t) + ' · dibuat ' + esc(o.p) + (o.c ? ' · ' + esc(o.c) : '') + '</div>' +
         '<div>' + o.items.map(function (it) { return '<div class="row"><div class="n">' + esc(it.n) + (it.w ? ' · <b>' + esc(it.w) + '</b>' : '') + '</div><div class="r">' + f(it.q) + ' × ' + rp(it.h) + '<div><b>' + rp(it.s) + '</b></div></div></div>'; }).join('') + '</div>' +
-        '<div class="mini"><label>Cara bayar<select class="isian" data-pb="' + esc(o.no) + '">' + BL.map(function (b) { return '<option' + (b === o.bayar ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select></label>' +
+        (!man ? '' : '<div class="mini"><label>Cara bayar<select class="isian" data-pb="' + esc(o.no) + '">' + BL.map(function (b) { return '<option' + (b === o.bayar ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select></label>' +
         '<label>Tanggal bayar<input class="isian" type="date" data-pt="' + esc(o.no) + '" max="' + esc(D.hariIni) + '" value="' + esc(D.hariIni) + '"></label></div>' +
-        '<div class="aksi-baris"><button type="button" class="tbl pri" data-pa="bayarpo" data-no="' + esc(o.no) + '">Sudah dibayar</button></div></div>';
+        '<div class="aksi-baris"><button type="button" class="tbl" data-pa="bayarpo" data-no="' + esc(o.no) + '">Tandai dibayar tanpa bukti (darurat)</button></div>') + '</div>';
     }).join('');
   }
 
@@ -249,7 +264,7 @@
 
   function simpanForm() {
     S.IN.__f = { toko: q('#puToko') ? q('#puToko').value : (S.IN.__f || {}).toko || '', by: q('#puBy') ? q('#puBy').value : (S.IN.__f || {}).by || '', tg: q('#puTg') ? q('#puTg').value : (S.IN.__f || {}).tg || '',
-      ong: q('#puOng') ? q('#puOng').value : (S.IN.__f || {}).ong || '' };
+      ong: q('#puOng') ? q('#puOng').value : (S.IN.__f || {}).ong || '', al: q('#puAl') ? q('#puAl').value : (S.IN.__f || {}).al || '' };
   }
   async function rpc(fn, arg) {
     var r = await S.sb.rpc(fn, arg);
@@ -286,7 +301,9 @@
       var it = { no: a.no, q: qq, t: t, alasan: al }; if (v.s) it.sambung = v.s; items.push(it);
     });
     if (err) { pesan('bad', err); return; }
-    if (!S.lanjutSambung && !window.confirm('Tandai ' + items.length + ' barang sudah dibayar ' + rp(total()) + ' lewat ' + f0.by + ' di ' + toko + '? Akan tercatat di accounting.')) return;
+    var al = String((q('#puAl') && q('#puAl').value) || f0.al || '').trim();
+    if (al.length < 5) { pesan('bad', 'Tulis alasan menandai dibayar tanpa bukti (minimal 5 huruf).'); return; }
+    if (!S.lanjutSambung && !window.confirm('DARURAT: tandai ' + items.length + ' barang sudah dibayar ' + rp(total()) + ' lewat ' + f0.by + ' di ' + toko + ' TANPA bukti? Akan tercatat di accounting.')) return;
     S.lanjutSambung = false;
     S.tanyaSambung = function (r, bt2) {
       var nama = {}; L.forEach(function (a) { nama[a.no] = a.n; });
@@ -300,7 +317,7 @@
       L.forEach(function (a) { var v = S.IN[a.no] = S.IN[a.no] || {}; if (!v.s) v.s = 'baru'; });
       S.lanjutSambung = true; bayar(bt2);
     };
-    jalan(bt, 'plx_bayar', { p_toko: toko, p_bayar: f0.by, p_tanggal: f0.tg, p_nama: S.nama, p_items: items, p_token: 'plx' + Date.now() + Math.random().toString(36).slice(2, 6) }, function () {
+    jalan(bt, 'plx_bayar_darurat', { p_toko: toko, p_bayar: f0.by, p_tanggal: f0.tg, p_alasan: al, p_items: items, p_token: 'plx' + Date.now() + Math.random().toString(36).slice(2, 6) }, function () {
       L.forEach(function (a) { delete S.PIL[a.no]; delete S.IN[a.no]; delete S.PERLU[a.no]; }); S.IN.__f.toko = ''; S.IN.__f.ong = '';
     });
   }
@@ -316,8 +333,9 @@
   function bayarPo(bt) {
     var no = bt.getAttribute('data-no'), sel = q('[data-pb="' + no + '"]'), tg = q('[data-pt="' + no + '"]');
     var o = (S.D.po || []).filter(function (x) { return x.no === no; })[0]; if (!o) return;
-    if (!window.confirm('PO ' + no + ' sudah dibayar ' + rp(o.tot) + ' lewat ' + (sel ? sel.value : '') + '? Akan tercatat di accounting.')) return;
-    jalan(bt, 'pl_po_bayar', { p_no: no, p_bayar: sel ? sel.value : '', p_tanggal: tg ? tg.value : '', p_nama: S.nama, p_token: 'pb' + no + (tg ? tg.value : '') });
+    var al = (window.prompt('DARURAT: tandai PO ' + no + ' (' + rp(o.tot) + ') dibayar lewat ' + (sel ? sel.value : '') + ' TANPA bukti.\nTulis alasannya:') || '').trim();
+    if (al.length < 5) { pesan('bad', 'Alasan minimal 5 huruf.'); return; }
+    jalan(bt, 'pl_po_bayar_darurat', { p_no: no, p_bayar: sel ? sel.value : '', p_tanggal: tg ? tg.value : '', p_alasan: al, p_token: 'pb' + no + (tg ? tg.value : '') });
   }
   function koreksi(bt) {
     var no = bt.getAttribute('data-no'), a = (S.D.report || []).filter(function (x) { return x.no === no; })[0]; if (!a) return;

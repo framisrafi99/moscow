@@ -259,7 +259,10 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
       (r.pembayar && r.pembayar !== b.pengirim ? '\n👤 Dibayar <b>' + esc(r.pembayar) + '</b> (bukti dikirim ' + esc(b.pengirim) + ')' : '');
     if (r.belum_bayar) h += '\n\n⚠️ <i>Sepertinya ini tagihan yang belum dibayar. Catat setelah dibayar.</i>';
     if (r.bukti === false) h += '\n\n⚠️ <i>Sepertinya bukan bukti bayar. Kalau benar, tekan ❌ Bukan.</i>';
-    if (r.rencana && r.rencana.calon) h += '\n\n🌏 <b>Pembayaran barang impor</b>' +
+    if (r.rencana && r.rencana.calon && r.rencana.jenis === 'p') h += '\n\n🛒 <b>Pesanan Purchasing mana yang dibayar?</b>' +
+      '\n1. Tekan ⬜ pesanan yang dibayar dengan bukti ini.\n2. Tekan ✅ Sudah dibayar.' +
+      '\n<i>Bukan pesanan dari Purchasing? Tekan 📝 Catat biasa.</i>' + (r.rencana.p.length ? '\n\nDipilih:' + teksRencana(r.rencana) : '');
+    else if (r.rencana && r.rencana.calon) h += '\n\n🌏 <b>Pembayaran barang impor</b>' +
       '\n1. Tekan ⬜ barang yang dibayar dengan bukti ini.\n2. Tekan ✅ Sudah dibayar.' +
       '\n<i>Bukan barang impor? Tekan 📝 Catat biasa.</i>' + (r.rencana.i.length ? '\n\nDipilih:' + teksRencana(r.rencana) : '');
     else if (r.rencana) h += '\n\n🛒 <b>Barang pengajuan di bukti ini:</b>' + teksRencana(r.rencana) +
@@ -267,7 +270,7 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     if (r.kandidat) h +='\n\n🔎 <b>Mungkin sudah tercatat</b> ' + (r.kandidat.acc ? 'di accounting' + (r.kandidat.alasan ? ' <i>(' + esc(r.kandidat.alasan) + ')</i>' : '') + ':'
       : 'dari belanja di aplikasi:') + barisPasang(r.kandidat) + '\n= ' + rp(r.kandidat.sum) +
       ' (' + esc(r.kandidat.tr.join(', ')) + ')' + (r.kandidat.beda ? ', selisih ' + rp(Math.abs(r.kandidat.beda)) : '') + '\n<i>Sama? Tekan 📎 Sudah tercatat. Beda? Tekan ✅ Catat.</i>';
-    if (b.status === 'tunggu') h += '\n\n⏳ <i>Belanja ini belum ada di aplikasi. Dari pengajuan? Bayar dulu di aplikasi, bukti menempel sendiri. Bukan? Tekan ✅ Catat.</i>';
+    if (b.status === 'tunggu') h += '\n\n⏳ <i>Belanja ini belum cocok dengan pesanan Purchasing. Bukan dari pengajuan? Tekan ✅ Catat.</i>';
     if (b.catatan) h += '\n\n<i>' + esc(b.catatan) + '</i>';
     const id = b.id;
     let rows: Any[];
@@ -278,7 +281,7 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
         [{ text: '✏️ Ubah', callback_data: 'b|' + id + '|u' }, { text: '❌ Bukan', callback_data: 'b|' + id + '|x' }]];
     } else if (r.rencana) {
       const rc = r.rencana, centang = rc.calon ? rc.calon.map((x: Any, k: number) => [{ text: (rc.pilih.indexOf(x.no) > -1 ? '☑️ ' : '⬜ ') + t(x.no + ' ' + x.n, 44), callback_data: 'b|' + id + '|I|' + k }]) : [];
-      const bisa = !rc.kurang && (!rc.calon || rc.i.length > 0);
+      const bisa = !rc.kurang && (!rc.calon || rc.i.length + (rc.p || []).length > 0);
       rows = centang.concat([(bisa ? [{ text: '✅ Sudah dibayar', callback_data: 'b|' + id + '|p' }] : []).concat([{ text: '✏️ Ubah', callback_data: 'b|' + id + '|u' }]),
         [{ text: '🏦 Akun', callback_data: 'b|' + id + '|a' }, { text: '📝 Catat biasa', callback_data: 'b|' + id + '|c' }, { text: '❌ Bukan', callback_data: 'b|' + id + '|x' }]]);
     } else {
@@ -576,9 +579,10 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     return /^mike/i.test(String((b && b.pengirim) || '')) && (BELANJA.indexOf(kategori) > -1 || kategori === 'Ongkos kirim & ekspedisi') ? 'ragu' : 'lokal';
   }
   // Bukti impor biasanya hanya transfer (tanpa rincian barang): tampilkan pengajuan impor yang menunggu dibayar untuk dicentang.
-  function pilihImpor(r: Any, belum: Any) {
-    const calon = ((belum && belum.i) || []).slice(0, 8).map((x: Any) => ({ no: x.no, n: x.n, q: Number(x.q), s: x.s, h: Number(x.h) || 0 }));
-    return calon.length ? { toko: t(r.penerima, 60), p: [], i: [], o: [], b: [], bps: [], sisa: 0, sisa_ket: '', kurang: 0, calon, pilih: [] } : null;
+  function pilihImpor(r: Any, belum: Any, jenis = 'i') {
+    // 4 Des 2026: jenis 'p' = pengajuan lokal Purchasing (pintu bayar satu-satunya = bukti Telegram)
+    const calon = ((belum && belum[jenis]) || []).slice(0, jenis === 'p' ? 10 : 8).map((x: Any) => ({ no: x.no, n: x.n, q: Number(x.q), s: x.s, h: Number(x.h) || 0 }));
+    return calon.length ? { toko: t(r.penerima, 60), p: [], i: [], o: [], b: [], bps: [], sisa: 0, sisa_ket: '', kurang: 0, calon, pilih: [], jenis } : null;
   }
   // total bukti dibagi ke pengajuan impor yang dicentang, sebanding perkiraan harga x qty
   function hitungImpor(rc: Any, nominal: number) {
@@ -586,10 +590,11 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     const bobot = dipilih.map((x: Any) => (x.h > 0 ? x.h * x.q : 0));
     const jb = bobot.reduce((a: number, x: number) => a + x, 0);
     let pakai = 0;
-    rc.i = dipilih.map((x: Any, k: number) => {
+    const isi = dipilih.map((x: Any, k: number) => {
       const v = k === dipilih.length - 1 ? nominal - pakai : Math.round(nominal * (jb > 0 ? bobot[k] / jb : 1 / dipilih.length));
       pakai += v; return { no: x.no, n: x.n, q: x.q, s: x.s, t: v, nota: '' };
     });
+    if (rc.jenis === 'p') { rc.p = isi; rc.i = []; } else rc.i = isi;
     return rc;
   }
   function pindahValid(pd: Any, nama: string) {
@@ -608,7 +613,7 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     rc.o.forEach((x: Any) => { h += '\n• ' + (x.nota ? esc(x.nota) + ' → ' : '') + '<b>PO ' + esc(x.no) + ' ' + esc(x.sup) + '</b> · ' + rp(x.tot); });
     (rc.bps || []).forEach((x: Any) => { h += '\n• ' + esc(x.nota || '') + ' → <b>' + esc(x.sistem) + '</b> · ' + rp(x.v) + ' <i>(sudah tercatat, ' + esc(rc.b.join(', ')) + ')</i>'; });
     if (rc.sisa) h += '\n• <i>di luar pengajuan' + (rc.sisa_ket ? ': ' + esc(rc.sisa_ket) : '') + '</i> · ' + rp(rc.sisa) + ' <i>(dicatat terpisah)</i>';
-    if (rc.kurang) h += '\n\n⚠️ <b>Total pengajuan lebih besar ' + rp(rc.kurang) + ' dari nota.</b> Ada yang belum dibeli? Bayar lewat aplikasi.';
+    if (rc.kurang) h += '\n\n⚠️ <b>Total pengajuan lebih besar ' + rp(rc.kurang) + ' dari nota.</b> Ada yang belum dibeli? Tekan ✏️ Ubah atau 📝 Catat biasa.';
     return h;
   }
 
@@ -878,7 +883,11 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
         b = await ubah(id, { baca: { ...r, kandidat: kand } });
       }
     }
-    if ((nama === 'Viory' || nama === 'Mike') && BELANJA.indexOf(kategori) > -1 && !r.belum_bayar && !(b.baca && b.baca.kandidat)) b = await ubah(id, { status: 'tunggu' });
+    // 4 Des 2026: pembayaran pengajuan HANYA lewat bukti. Belanja Viory yang tidak dikenali barangnya -> Viory memilih sendiri pesanannya.
+    if (nama === 'Viory' && BELANJA.indexOf(kategori) > -1 && !r.belum_bayar && !(b.baca && b.baca.kandidat)) {
+      const rl = pilihImpor(r, belum, 'p');
+      if (rl) { b = await ubah(id, { baca: { ...r, rencana: rl } }); await tampil(b); return; }
+    }
     await tampil(b);
   }
 
@@ -1056,8 +1065,8 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     if (op === 'p') {
       const rc = b.baca && b.baca.rencana;
       if (!rc) return jawab('Tidak ada pengajuan yang cocok.');
-      if (rc.calon && !rc.i.length) return jawab('Centang dulu pengajuan impor yang dibayar.', true);
-      if (rc.kurang) return jawab('Total pengajuan lebih besar dari nota. Cek dulu atau bayar lewat aplikasi.', true);
+      if (rc.calon && !rc.i.length && !(rc.p || []).length) return jawab('Centang dulu pesanan yang dibayar.', true);
+      if (rc.kurang) return jawab('Total pesanan lebih besar dari nota. Cek dulu, atau tekan 📝 Catat biasa.', true);
       const r = await sb.rpc('bb_bayar', { p_id: id, p_oleh: pengisi });
       if (r.error || !r.data?.ok) return jawab('⚠️ ' + (r.data?.pesan || r.error?.message || 'Gagal menyimpan.'), true);
       await tempelLampiran(b, r.data.trs || []);
