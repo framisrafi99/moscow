@@ -28,7 +28,7 @@ on conflict (kunci) do nothing;
 create or replace function public._gaji_ke_acc(p_per text, p_nama text, p_jumlah numeric, p_oleh text, p_waktu timestamptz)
  returns text[] language plpgsql security definer set search_path to 'public'
 as $function$
-declare g record; akun text; tgl date; bln text; nos text[] := '{}'; n text; urut int; kas numeric;
+declare g record; akun text; tgl date; bln text; nos text[] := '{}'; n text; urut int; kas numeric; bon numeric; tf numeric;
   awalan text := 'TR-' || to_char(now() at time zone 'Asia/Makassar', 'YYMMDD') || '-';
 begin
   if exists (select 1 from gaji_acc where per = p_per and nama = btrim(p_nama)) then return null; end if;
@@ -40,10 +40,16 @@ begin
   tgl := (date_trunc('month', to_date(p_per || '-01', 'YYYY-MM-DD')) + interval '1 month - 1 day')::date;
   if public._tb_tolak(to_char(tgl, 'YYYY-MM-DD')) <> '' then tgl := (coalesce(p_waktu, now()) at time zone 'Asia/Makassar')::date; end if;
   kas := round(coalesce(g.kasbon, 0));
+  -- bonus bagi hasil Kenka (Mike / Junior) sudah dicatat sendiri di accounting (kategori Bonus bagi hasil Kenka): tidak dicatat lagi di sini
+  bon := case when coalesce(g.catatan, '') ilike '%bagi hasil Kenka%' then round(coalesce(g.bonus, 0)) else 0 end;
+  tf := round(coalesce(p_jumlah, g.thp, 0)) - bon;
+  if tf > 0 then
   n := public._acc_keluar(to_char(tgl, 'YYYY-MM-DD'), akun, 'Gaji & upah',
-    'Payroll ' || bln || ' - THP ' || btrim(p_nama) || ' (transfer)' || case when kas > 0 then '; potongan kasbon ' || translate(to_char(kas, 'FM999G999G999'), ',', '.') || ' dicatat terpisah' else '' end || ' [Payroll: ' || coalesce(p_oleh, '') || ']',
-    round(coalesce(p_jumlah, g.thp, 0)), 'payroll: ' || coalesce(p_oleh, ''));
+    'Payroll ' || bln || ' - THP ' || btrim(p_nama) || ' (transfer)' || case when kas > 0 then '; potongan kasbon ' || translate(to_char(kas, 'FM999G999G999'), ',', '.') || ' dicatat terpisah' else '' end
+      || case when bon > 0 then '; bonus Kenka ' || translate(to_char(bon, 'FM999G999G999'), ',', '.') || ' sudah dicatat terpisah' else '' end || ' [Payroll: ' || coalesce(p_oleh, '') || ']',
+    tf, 'payroll: ' || coalesce(p_oleh, ''));
   nos := nos || n;
+  end if;
   if kas > 0 then
     n := public._acc_keluar(to_char(tgl, 'YYYY-MM-DD'), akun, 'Gaji & upah',
       'Payroll ' || bln || ' - potongan kasbon ' || btrim(p_nama) || ' (bukan uang keluar; pasangan pelunasan kasbon) [Payroll: ' || coalesce(p_oleh, '') || ']',
