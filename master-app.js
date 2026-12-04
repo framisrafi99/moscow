@@ -497,6 +497,9 @@
     var tglId = function (iso) { var p = String(iso || '').split('-'); return p.length === 3 ? Number(p[2]) + ' ' + BLN[Number(p[1]) - 1] + ' ' + p[0] : iso; };
     var kini = new Date(Date.now() + 8 * 3600e3), tgl = kini.getUTCDate() + ' ' + BLN[kini.getUTCMonth()] + ' ' + kini.getUTCFullYear();
     var noInv = 'INV-' + o.no.replace(/^RO-/, '');
+    // 4 Des 2026: pembeli grosir (bukan reseller) tidak ditulis "Reseller" di invoice
+    var grosir = false;
+    try { var pg = await sb.from('pelanggan').select('grosir').eq('nama_pelanggan', o.pl).maybeSingle(); grosir = !!(pg.data && pg.data.grosir); } catch (e) { }
     if (logo) doc.addImage(logo.data, 'PNG', L, 10, 46, 46 * logo.h / logo.w);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor.apply(doc, abu);
     doc.text('PT. Toentoenan Langkah Elohim', L, 32.5); doc.text('Jl. Raya Kerobokan No. 8, Kuta Utara, Badung, Bali', L, 36);
@@ -511,7 +514,7 @@
     y += 5.5; doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor.apply(doc, tinta);
     doc.text(o.pl, L, y); doc.text(o.st, L + W / 2 + 6, y);
     y += 5; doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor.apply(doc, abu);
-    doc.text((o.tp || 'Reseller') + (o.tp === 'Reseller' ? ' (beli putus)' : ''), L, y);
+    doc.text(grosir ? 'Pembelian grosir (beli putus)' : (o.tp || 'Reseller') + (o.tp === 'Reseller' ? ' (beli putus)' : ''), L, y);
     y += 7;
     var body = o.items.map(function (x, i) { return [String(i + 1), x.k, x.n, String(x.q), rpPdf(x.h), rpPdf(x.s)]; });
     doc.autoTable({ startY: y, head: [['No', 'Kode', 'Nama barang', 'Qty', 'Harga', 'Jumlah']], body: body, theme: 'grid', margin: { left: L, right: L },

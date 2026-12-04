@@ -109,7 +109,7 @@ table.ord tr.s td{font-weight:800;border-bottom:0}
 <div id="gate" class="wrap hide">
   <div class="gate">
     <img src="logo-warna.png" alt="Moscow Supplies">
-    <h2>Order reseller</h2>
+    <h2 id="judulOrder">Order reseller</h2>
     <p class="sub">Masukkan kode masuk dari Moscow Supplies (8 huruf/angka). Cukup sekali di HP ini.</p>
     <form id="gForm" autocomplete="off">
       <input id="gKode" type="text" inputmode="text" maxlength="20" aria-label="Kode masuk" placeholder="KODE MASUK" autocapitalize="characters" spellcheck="false">
@@ -245,7 +245,8 @@ table.ord tr.s td{font-weight:800;border-bottom:0}
     var p = D.pelanggan;
     $('gate').className = 'wrap hide'; $('app').className = '';
     $('pNama').textContent = p.n;
-    $('pInfo').textContent = p.th ? 'Daftar rencana order · harga menyusul' : (p.d ? 'Diskon reseller ' + pct(p.d) + '%' : 'Reseller');
+    $('pInfo').textContent = p.th ? 'Daftar rencana order · harga menyusul' : (p.d ? (p.g ? 'Potongan ' : 'Diskon reseller ') + pct(p.d) + '%' : (p.g ? 'Pembelian grosir' : 'Reseller'));
+    if (p.g && $('judulOrder')) $('judulOrder').textContent = 'Order grosir';
     $('tgl').value = D.tanggal;
     $('nama').value = baca(SIMPAN_NAMA);
     var per = {}; KAT = [];
