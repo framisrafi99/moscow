@@ -624,7 +624,14 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
   // ---------- invoice + bukti transfer yang dikirim bersamaan = satu pembayaran ----------
   // Pasangan: pengirim sama, maks 30 menit, nominal sama (±1%), satu invoice / tagihan (belum_bayar) dan satu bukti bayar.
   // invoice / nota dari penjual vs bukti transfer dari bank
-  function adalahInvoice(r: Any): boolean { return !!(r && (r.belum_bayar || r.dokumen === 'invoice' || r.dokumen === 'nota')); }
+  function adalahInvoice(r: Any): boolean { return !!(r && (r.belum_bayar || r.dokumen === 'invoice' || r.dokumen === 'nota' || adalahPesananMp(r))); }
+  // 4 Des 2026: screenshot rincian pesanan marketplace (dibaca "lainnya"/"shopeepay") yang dikirim bersama bukti transfer VA
+  // diperlakukan seperti invoice, supaya dilampirkan ke transfer yang sama dan tidak muncul daftar pesanan Purchasing.
+  function adalahPesananMp(r: Any): boolean {
+    if (!r || r.dokumen === 'transfer' || r.dokumen === 'invoice' || r.dokumen === 'nota') return false;
+    const teks = String((r.penerima || '') + ' ' + (r.ringkasan || '') + ' ' + (r.toko || '')).toLowerCase();
+    return r.jenis_bayar === 'shopeepay' || /shopee|tokopedia|tiktok|lazada/.test(teks);
+  }
   function adalahTransfer(r: Any): boolean { return !!(r && !r.belum_bayar && (r.dokumen === 'transfer' || (!r.dokumen && r.jenis_bayar === 'transfer_bank'))); }
   // nominal transfer boleh lebih besar dari invoice sebesar biaya transfer (maks Rp10.000), atau beda <= 1%
   function nominalPas(tf: number, inv: number): boolean { const d = tf - inv; return Math.abs(d) <= Math.max(1, inv * 0.01) || (d >= 0 && d <= 10000); }
