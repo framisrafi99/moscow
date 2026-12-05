@@ -15,6 +15,7 @@
         { k: 'order', nm: 'Order toko & reseller', ket: 'Order dari toko consignment, Toko Offline, dan reseller. Proses lalu kirim barangnya dari sini.', ik: 'nota', l: ['Order Masuk@.m'], pendek: 'Order' },
         { k: 'salur', nm: 'Kirim ke saluran', ket: 'Kirim barang dari Gudang Utama ke Kantor Packing, toko, atau consignment.', ik: 'pemasok', l: ['Penyaluran@.m'], pendek: 'Kirim' },
         { k: 'datang', nm: 'Barang datang', ket: 'Barang yang sudah dibayar dan menunggu datang. Saat barangnya sampai dan sudah dicek, tekan Diterima supaya stok bertambah.', ik: 'gudang', l: ['Pengajuan@.m'], ptr: true, pendek: 'Datang' },
+        { k: 'kembalitk', nm: 'Pengembalian dari toko', ket: 'Barang salah ambil / tidak laku yang dikirim balik Toko Offline. Cek barangnya lalu tekan Terima supaya stok Gudang Utama bertambah.', ik: 'muat', panel: 'kembali', pendek: 'Retur toko' },
         { k: 'ajuan', nm: 'Pengajuan', ket: 'Ajukan pembelian barang dan lihat statusnya.', ik: 'purch', l: ['Pengajuan@.m'] },
         { k: 'stok', nm: 'Stok', ket: 'Sisa stok barang di Gudang Utama. Barang minus berarti ada catatan yang terlewat.', ik: 'stok', l: ['Stok@.m'] },
         { grup: 'LAINNYA' },
@@ -1313,6 +1314,9 @@
     } else if (mm && mm.panel === 'sistem') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.LaporanSistem) LaporanSistem.gambar(el, M.sb, C.peran);
+    } else if (mm && mm.panel === 'kembali') {
+      el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
+      if (window.GudangKembali) GudangKembali.gambar(el, M.sb, { nama: C.nama });
     } else if (mm && mm.panel === 'produk') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.ProdukGU) ProdukGU.gambar(el, M.sb, { nama: C.nama });

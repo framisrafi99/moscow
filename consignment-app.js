@@ -471,7 +471,7 @@
   }
 
   function ukur() {
-    var fr = C.frame; if (!fr || fr.hidden || C.aktif === 'koreksi' || C.aktif === 'setoran' || C.aktif === 'kas') return;
+    var fr = C.frame; if (!fr || fr.hidden || C.aktif === 'koreksi' || C.aktif === 'setoran' || C.aktif === 'kas' || C.aktif === 'stoktk') return;
     document.documentElement.classList.add('berbingkai'); window.scrollTo(0, 0);
     var atas = fr.getBoundingClientRect().top;
     var bawah = document.documentElement.classList.contains('m-m') && $('mBawah') ? $('mBawah').offsetHeight : 0;
@@ -655,7 +655,7 @@
       document.querySelectorAll('[data-k="titip"]').forEach(function (x) { x.hidden = !adaTitip; });
       // Kasir, pinjaman, dan penyesuaian hanya ada di Toko Offline.
       var offline = !!(dok && dok.getElementById('ksNavO'));
-      document.querySelectorAll('[data-k="pinjam"],[data-k="kas"]').forEach(function (x) { x.hidden = !offline; });
+      document.querySelectorAll('[data-k="pinjam"],[data-k="kas"],[data-k="stoktk"]').forEach(function (x) { x.hidden = !offline; });
       // 1 Des 2026: staf toko membetulkan stok hanya lewat Hitung stok (selisih tercatat & di-ACC); penyesuaian manual khusus manajemen.
       document.querySelectorAll('[data-k="sesuai"]').forEach(function (x) { x.hidden = !offline || C.peran !== 'manajemen'; });
       // 25 Nov 2026: Renon memakai Kasir (Tunai / QRIS) sebagai pengganti report penjualan harian manual.
@@ -668,16 +668,18 @@
       // Menu yang tidak ada di toko ini juga dibuang dari lembar "Menu" (HP).
       for (var i = MENU.length - 1; i >= 0; i--) {
         var mk = MENU[i].k;
-        if ((mk === 'titip' && !adaTitip) || ((mk === 'pinjam' || mk === 'kas') && !offline) || (mk === 'sesuai' && (!offline || C.peran !== 'manajemen')) || (mk === 'kasir' && !adaKasir) || (mk === 'jual' && renon) || (mk === 'setoran' && (offline || C.adaSetoran === false))) MENU.splice(i, 1);
+        if ((mk === 'titip' && !adaTitip) || ((mk === 'pinjam' || mk === 'kas' || mk === 'stoktk') && !offline) || (mk === 'sesuai' && (!offline || C.peran !== 'manajemen')) || (mk === 'kasir' && !adaKasir) || (mk === 'jual' && renon) || (mk === 'setoran' && (offline || C.adaSetoran === false))) MENU.splice(i, 1);
       }
       pengingatHitung();
       // Nama pengisi otomatis dari akun yang masuk.
       var nm = dok && dok.getElementById('nama');
       if (nm && !nm.value && C.nama) { nm.value = C.nama; nm.dispatchEvent(new Event('input', { bubbles: true })); }
+      if (C.aktif === 'stoktk' && !offline) { C.aktif = renon ? 'dasbor' : 'jual'; M.buka(C.aktif, true); }
       if (C.aktif === 'kas' && !offline) { C.aktif = renon ? 'dasbor' : 'jual'; M.buka(C.aktif, true); }
       if (C.aktif === 'jual' && renon) { C.aktif = 'dasbor'; M.buka('dasbor', true); }
-      if (C.aktif === 'koreksi' || C.aktif === 'setoran' || C.aktif === 'kas') document.documentElement.classList.remove('berbingkai');
+      if (C.aktif === 'koreksi' || C.aktif === 'setoran' || C.aktif === 'kas' || C.aktif === 'stoktk') document.documentElement.classList.remove('berbingkai');
       if (C.aktif === 'kas') { window.TokoKas.buka($('kkIsi'), sb, C.toko); return; }
+      if (C.aktif === 'stoktk') { window.TokoStok.buka($('tsIsi'), sb, C.toko, C.nama); return; }
       if (C.aktif === 'koreksi') { window.KoreksiJual.bukaToko($('kjIsi'), C.toko, C.nama); return; }
       if (C.aktif === 'setoran') { window.SetoranBukti.buka($('stIsi'), C.toko, C.nama); return; }
       if (offline) pasangHasil(dok);
@@ -746,6 +748,7 @@
       { k: 'kas', nm: 'Kas tunai', ket: 'Uang tunai penjualan: masuk, setor, dan sisa di toko.', ik: 'uang', bagian: 'kas', pendek: 'Kas' },
       { k: 'terima', nm: 'Terima barang', ket: 'Tekan Terima saat kiriman dari Gudang Utama datang, supaya stok toko bertambah. Barang masuk jangan dicatat lewat Penyesuaian.', ik: 'gudang', bagian: 'isi', pendek: 'Terima' },
       { k: 'biaya', nm: 'Biaya', ket: 'Catat biaya operasional toko (listrik, plastik, ongkir, dan lain-lain). Biaya mengurangi profit dan bagi hasil.', ik: 'uang', bagian: 'isi' },
+      { k: 'stoktk', nm: 'Pengembalian & penyesuaian stok', ket: 'Kirim balik barang salah ambil / tidak laku ke Gudang Utama, dan ajukan penyesuaian stok dari hitungan fisik.', ik: 'muat', bagian: 'stoktk', pendek: 'Kembali stok' },
       { k: 'retur', nm: 'Barang return', ket: 'Catat barang yang dikembalikan pembeli atau dikirim balik ke Gudang Utama.', ik: 'muat', bagian: 'isi', pendek: 'Return' },
       { grup: 'MINGGUAN & BULANAN' },
       { k: 'hitung', nm: 'Hitung stok', ket: 'Hitung stok fisik di toko SETIAP MINGGU. Selisihnya otomatis diajukan sebagai penyesuaian untuk di-ACC manajemen.', ik: 'stok', bagian: 'isi' },
@@ -767,6 +770,7 @@
       if (k === 'koreksi') { document.documentElement.classList.remove('berbingkai'); if (C.toko) window.KoreksiJual.bukaToko($('kjIsi'), C.toko, C.nama); return; }
       if (k === 'setoran') { document.documentElement.classList.remove('berbingkai'); if (C.toko) window.SetoranBukti.buka($('stIsi'), C.toko, C.nama); return; }
       if (k === 'kas') { document.documentElement.classList.remove('berbingkai'); if (C.toko) window.TokoKas.buka($('kkIsi'), sb, C.toko); return; }
+      if (k === 'stoktk') { document.documentElement.classList.remove('berbingkai'); if (C.toko) window.TokoStok.buka($('tsIsi'), sb, C.toko, C.nama); return; }
       tekan(k); setTimeout(ukur, 0);
     },
     siap: function (ctx) {
