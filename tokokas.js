@@ -67,7 +67,7 @@
     var f = S.f, tk = f.jenis === 'tukar';
     var h = '<div class="kk-besar' + (d.saldo < 0 ? ' min' : '') + '">Uang tunai tercatat sekarang<b>' + rp(d.saldo) + '</b></div>';
     h += '<div class="kk-cd"><h3>Catat uang tunai yang diambil dari laci</h3>' +
-      '<div class="kk-pil"><label><input type="radio" name="kkJenis" value="mike"' + (tk ? '' : ' checked') + '><b>Diambil Mike</b><div class="sb">Mike mengambil uang tunai untuk pribadi.</div></label>' +
+      '<div class="kk-pil"><label><input type="radio" name="kkJenis" value="mike"' + (tk ? '' : ' checked') + '><b>Diambil Mike</b><div class="sb">Mike mengambil uang tunai dari laci.</div></label>' +
       '<label><input type="radio" name="kkJenis" value="tukar"' + (tk ? ' checked' : '') + '><b>Tukar uang</b><div class="sb">Seseorang ambil tunai, lalu menggantinya lewat QRIS / transfer ke Rekening PT.</div></label></div>' +
       '<label class="lb" for="kkNom">Jumlah uang tunai yang diambil</label><input type="number" inputmode="numeric" min="1" id="kkNom" placeholder="Contoh: 200000" value="' + esc(f.nom) + '">' +
       (tk ? '<label class="lb" for="kkNama">Nama yang mengambil</label><input id="kkNama" maxlength="60" placeholder="Nama orangnya" value="' + esc(f.nama) + '">' +
