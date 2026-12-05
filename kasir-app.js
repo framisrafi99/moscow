@@ -371,7 +371,8 @@
       var lbl = n.metode ? '<span class="label ' + n.metode.toLowerCase() + '">' + esc(n.metode) + '</span>' : '<span class="label tanpa">tanpa metode</span>';
       if (n.baru && n.status === 'menunggu') lbl += '<span class="label antre" title="Masuk ke Google Sheets paling lambat 10 menit">antre ke sheet</span>';
       h += '<div class="nt"><div><b>' + esc(n.no) + '</b>' + lbl + '<small>' + esc(n.jam) + ' · ' + esc(n.kasir) + (n.pembeli ? ' · ' + esc(n.pembeli) : '') + ' · ' + n.items.length + ' barang' + (n.ongkir ? ' · ongkir ' + rp(n.ongkir) : '') + '</small></div>' +
-        '<div class="kanan"><b class="angka">' + rp(akhirNota(n)) + '</b><br><button type="button" class="btn dua kecil" data-nota="' + j + '">Cetak ulang</button></div></div>';
+        '<div class="kanan"><b class="angka">' + rp(akhirNota(n)) + '</b><br><button type="button" class="btn dua kecil" data-nota="' + j + '">Cetak ulang</button>' +
+        (n.baru && n.t >= geserHari(hariIni(), -3) ? ' <button type="button" class="btn dua kecil" data-ubah="' + j + '">Ubah ongkir / bayar</button>' : '') + '</div></div>';
     });
     $('ringkasHari').textContent = S.nota.length ? S.nota.length + ' nota · ' + rp(total + ongkir) : '';
     $('ksNota').innerHTML = S.nota.length
@@ -381,6 +382,29 @@
       : '<div class="petunjuk">Belum ada nota pada tanggal ini.</div>';
   }
   $('ksTglNota').addEventListener('change', muatNota);
+  // 5 Des 2026: ubah ongkos kirim / metode bayar nota yang sudah disimpan (mis. pembeli minta kirim Gojek dan transfer barang + ongkir)
+  $('ksNota').addEventListener('click', async function (e) {
+    var u = e.target.getAttribute ? e.target.getAttribute('data-ubah') : null;
+    if (u === null || !S.nota[u]) return;
+    var n = S.nota[u];
+    var ok = prompt('Ongkos kirim untuk nota ' + n.no + ' (angka saja, 0 kalau tidak ada).\nHarga barang tetap ' + rp(n.total) + '.', String(n.ongkir || 0));
+    if (ok === null) return;
+    ok = ok.replace(/[^0-9]/g, '');
+    if (ok === '') { pesan('Ongkos kirim harus angka.', false); return; }
+    var mt = prompt('Metode bayar: ketik Tunai atau QRIS', n.metode || '');
+    if (mt === null) return;
+    var al = prompt('Alasan perubahan (wajib):', 'Pembeli minta kirim Gojek, ongkir ditransfer bersama harga barang');
+    if (al === null) return;
+    e.target.disabled = true;
+    var r; try { r = await sb.rpc('kasir_ubah_nota', { p: { toko: D.toko, no_nota: n.no, ongkir: ok, metode: mt.trim(), alasan: al.trim() } }); } catch (x) { r = { error: x }; }
+    e.target.disabled = false;
+    if (r.error) { pesan('Gagal terhubung. Periksa internet lalu coba lagi.', false); return; }
+    if (!r.data || !r.data.ok) { pesan((r.data && r.data.pesan) || 'Gagal mengubah nota.', false); return; }
+    salinKeSheet();
+    S.terakhir = notaDari(r.data.nota); tampilStruk();
+    pesan(r.data.pesan + ' Tekan Cetak ulang kalau perlu struk baru.', true);
+    muatNota();
+  });
   $('ksNota').addEventListener('click', function (e) {
     var j = e.target.getAttribute ? e.target.getAttribute('data-nota') : null;
     if (j === null || !S.nota[j]) return;
