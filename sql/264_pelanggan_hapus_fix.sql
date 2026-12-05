@@ -1,0 +1,3 @@
+-- 264 (5 Des 2026): pelanggan_hapus gagal "column reference nama is ambiguous"
+-- (variabel nama bentrok dengan kolom order_log.nama). Variabel diganti v_nama; kolom diberi alias tabel.
+-- Isi fungsi lengkap diterapkan lewat migrasi 264_pelanggan_hapus_fix di Supabase.
