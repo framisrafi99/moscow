@@ -1924,7 +1924,7 @@
   // ======================= PENGATURAN (Pelanggan & Link) =======================
   var AT = { mulai: false, data: null, bagian: 'pel', stok: null, q: '', kat: '', buka: null, f: 'harga', ql: '' };
   async function muatAtur() {
-    var h = await Promise.all([sb.from('pelanggan').select('nama_pelanggan,tipe,diskon_persen,catatan,link_order,kunci_link').order('baris_sheet'), sb.from('hasil_hitung').select('data,dibuat').eq('kunci', 'stok:semua'), sb.from('pengguna').select('email,nama,peran,lingkup,aktif,catatan,dibuat').order('dibuat')]);
+    var h = await Promise.all([sb.from('pelanggan').select('nama_pelanggan,tipe,diskon_persen,catatan,link_order,kunci_link').is('dihapus', null).order('baris_sheet'), sb.from('hasil_hitung').select('data,dibuat').eq('kunci', 'stok:semua'), sb.from('pengguna').select('email,nama,peran,lingkup,aktif,catatan,dibuat').order('dibuat')]);
     AT.peng = h[2].error ? null : h[2].data || [];
     AT.data = h[0].error ? { galat: h[0].error.message } : h[0].data || [];
     AT.stok = (!h[1].error && h[1].data && h[1].data[0]) ? h[1].data[0].data : null;
@@ -1947,6 +1947,7 @@
     el.querySelectorAll('[data-salin]').forEach(function (b) { b.onclick = function () { salin(linkPel(AT.data[Number(b.getAttribute('data-salin'))])); }; });
     var pt = $('pelTipe'); if (pt) pt.onchange = function () { $('pelDiskon').closest('label').style.display = pt.value === 'Reseller' ? '' : 'none'; };
     var pb = $('pelTambah'); if (pb) pb.onclick = function () { tambahPelanggan(pb); };
+    el.querySelectorAll('[data-pel-hapus]').forEach(function (b) { b.onclick = function () { hapusPelanggan(b); }; });
     el.querySelectorAll('[data-salin-url]').forEach(function (b) { b.onclick = function () { salin(b.getAttribute('data-salin-url')); }; });
     el.querySelectorAll('[data-eb]').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-eb'); AT.buka = AT.buka === k ? null : k; AT.f = 'harga'; gambarAtur(); }; });
     el.querySelectorAll('[data-ebf]').forEach(function (b) { b.onclick = function () { AT.f = b.getAttribute('data-ebf'); gambarAtur(); }; });
@@ -1976,7 +1977,8 @@
     else if (d.galat) h += '<div class="msg bad">Gagal memuat: ' + esc(d.galat) + '</div>';
     else h += '<table class="tabel"><tbody>' + d.map(function (x, i) {
       var r = x.tipe === 'Reseller';
-      return '<tr><td><b>' + esc(x.nama_pelanggan) + '</b><small>' + esc(x.tipe) + (r ? ' · diskon ' + fmt(x.diskon_persen || 0) + '%' + (x.kunci_link ? ' · kode masuk <b>' + esc(x.kunci_link) + '</b>' : ' · belum punya kode masuk') : ' · staf masuk aplikasi toko dengan akun') + (x.catatan ? ' · ' + esc(x.catatan) : '') + '</small></td><td class="r">' + (linkPel(x) ? '<button type="button" class="tbl" data-salin="' + i + '">Salin link</button>' : '<span class="sb">–</span>') + '</td></tr>'; }).join('') + '</tbody></table>' +
+      return '<tr><td><b>' + esc(x.nama_pelanggan) + '</b><small>' + esc(x.tipe) + (r ? ' · diskon ' + fmt(x.diskon_persen || 0) + '%' + (x.kunci_link ? ' · kode masuk <b>' + esc(x.kunci_link) + '</b>' : ' · belum punya kode masuk') : ' · staf masuk aplikasi toko dengan akun') + (x.catatan ? ' · ' + esc(x.catatan) : '') + '</small></td><td class="r">' + (linkPel(x) ? '<button type="button" class="tbl" data-salin="' + i + '">Salin link</button>' : '<span class="sb">–</span>') +
+        (r ? ' <button type="button" class="tbl" style="color:#B42318" data-pel-hapus="' + i + '">Hapus</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' +
       '<p class="sb">Link reseller langsung membuka form order dengan kode masuknya. Reseller juga bisa membuka <b>' + esc(dasar) + 'order.html</b> lalu mengetik kode masuk. Jangan bagikan kode satu reseller ke reseller lain.</p>' +
       '<p><button type="button" class="tbl" data-salin-url="' + esc(dasar + 'order.html') + '">Salin link form order (layar kode masuk)</button></p>';
     h += '</div><div class="cd"><h3>Tambah pelanggan</h3><div class="mini" style="background:#F7F9FB;padding:10px;border-radius:12px;margin:6px 0">' +
@@ -2061,6 +2063,20 @@
     if (!r.data || !r.data.ok) { salah((r.data && r.data.pesan) || 'Gagal menyimpan pelanggan.'); return; }
     await muatAtur();
     $('msgAtur').innerHTML = '<div class="msg ok">' + esc(r.data.pesan) + (r.data.kode ? ' Link ordernya: ' + esc(dasarApp() + 'order.html?k=' + r.data.kode) : '') + '</div>'; window.scrollTo(0, 0);
+  }
+  // 5 Des 2026 (sql/264): hapus reseller / pembeli grosir. Ditandai dihapus (riwayat order tetap), kode masuknya langsung ditolak.
+  async function hapusPelanggan(b) {
+    var x = (AT.data || [])[Number(b.getAttribute('data-pel-hapus'))]; if (!x || b.disabled) return;
+    var salah = function (t) { $('msgAtur').innerHTML = '<div class="msg bad">' + esc(t) + '</div>'; window.scrollTo(0, 0); };
+    if (!confirm('Hapus ' + x.nama_pelanggan + '?\n\nLink dan kode masuk ' + (x.kunci_link || '') + ' tidak bisa dipakai lagi. Riwayat order lamanya tetap tersimpan.')) return;
+    var al = prompt('Alasan menghapus ' + x.nama_pelanggan + ' (wajib):', 'Link tidak dipakai lagi');
+    if (al === null) return;
+    if (al.trim().length < 3) { salah('Alasan menghapus belum diisi (minimal 3 huruf).'); return; }
+    b.disabled = true; b.textContent = 'Menghapus…';
+    var r = await sb.rpc('pelanggan_hapus', { p_nama: x.nama_pelanggan, p_alasan: al.trim() });
+    if (r.error || !r.data || !r.data.ok) { b.disabled = false; b.textContent = 'Hapus'; salah(r.error ? 'Gagal menghapus: ' + r.error.message : ((r.data && r.data.pesan) || 'Gagal menghapus.')); return; }
+    await muatAtur();
+    $('msgAtur').innerHTML = '<div class="msg ok">' + esc(r.data.pesan) + '</div>'; window.scrollTo(0, 0);
   }
   async function simpanPengguna(b) {
     var id = b.getAttribute('data-pg-simpan'), w = $('bAtur').querySelector('[data-pgform="' + id + '"]');
