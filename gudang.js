@@ -285,7 +285,7 @@
         o.items.forEach(function (it) {
           var bagian = barang > 0 ? biaya * it.s / barang : 0;
           var unit = it.q > 0 ? Math.round(it.h + bagian / it.q) : it.h;
-          if (buka[o.no]) out[o.no + '|' + it.k] = { lama: akhir[it.k] || awal[it.k] || 0, baru: unit };
+          if (buka[o.no]) out[o.no + '|' + it.k] = { lama: akhir[it.k] || awal[it.k] || 0, baru: unit, imp: /^impor/i.test(String(o.asal || '')) && !biaya };
           if (unit) akhir[it.k] = unit;
         });
       });

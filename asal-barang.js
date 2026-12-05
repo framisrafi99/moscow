@@ -45,6 +45,7 @@
   window.__hppTanda = function (it, hrg, no, peta) {
     var dasar = window.__hppTandaDasar(it, hrg, no, peta), x = hrg && it ? hrg[it.k] : null, hj = x ? Number(x.hj) || 0 : 0;
     var p = peta && no && it ? peta[no + '|' + it.k] : null, baru = p ? Number(p.baru) || 0 : Number(it && it.h) || 0;
+    if (p && p.imp) return dasar;
     // Batas kenaikan dibanding HPP acuan (HPP saat harga jual terakhir ditetapkan), bukan dibanding harga jual.
     var acu = it ? Number((window.__ACUAN || {})[it.k]) || 0 : 0, bts = window.__ACUAN_BATAS || 35;
     if (acu > 0 && baru >= acu * (1 + bts / 100)) {
@@ -58,10 +59,13 @@
   window.__hppTandaDasar = function (it, hrg, no, peta) {
     var p = peta && no && it ? peta[no + '|' + it.k] : null;
     var h = p ? Number(p.baru) || 0 : Number(it && it.h) || 0;
-    var x = hrg && it ? hrg[it.k] : null, lama = p ? Number(p.lama) || 0 : (x ? Number(x.hpp) || 0 : 0);
+    // 5 Des 2026: "HPP sekarang" diambil dari HPP di Master Data (yang benar-benar dipakai sistem), bukan harga PO sebelumnya.
+    var x = hrg && it ? hrg[it.k] : null, lama = x && Number(x.hpp) > 0 ? Number(x.hpp) : (p ? Number(p.lama) || 0 : 0);
     var rp = function (n) { return 'Rp ' + Math.round(Math.abs(n)).toLocaleString('id-ID'); };
     var gaya = 'display:inline-block;margin-top:3px;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;';
     if (!h) return '';
+    if (p && p.imp) return '<div><span style="' + gaya + 'background:#eef2f6;color:#4a5566">HPP tidak berubah otomatis' + (lama ? ' (tetap ' + rp(lama) + ')' : '') + '</span>' +
+      '<div style="font-size:12px;color:#6b7686">PO impor ini belum mencatat ongkir impor, jadi HPP diisi manajemen Moscow Supplies di Master Data.</div></div>';
     if (!lama) return '<div><span style="' + gaya + 'background:#eef6fb;color:#1a78a0">HPP baru ' + rp(h) + ' (belum ada HPP sebelumnya)</span></div>';
     var beda = h - lama, pr = beda / lama * 100;
     if (Math.abs(pr) < 0.5) return '<div><span style="' + gaya + 'background:#eef2f6;color:#4a5566">= HPP tetap ' + rp(lama) + '</span></div>';
