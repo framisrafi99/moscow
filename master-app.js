@@ -2986,10 +2986,11 @@
       h += '<details><summary class="sb" style="cursor:pointer">Rincian ' + o.items.length + ' barang</summary><table class="tabel"><tbody>' + o.items.map(function (it) {
         return '<tr><td>' + esc(it.n) + (it.w ? ' – ' + esc(it.w) : '') + '</td><td class="r">' + fmt(it.kirim) + ' / ' + fmt(it.q) + '</td></tr>'; }).join('') + '</tbody></table></details>';
       if (q) h += '<div class="msg tunggu" style="margin:0">Sedang diterapkan: ' + esc(q) + '</div>';
-      else if (bisaSelesai || bisaKirim || bisaBatal) {
-        h += '<div class="aksi-baris"><input class="isian" placeholder="Catatan / alasan (alasan wajib kalau dibatalkan)" maxlength="200" data-pc="' + i + '">' +
+      else if (bisaSelesai || bisaKirim || bisaBatal || o.st === 'Disetujui') {
+        h += '<div class="aksi-baris"><input class="isian" placeholder="Catatan / alasan (wajib kalau dibatalkan atau diubah)" maxlength="200" data-pc="' + i + '">' +
+          (o.st === 'Disetujui' ? '<button type="button" class="tbl" data-pt="' + i + '" data-aksi="ubah">Ubah jumlah</button>' : '') +
           (bisaSelesai ? '<button type="button" class="tbl pri" data-pt="' + i + '" data-aksi="selesai">Tandai diterima toko</button>' : '') +
-          (bisaKirim ? '<button type="button" class="tbl" data-pt="' + i + '" data-aksi="kirim">Tandai dikirim (sisa tidak dikirim)</button>' : '') +
+          (bisaKirim ? '<button type="button" class="tbl" data-pt="' + i + '" data-aksi="kirim">Batalkan sisa & tandai dikirim</button>' : '') +
           (bisaBatal ? '<button type="button" class="tbl mer" data-pt="' + i + '" data-aksi="batal">Batalkan</button>' : '') + '</div><div data-pp="' + i + '"></div>';
       }
       h += '</div>';
@@ -3005,6 +3006,7 @@
         var i = +b.getAttribute('data-pt'), o = P.aktif[i], aksi = b.getAttribute('data-aksi');
         var cat = (el.querySelector('[data-pc="' + i + '"]').value || '').trim(), tempat = el.querySelector('[data-pp="' + i + '"]');
         if (aksi === 'batal' && !cat) { tempat.innerHTML = '<div class="msg bad">Isi alasan pembatalan dulu.</div>'; return; }
+        if (aksi === 'ubah') { await bukaUbahJumlah(o, tempat, el.querySelector('[data-pc="' + i + '"]')); return; }
         b.disabled = true;
         var nama = { selesai: 'Tandai diterima', kirim: 'Tandai dikirim', batal: 'Batalkan' }[aksi];
         // Langsung tersimpan di Supabase (rp_tandai = rpTandai); Telegram dikirim Apps Script.
@@ -3017,6 +3019,38 @@
         el.querySelectorAll('[data-pt="' + i + '"]').forEach(function (x) { x.disabled = true; });
       };
     });
+  }
+
+  // 5 Des 2026: ubah jumlah request yang sudah disetujui (juga yang sebagian sudah dikirim). Minimal = yang sudah terkirim.
+  async function bukaUbahJumlah(o, tempat, inCat) {
+    tempat.innerHTML = '<div class="msg tunggu">Memuat rincian…</div>';
+    var r = await sb.rpc('rp_rincian', { p_no: o.no });
+    if (r.error || !r.data || !r.data.ok) { tempat.innerHTML = '<div class="msg bad">' + esc(r.error ? r.error.message : (r.data && r.data.pesan) || 'Gagal memuat.') + '</div>'; return; }
+    var it = r.data.items || [];
+    tempat.innerHTML = '<div class="cd" style="margin-top:8px"><b>Ubah jumlah ' + esc(o.no) + '</b><p class="sb" style="margin:4px 0 8px">Jumlah tidak bisa di bawah yang sudah terkirim. Isi 0 untuk barang yang tidak jadi dikirim. Toko ikut melihat perubahan ini.</p>' +
+      '<table class="tabel"><tbody>' + it.map(function (x, j) {
+        return '<tr><td>' + esc(x.n) + '<small>terkirim ' + fmt(x.kirim) + ' · diminta ' + fmt(x.q) + '</small></td><td class="r"><input class="isian" type="number" inputmode="numeric" min="' + x.kirim + '" step="1" value="' + x.q + '" data-uq="' + j + '" style="width:90px;text-align:right"></td></tr>';
+      }).join('') + '</tbody></table><div class="aksi-baris"><button type="button" class="tbl pri" data-usimpan="1">Simpan perubahan</button><button type="button" class="tbl" data-ubatal="1">Tutup</button></div><div data-uhasil="1"></div></div>';
+    tempat.querySelector('[data-ubatal]').onclick = function () { tempat.innerHTML = ''; };
+    tempat.querySelector('[data-usimpan]').onclick = async function () {
+      var b = this, hasil = tempat.querySelector('[data-uhasil]'), alasan = (inCat && inCat.value || '').trim();
+      if (alasan.length < 3) { hasil.innerHTML = '<div class="msg bad">Tulis alasan perubahan di kolom catatan dulu.</div>'; return; }
+      var items = [], salah = '';
+      it.forEach(function (x, j) {
+        var v = tempat.querySelector('[data-uq="' + j + '"]').value.trim();
+        if (!/^\d+$/.test(v)) { salah = 'Jumlah ' + x.n + ' harus angka bulat.'; return; }
+        if (Number(v) < x.kirim) { salah = x.n + ' sudah terkirim ' + x.kirim + ' pcs, jumlahnya tidak bisa di bawah itu.'; return; }
+        if (Number(v) !== Number(x.q)) items.push({ id: x.id, q: v });
+      });
+      if (salah) { hasil.innerHTML = '<div class="msg bad">' + esc(salah) + '</div>'; return; }
+      if (!items.length) { hasil.innerHTML = '<div class="msg bad">Belum ada jumlah yang diubah.</div>'; return; }
+      b.disabled = true; b.textContent = 'Menyimpan…';
+      var u = await sb.rpc('rp_ubah', { p_no: o.no, p_items: items, p_alasan: alasan });
+      var gagal = u.error ? u.error.message : (!u.data || !u.data.ok) ? ((u.data && u.data.pesan) || 'Gagal menyimpan.') : '';
+      if (gagal) { hasil.innerHTML = '<div class="msg bad">' + esc(gagal) + '</div>'; b.disabled = false; b.textContent = 'Simpan perubahan'; return; }
+      await sb.from('md_aksi').insert({ fungsi: 'segarkan', param: {}, ringkas: 'Hitung ulang sesudah ubah jumlah ' + o.no }); segarLangsung();
+      tempat.innerHTML = '<div class="msg ok">' + esc(u.data.pesan) + ' Daftar diperbarui dalam beberapa detik.</div>';
+    };
   }
 
   // ======================= PERSETUJUAN =======================
