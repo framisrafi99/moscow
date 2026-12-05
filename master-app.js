@@ -10,7 +10,10 @@
     'md:gudang': 'gudang', 'md:beli:lalu': 'beliLalu', 'md:pengadaan': 'pengadaan', 'md:tanpa': 'tanpa',
     'md:prod': 'prod', 'md:botol': 'botol', 'md:bbk': 'bbk', 'md:rpd': 'rpd', 'md:rbb': 'rbb', 'md:pp:prod': 'ppProd', 'md:pp:bahan': 'ppBahan',
     'md:barang': 'barang', 'md:akses': 'akses', 'md:acc': 'acc', 'md:acc:lalu': 'accLalu', 'md:hrgnaik': 'hrgnaik', 'md:hbb': 'hbb', 'md:tpb': 'tpb' };
-  function jumlahTunggu() { return (D.setuju && D.setuju.menunggu || 0) + (D.request && D.request.n || 0) + (window.KoreksiJual ? window.KoreksiJual.menunggu() : 0); }
+  function jumlahTunggu() { return (D.setuju && D.setuju.menunggu || 0) + (D.request && D.request.n || 0) + (window.KoreksiJual ? window.KoreksiJual.menunggu() : 0) + (KS && KS.ok ? KS.menunggu || 0 : 0); }
+  // 5 Des 2026: ajuan penyesuaian saldo Kas tunai Toko Offline (ACC General Manager).
+  var KS = null;
+  async function muatKs() { try { var r = await sb.rpc('toko_kas_sesuai_daftar', { p_toko: null }); KS = r.error ? null : r.data; } catch (e) { KS = null; } }
 
   M.mulai({
     aplikasi: 'MASTER DATA', masukJudul: 'Master Data', masukTeks: 'Pusat kendali manajemen Moscow Supplies. Masuk memakai akun Google yang sudah didaftarkan.',
@@ -76,6 +79,7 @@
         setelah: function (k) { sb.from('md_aksi').insert({ fungsi: 'segarkan', param: {}, ringkas: 'Hitung ulang sesudah koreksi penjualan ' + k.no }).then(function () { }, function () { }); } });
       try { await window.KoreksiJual.muatSetuju(); } catch (e) { }
     }
+    await muatKs();
     M.badge('setuju', jumlahTunggu());
     gambarBeranda(BR.janji ? false : undefined);
     var sisa = Object.keys(KUNCI).filter(function (k) { return INTI.indexOf(k) < 0; });
@@ -2816,16 +2820,16 @@
   function gambarSetuju() {
     var el = $('bSetuju');
     var nR = D.request ? D.request.n || 0 : 0, nP = D.pantau ? (D.pantau.aktif || []).length : 0, nS = D.setuju ? D.setuju.menunggu || 0 : 0;
-    var nK = window.KoreksiJual ? window.KoreksiJual.menunggu() : 0;
-    M.badge('setuju', nR + nS + nK);
+    var nK = window.KoreksiJual ? window.KoreksiJual.menunggu() : 0, nKs = KS && KS.ok ? KS.menunggu || 0 : 0;
+    M.badge('setuju', nR + nS + nK + nKs);
     var antre = D.aksi.filter(function (a) { return a.status === 'menunggu'; });
     var h = '<div id="msgUtama"></div>';
     if (antre.length) h += '<div class="msg tunggu">' + antre.length + ' keputusan sedang diterapkan ke Google Sheets (paling lambat 10 menit): ' + antre.slice(0, 3).map(function (a) { return esc(a.ringkas); }).join(' · ') + '</div>';
     h += '<div class="chip" role="group" aria-label="Bagian persetujuan">' +
-      [['request', 'Request barang', nR + ' menunggu'], ['pantau', 'Pantau pengiriman', nP + ' berjalan'], ['sesuai', 'Penyesuaian stok', nS + ' menunggu'], ['koreksi', 'Koreksi penjualan', nK + ' menunggu'], ['otomatis', 'Disetujui otomatis', (OTO ? OTO.length : '…') + ' (30 hari)']].map(function (b) {
+      [['request', 'Request barang', nR + ' menunggu'], ['pantau', 'Pantau pengiriman', nP + ' berjalan'], ['sesuai', 'Penyesuaian stok', nS + ' menunggu'], ['koreksi', 'Koreksi penjualan', nK + ' menunggu'], ['kas', 'Penyesuaian kas', nKs + ' menunggu'], ['otomatis', 'Disetujui otomatis', (OTO ? OTO.length : '…') + ' (30 hari)']].map(function (b) {
         return '<button type="button" data-bg="' + b[0] + '" aria-pressed="' + (BAGIAN === b[0]) + '"><span>' + b[1] + '</span><b>' + b[2] + '</b></button>';
       }).join('') + '</div>';
-    h += '<div id="bgRequest"' + (BAGIAN === 'request' ? '' : ' hidden') + '></div><div id="bgPantau"' + (BAGIAN === 'pantau' ? '' : ' hidden') + '></div><div id="bgSesuai"' + (BAGIAN === 'sesuai' ? '' : ' hidden') + '></div><div id="bgKoreksi"' + (BAGIAN === 'koreksi' ? '' : ' hidden') + '></div><div id="bgOtomatis"' + (BAGIAN === 'otomatis' ? '' : ' hidden') + '></div>';
+    h += '<div id="bgRequest"' + (BAGIAN === 'request' ? '' : ' hidden') + '></div><div id="bgPantau"' + (BAGIAN === 'pantau' ? '' : ' hidden') + '></div><div id="bgSesuai"' + (BAGIAN === 'sesuai' ? '' : ' hidden') + '></div><div id="bgKoreksi"' + (BAGIAN === 'koreksi' ? '' : ' hidden') + '></div><div id="bgOtomatis"' + (BAGIAN === 'otomatis' ? '' : ' hidden') + '></div><div id="bgKas"' + (BAGIAN === 'kas' ? '' : ' hidden') + '></div>';
     var log = D.aksi.filter(function (a) { return a.fungsi !== 'segarkan'; });
     if (log.length) {
       h += '<div class="cd"><h3>Keputusan dari aplikasi baru</h3><table class="tabel"><tbody>' + log.slice(0, 10).map(function (a) {
@@ -2835,8 +2839,42 @@
     }
     el.innerHTML = h;
     el.querySelectorAll('[data-bg]').forEach(function (b) { b.onclick = function () { BAGIAN = b.getAttribute('data-bg'); gambarSetuju(); }; });
-    gambarRequest(); gambarPantau(); gambarSesuai(); gambarOtomatis();
+    gambarRequest(); gambarPantau(); gambarSesuai(); gambarOtomatis(); gambarKas();
     if (window.KoreksiJual) window.KoreksiJual.gambarSetuju($('bgKoreksi'));
+  }
+
+  var KS_SIBUK = false;
+  function gambarKas() {
+    var el = $('bgKas'); if (!el) return;
+    if (!KS || !KS.ok) { el.innerHTML = '<div class="cd"><div class="ksg">' + (KS ? esc(KS.pesan || 'Gagal memuat.') : 'Memuat…') + '</div></div>'; return; }
+    var L = KS.list || [], T = L.filter(function (x) { return x.st === 'Menunggu'; }), R = L.filter(function (x) { return x.st !== 'Menunggu'; });
+    var h = '<div id="ksMsg"></div>';
+    h += T.length ? T.map(function (x) {
+      return '<div class="cd"><h3>' + esc(x.no) + ' · ' + esc(x.toko) + ' · <span style="color:' + (x.selisih < 0 ? '#B42318' : '#146C43') + '">' + (x.selisih < 0 ? 'kurang ' : 'lebih ') + rp(Math.abs(x.selisih)) + '</span></h3>' +
+        '<p class="sb">Diajukan ' + esc(x.t) + (x.oleh ? ' oleh ' + esc(x.oleh) : '') + '. Uang di laci ' + rp(x.dihitung) + ', tercatat ' + rp(x.tercatat) + '.<br>Alasan: <b>' + esc(x.alasan) + '</b></p>' +
+        '<p class="sb">Kalau disetujui, Kas Toko Offline di Accounting ' + (x.selisih < 0 ? 'dikurangi' : 'ditambah') + ' ' + rp(Math.abs(x.selisih)) + ' (kategori Penyesuaian saldo).</p>' +
+        '<input id="ksCat_' + esc(x.no) + '" placeholder="Catatan (wajib kalau ditolak)" maxlength="160" style="width:100%;margin:6px 0">' +
+        '<div style="display:flex;gap:8px"><button type="button" class="tbl pri" data-ks="1" data-no="' + esc(x.no) + '"' + (KS_SIBUK ? ' disabled' : '') + '>Setujui</button>' +
+        '<button type="button" class="tbl mer" data-ks="0" data-no="' + esc(x.no) + '"' + (KS_SIBUK ? ' disabled' : '') + '>Tolak</button></div></div>';
+    }).join('') : '<div class="cd"><div class="aman">Tidak ada ajuan penyesuaian kas yang menunggu.</div></div>';
+    if (R.length) h += '<div class="cd"><h3>Riwayat</h3><table class="tabel"><tbody>' + R.slice(0, 15).map(function (x) {
+      return '<tr><td>' + esc(x.no) + ' · ' + (x.selisih < 0 ? 'kurang ' : 'lebih ') + rp(Math.abs(x.selisih)) + '<small>' + esc(x.t) + ' · ' + esc(x.alasan) + (x.catatan ? ' · ' + esc(x.catatan) : '') + '</small></td><td class="r"><span class="label ' + (x.st === 'Disetujui' ? 'ok' : x.st === 'Ditolak' ? 'no' : 'abu') + '">' + esc(x.st) + '</span></td></tr>';
+    }).join('') + '</tbody></table></div>';
+    el.innerHTML = h;
+    el.querySelectorAll('[data-ks]').forEach(function (b) {
+      b.onclick = async function () {
+        if (KS_SIBUK) return;
+        var no = b.getAttribute('data-no'), setuju = b.getAttribute('data-ks') === '1', ci = $('ksCat_' + no), cat = ci ? ci.value.trim() : '';
+        if (!setuju && cat.length < 3) { $('ksMsg').innerHTML = '<div class="msg bad">Tulis alasan penolakan di kolom catatan.</div>'; return; }
+        if (!confirm((setuju ? 'Setujui ' : 'Tolak ') + no + '?')) return;
+        KS_SIBUK = true; gambarKas();
+        var r = await sb.rpc('toko_kas_sesuai_putus', { p_no: no, p_setuju: setuju, p_catatan: cat });
+        KS_SIBUK = false;
+        var ok = !r.error && r.data && r.data.ok, ps = r.error ? r.error.message : (r.data && r.data.pesan) || 'Gagal.';
+        await muatKs(); gambarSetuju();
+        var m = $('ksMsg'); if (m) m.innerHTML = '<div class="msg ' + (ok ? 'ok' : 'bad') + '">' + esc(ps) + '</div>';
+      };
+    });
   }
 
   // 26 Nov 2026: riwayat penyesuaian stok yang disetujui otomatis (selisih kecil < Rp100.000; maks Rp300.000 per staf per hari).
