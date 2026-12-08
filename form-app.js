@@ -998,13 +998,26 @@
     var jalan = Promise.resolve().then(function () { return panggilAsli(f, a); }).then(function (t) {
       var d = null; try { d = JSON.parse(t); } catch (e) { }
       if (!(d && d.ok === false)) SIMPAN_BARU[k] = { w: Date.now(), t: t };
+      // 8 Des 2026: barang yang sudah ditekan "Diterima" langsung hilang dari daftar (tidak bisa ditekan lagi).
+      if (f === 'ptrTerima' && d && d.ok) { hilang = true; if (window.Lembar) window.Lembar.lupakan(); hapusKartu(kunciBt); }
       return t;
     });
+    var hilang = false;
     SIMPAN_JALAN[k] = jalan;
     jalan.then(selesai, selesai);
-    function selesai() { delete SIMPAN_JALAN[k]; if (kunciBt) kunciBt.disabled = false; }
+    function selesai() { delete SIMPAN_JALAN[k]; if (kunciBt && !hilang) kunciBt.disabled = false; }
     return jalan;
   };
+  // Kartu = bagian terkecil di sekitar tombol yang memuat nomor pengajuan (PG-...), ditambah pembungkus yang hanya berisi kartu itu.
+  function hapusKartu(bt) {
+    if (!bt || !bt.parentElement || !/^(BUTTON|INPUT)$/.test(bt.tagName)) return;
+    var el = bt;
+    while (el.parentElement && el.parentElement.tagName !== 'BODY' && !/PG-\d{6}-\d+/.test(el.textContent || '')) el = el.parentElement;
+    if (!/PG-\d{6}-\d+/.test(el.textContent || '') || el.tagName === 'BODY') { bt.disabled = true; bt.textContent = '✓ Sudah diterima'; return; }
+    for (var lv = 0; lv < 2 && el.parentElement && el.parentElement.tagName !== 'BODY' && el.parentElement.children.length === 1; lv++) el = el.parentElement;
+    el.style.transition = 'opacity .25s'; el.style.opacity = '0';
+    setTimeout(function () { if (el.parentElement) el.parentElement.removeChild(el); }, 260);
+  }
   function kirimLama(f, a) {
     return kirim(f, a).then(function (d) {
       // Sesudah simpan: data lembar dimuat ulang; kalau salinan ke Supabase belum jadi, baca lewat Apps Script dulu.
