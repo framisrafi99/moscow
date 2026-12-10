@@ -53,7 +53,7 @@
       window.Akunting.mbDaftar(sb).catch(function () { return null; }),
       bhSiap || window.BagiHasilMd.hitung(sb, bulan).catch(function (e) { return { ok: false, pesan: e.message }; }),
       sb.from('toko_jual_log').select('toko').gte('tanggal', dari).lte('tanggal', sampai),
-      sb.from('dana_cair').select('platform').eq('bulan', bulan).eq('toko', 'Official')
+      sb.rpc('dana_cair_ada', { p_toko: 'Official', p_bulan: bulan })
     ]);
     // file 74
     var tunggu = h[0] && h[0].ok ? h[0].list.filter(function (x) { return x.st === 'Menunggu'; }).length : 0;

@@ -40,10 +40,11 @@
       var kat = 'Penjualan ' + toko, piutang = 'Setoran ' + toko + ' (belum disetor)', tag = '[BH ' + bulan + ']', rows = [];
       acc.forEach(function (r) {
         if (t(r.status, 20) !== 'Aktif') return;
-        var masuk = t(r.jenis, 10) === 'Masuk' && t(r.kategori, 80) === kat, pindah = t(r.jenis, 10) === 'Pindah' && t(r.akun, 60) === piutang;
+        var masuk = t(r.jenis, 10) === 'Masuk' && t(r.kategori, 80) === kat, pindah = /^(Pindah|Keluar)$/.test(t(r.jenis, 10)) && t(r.akun, 60) === piutang;
         if (!masuk && !pindah) return;
         if (String(r.keterangan || '').indexOf(tag) === -1) return;
-        rows.push({ no: t(r.no, 20), t: t(r.tanggal, 10), akun: t(pindah ? r.akun_tujuan : r.akun, 60), v: bulat(r.nominal) });
+        // 10 Des 2026: Keluar dari akun setoran bertanda [BH] = selisih yang dihapuskan (sql/279).
+        rows.push({ no: t(r.no, 20), t: t(r.tanggal, 10), akun: t(t(r.jenis, 10) === 'Pindah' ? r.akun_tujuan : (t(r.jenis, 10) === 'Keluar' ? 'Dihapuskan' : r.akun), 60), v: bulat(r.nominal) });
       });
       return rows;
     }
