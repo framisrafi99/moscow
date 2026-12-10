@@ -29,7 +29,7 @@
     if (r.error || !r.data || r.data.ok !== true || !window.BagiHasil || !window.BagiHasil.invoice) return { bulan: b, gagal: true };
     var v = window.BagiHasil.invoice(S.toko, b, r.data, true);
     if (!v || v.ok === false) return { bulan: b, gagal: true };
-    return { bulan: b, terbit: !!v.terbit, kurang: v.kurang || [], harus: Math.round(v.setoran || 0), tercatat: Math.round(v.tercatat || 0), no: v.no };
+    return { bulan: b, terbit: !!v.terbit, kurang: v.kurang || [], harus: Math.round(v.setoran || 0), tercatat: Math.round(v.tercatat || 0), no: v.no, rek: v.rekpt || '' };
   }
 
   async function muat() {
@@ -58,12 +58,14 @@
     return h;
   }
 
+  function rekPt() { var r = ''; (S.bulan || []).forEach(function (x) { if (!r && x.rek) r = x.rek; }); return r; }
   function gambar() {
     var d = S.d, adaSisa = S.bulan.filter(function (x) { return x.terbit && x.harus - x.tercatat >= 1000; });
     var h = '<div id="stPesan" class="msg ok" hidden></div>' +
       '<div class="cd"><div class="kpl"><h3>Bukti transfer setoran</h3><span class="sb">' + esc(S.toko) + '</span></div>' +
       '<p class="sb" style="margin:0">Setelah mentransfer bagian Moscow Supplies dari bagi hasil, upload foto atau PDF bukti transfernya di sini. ' +
       'Begitu tersimpan, setoran langsung tercatat masuk ke Rekening PT Moscow Supplies.</p>' +
+      (rekPt() ? '<div class="msg w" style="margin-top:8px"><b>Transfer setoran wajib ke Rekening PT:</b> ' + esc(rekPt()) + '. Jangan transfer ke rekening lain.</div>' : '') +
       '<div class="gulir"><table class="tabel"><thead><tr><th>Bulan bagi hasil</th><th class="r">Harus disetor</th><th class="r">Status</th></tr></thead><tbody>' +
       S.bulan.map(kartuBulan).join('') + '</tbody></table></div>' +
       (adaSisa.length ? '<button type="button" class="tbl pri" id="stBaru">Upload bukti transfer</button>' : '<p class="sb" style="margin:0">Tidak ada setoran yang menunggu bukti transfer.</p>') +

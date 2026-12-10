@@ -411,7 +411,8 @@
       bersih: Math.round(d.bersih || 0), bagianToko: Math.round(d.medan || 0), bagianMoscow: Math.round(d.moscowBagian || 0),
       setoran: Math.round(d.moscow || 0), tercatat: tercatat, titipan: d.titipan || null,
       items: items, biaya: d.biaya || [], tanpa: d.tanpa || [],
-      akun: (SAL_pasar_(toko).length && D.akunpen) ? teks(D.akunpen, 60) : 'Rekening PT',
+      // 10 Des 2026: semua setoran bagi hasil wajib ke Rekening PT (no. rekening dari kasir_setelan 'Invoice order', tidak ditulis di kode).
+      akun: 'Rekening PT', rekpt: teks(D.rekpt || '', 120),
       dibuat: jamSekarang(), kunci: D.kunci || null
     };
     // file 78: toko laporan bulan (Renon)

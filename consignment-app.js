@@ -397,7 +397,8 @@
       styles: { fontSize: 9.5, cellPadding: 1.8 }, headStyles: { fillColor: biru }, columnStyles: { 1: { halign: 'right', cellWidth: 45 } },
       didParseCell: function (h) { if (h.section === 'body' && (tebal[h.row.raw[0]] || /^Disetor/.test(h.row.raw[0]))) h.cell.styles.fontStyle = 'bold'; } });
     y = doc.lastAutoTable.finalY + 3; doc.setFontSize(9); doc.setTextColor.apply(doc, abu);
-    doc.text('Setor ke: ' + (v.akun || 'Rekening PT'), L, y + 2); y += 7; doc.setTextColor(30, 36, 48);
+    doc.setFont('helvetica', 'bold'); doc.setTextColor(30, 36, 48);
+    doc.text('Transfer setoran wajib ke Rekening PT' + (v.rekpt ? ': ' + v.rekpt : ''), L, y + 2); doc.setFont('helvetica', 'normal'); y += 7;
     if (v.dana && v.dana.length) {
       var dana = v.dana.map(function (f) {
         if (f.manual) return [f.pf, f.ket || '', '', '', f.belumIsi ? 'belum diisi' : rpP(f.cair), ''];
