@@ -316,7 +316,8 @@
       semuaBaris(sb, 'toko_retur_log', 'id,baris_sheet,tanggal,toko,nilai'),
       window.Lembar.muat(sb, ['order_log']),
       window.MdLama.mpPsn(sb),
-      semuaBaris(sb, 'tutup_buku', 'id,baris_sheet,bulan,status,oto')
+      semuaBaris(sb, 'tutup_buku', 'id,baris_sheet,bulan,status,oto'),
+      sb.from('order_kuitansi').select('no_order,data')
     ]);
     if (h[0].error) throw new Error(h[0].error.message);
     var d = h[0].data; if (!d || !d.ok) throw new Error('akunting_baca gagal');
@@ -343,11 +344,21 @@
     });
     Object.keys(ongkir).forEach(function (k) { tambah(ongkir[k].t, ongkir[k].toko, 'Ongkir dari pembeli (' + ongkir[k].toko + ')', 'Di luar laba rugi', ongkir[k].v); });
     h[3].forEach(function (r) { var t = tgl(r.tanggal), tk = rapi(r.toko, 80); if (!t || !tokoAda[tk]) return; tambah(t, tk, 'Return barang ' + tk, 'Pendapatan', -num(r.nilai)); });
+    // 10 Des 2026: uang reseller masuk ke rekening mengikuti PEMBAYARAN yang tercatat di kuitansi order (order_kuitansi,
+    // diisi dari bukti transfer Telegram / menu invoice), bukan saat order dikirim. Order dikirim yang belum dibayar tidak
+    // lagi dianggap sudah masuk Rekening PT; order yang dibayar sebelum dikirim langsung tercatat saat uangnya masuk.
+    // Laporan konsultan pajak tetap menghitung penjualan reseller dari order Dikirim/Selesai (laporan_pajak).
+    var roHidup = {};
     window.Lembar.baca(h[4], 'order_log', 13).forEach(function (r) {
-      var t = r[1] instanceof Date ? window.Lembar.format(r[1], 'yyyy-MM-dd') : tgl(r[1]);
-      if (!t || !rapi(r[0], 30)) return;
-      if (rapi(r[3], 20) !== RESELLER || !/^(dikirim|selesai)$/i.test(rapi(r[12], 20))) return;
-      tambah(t, RESELLER, 'Penjualan reseller', 'Pendapatan', num(r[11]));
+      var no = rapi(r[0], 30); if (!no || rapi(r[3], 20) !== RESELLER) return;
+      if (/^batal$/i.test(rapi(r[12], 20))) { if (!(no in roHidup)) roHidup[no] = false; return; }
+      roHidup[no] = true;
+    });
+    if (h[7] && h[7].error) throw new Error(h[7].error.message);
+    ((h[7] && h[7].data) || []).forEach(function (k) {
+      var no = rapi(k.no_order, 30); if (!roHidup[no]) return;
+      var by = (k.data && Array.isArray(k.data.bayar)) ? k.data.bayar : [];
+      by.forEach(function (b) { var t = tgl(b && b.t), v = num(b && b.v); if (t && v > 0) tambah(t, RESELLER, 'Penjualan reseller', 'Pendapatan', v); });
     });
     // File 36: penjualan marketplace Official per hari.
     var mj = {}, mo = [];
