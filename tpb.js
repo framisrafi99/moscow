@@ -52,7 +52,8 @@
       window.Dasbor.dsData(sb, opsi && opsi.gd ? { dari: dari, sampai: sampai, ringan: 'tpb', gd: opsi.gd, mpDb: !!opsi.mpDb } : { dari: dari, sampai: sampai, mpDb: !!(opsi && opsi.mpDb) }).catch(function (e) { return { ok: false, pesan: e.message }; }),
       window.Akunting.mbDaftar(sb).catch(function () { return null; }),
       bhSiap || window.BagiHasilMd.hitung(sb, bulan).catch(function (e) { return { ok: false, pesan: e.message }; }),
-      sb.from('toko_jual_log').select('toko').gte('tanggal', dari).lte('tanggal', sampai)
+      sb.from('toko_jual_log').select('toko').gte('tanggal', dari).lte('tanggal', sampai),
+      sb.from('dana_cair').select('platform').eq('bulan', bulan).eq('toko', 'Official')
     ]);
     // file 74
     var tunggu = h[0] && h[0].ok ? h[0].list.filter(function (x) { return x.st === 'Menunggu'; }).length : 0;
@@ -64,7 +65,10 @@
       var tanpa = (d.terjual && d.terjual.tanpaHpp) || [];
       tambah(!tanpa.length, 'Barang terjual tanpa HPP', tanpa.length ? tanpa.map(function (x) { return x.k; }).join(', ') : 'Semua barang terjual punya HPP.', false);
       var bc = 0; (d.akun || []).forEach(function (a) { if (/belum cair/i.test(a.n)) bc += a.v; });
-      tambah(!bc, 'Dana marketplace belum cair', bc ? 'Rp ' + GD_fmt_(bc) + ' masih tercatat belum cair. Upload laporan dana dari Shopee, Tokopedia/TikTok, dan Lazada supaya biaya marketplace masuk.' : 'Sudah cair semua.', false);
+      // 10 Des 2026: yang diperiksa adalah laporan dana Official sudah diupload. Sisa saldo di marketplace itu wajar.
+      var upPf = {}; ((h[5] && h[5].data) || []).forEach(function (r) { upPf[String(r.platform || '')] = true; });
+      var kurangPf = ['Shopee', 'Tokopedia', 'Lazada'].filter(function (pf) { return !upPf[pf]; });
+      tambah(!kurangPf.length, 'Laporan dana marketplace Official', kurangPf.length ? 'Belum diupload: ' + kurangPf.join(', ') + '. Upload supaya biaya marketplace masuk.' : 'Sudah diupload semua.' + (bc ? ' Sisa saldo di marketplace akhir bulan Rp ' + GD_fmt_(bc) + ' (wajar, ditarik bulan berikutnya).' : ''), false);
       var luar = ((d.terjual && d.terjual.saluran) || []).filter(function (s) {
         var nm = s.n === 'Reseller' ? 'Penjualan reseller' : 'Penjualan ' + s.n;
         if (/\((batal|arsip)/i.test(s.n)) return false; // toko yang dibatalkan / diarsipkan (mis. rekap Renon diganti PDF)
