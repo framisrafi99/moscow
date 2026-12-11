@@ -1,0 +1,5 @@
+-- 11 Des 2026: bukti transfer / transaksi yang sudah dicatat tidak boleh berketerangan "belum dibayar"
+-- (kata itu terbawa dari invoice/proforma yang dikirim bersama bukti transfernya). Diterapkan lewat migrasi
+-- bukti_transfer_bukan_belum_dibayar_290: fungsi _buang_belum_dibayar, trigger bb_bukti_rapi (bb_bukti) dan acc_log_rapi_telegram (acc_log).
+-- 291 (bb_kartu_ralat_291): rpc bb_kartu_ralat(p_id) menyegarkan teks kartu Telegram sebuah bukti yang sudah dicatat
+-- lewat tg-tombol { kartu: { id, teks } } (kunci robot dibaca di dalam SQL).
