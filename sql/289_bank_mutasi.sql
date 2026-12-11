@@ -74,7 +74,7 @@ begin
                       'k', left(regexp_replace(coalesce(a.keterangan, ''), '\s*\[(Telegram|Payroll|tanggal|diubah)[^\]]*\]', '', 'gi'), 160)) order by a.tanggal, a.no), '[]'::jsonb)
                     from acc_log a where a.status = 'Aktif' and a.tanggal between v_min and v_max and a.nominal > 0
                       and (a.akun = ak or (a.jenis = 'Pindah' and a.akun_tujuan = ak))
-                      and coalesce(a.keterangan, '') !~* 'bukan uang (keluar|masuk)'
+                      and coalesce(a.keterangan, '') !~* 'bukan uang (keluar|masuk)|potongan MDR|biaya admin kartu kredit'
                       and not exists (select 1 from bank_mutasi m where m.akun = ak and m.acc_no = a.no)) end);
   end loop;
   return jsonb_build_object('ok', true, 'bulan', p_bulan, 'akun', v);
