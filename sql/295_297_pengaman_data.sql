@@ -1,0 +1,5 @@
+-- 11 Des 2026 (diterapkan lewat migrasi lembar_baca_baris_lepas_295, hapus_jejak_296, perlu_tindakan_hapus_jejak_297).
+-- 295: lembar_baca mengirim nomor baris <= 0 sebagai null, supaya baris yang tidak tersambung ke sheet tetap tampil di halaman.
+-- 296: tabel hapus_jejak + trigger hapus_jejak (before delete) di 36 tabel catatan utama: setiap baris yang dihapus disimpan utuh.
+-- 297: laporan "Perlu tindakan" harian menampilkan catatan yang terhapus dalam 24 jam terakhir dan catatan yang dilaporkan hilang
+--      oleh penyelarasan Google Sheet.
