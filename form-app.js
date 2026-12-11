@@ -1711,6 +1711,11 @@
         "<h3>Belum dibayar (' + d.tunggu.length + ')</h3><div class=\"ks\">Sudah bayar dan kirim buktinya ke Telegram? Sambungkan di menu <b>Impor</b>, jangan di sini, supaya uang keluar tidak tercatat dua kali. Bayar tanpa bukti Telegram dari sini: centang barang yang dibayar, isi total invoice per barang.");
     }
     if (APP === 'mike') html = html.replace("<span>Uang masuk (omzet)</span>", "<span>Uang masuk</span>");
+    // 11 Des 2026 (sql 299): pilihan "Tanpa pengajuan (mendesak)" dihapus dari form bahan baku & produksi; server menolaknya.
+    if (APP === 'bahanbaku' || APP === 'produksi') {
+      html = html.split('<option value="__TANPA__">&#9888;&#65039; Tanpa pengajuan (mendesak)</option>').join('');
+      html = html.split(', atau pilih \\"Tanpa pengajuan (mendesak)\\".').join('. Belum ada pengajuannya? Buat dulu di menu Pengajuan (boleh belum di-ACC), lalu pilih di sini.');
+    }
     if (APP === 'mikelama') {
       html = html.replace("<h3>&#127759;&#128179; Impor menunggu dibayar</h3><div class=\"k\">Pengajuan impor yang sudah di-ACC.",
         "<h3>&#127759;&#128179; Impor belum dibayar</h3><div class=\"k\">Sudah bayar dan kirim buktinya ke Telegram? Pakai kotak biru <b>Status bayar pengajuan impor</b> di atas. Pengajuan impor yang sudah di-ACC.");
