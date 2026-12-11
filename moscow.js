@@ -336,3 +336,57 @@
     }
   };
 })();
+
+/* 11 Des 2026: aplikasi selalu segar saat dibuka lagi.
+   Saat aplikasi kembali ke layar (dari latar belakang / HP dibuka lagi), periksa versi terbaru:
+   - ada versi baru, atau aplikasi sudah lebih dari 5 menit di latar -> muat ulang otomatis;
+   - kalau pengguna baru saja mengetik (10 menit terakhir), tidak dimuat ulang paksa supaya isian tidak hilang:
+     hanya muncul pita "Ada versi baru" dengan tombol muat ulang. */
+(function () {
+  'use strict';
+  if (window.__segarOtomatis) return; window.__segarOtomatis = true;
+  var sembunyi = 0, ketik = 0, sedang = false, kini = '';
+  function tanda(html) { return (String(html).match(/[\w.-]+\.(?:js|css)\?v=\d+/g) || []).sort().join('|'); }
+  function ambil() {
+    return fetch(location.pathname + '?cek=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(tanda, function () { return ''; });
+  }
+  function catatKetik() { ketik = Date.now(); }
+  document.addEventListener('input', catatKetik, true);
+  setInterval(function () {
+    [].forEach.call(document.querySelectorAll('iframe'), function (f) {
+      try { var d = f.contentDocument; if (d && !d.__ketik) { d.__ketik = 1; d.addEventListener('input', catatKetik, true); } } catch (e) { }
+    });
+  }, 3000);
+  function muatUlang(sidik) {
+    try { if (sidik) sessionStorage.setItem('segarSidik', sidik); sessionStorage.setItem('segarWaktu', String(Date.now())); } catch (e) { }
+    try { navigator.serviceWorker.getRegistration().then(function (r) { return r && r.update(); }).catch(function () { }); } catch (e) { }
+    location.reload();
+  }
+  function pita(sidik) {
+    if (document.getElementById('segarPita')) return;
+    var p = document.createElement('div'); p.id = 'segarPita';
+    p.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:99990;background:#0C1F40;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;font:600 14px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25)';
+    p.innerHTML = '<span style="flex:1">Ada versi baru aplikasi. Simpan dulu isianmu, lalu muat ulang.</span><button type="button" style="border:0;border-radius:10px;padding:9px 12px;font:700 14px system-ui,sans-serif;background:#fff;color:#0C1F40">Muat ulang</button>';
+    p.querySelector('button').onclick = function () { muatUlang(sidik); };
+    document.body.appendChild(p);
+  }
+  function periksa(lama) {
+    if (sedang) return; sedang = true;
+    ambil().then(function (baru) {
+      sedang = false;
+      var beda = !!(baru && kini && baru !== kini), lamaDiLatar = lama > 5 * 60000, baruSajaKetik = Date.now() - ketik < 10 * 60000;
+      if (!beda && !lamaDiLatar) return;
+      // jangan berputar: versi yang sama tidak dimuat ulang dua kali berturut-turut dalam 1 menit
+      try { if (Date.now() - Number(sessionStorage.getItem('segarWaktu') || 0) < 60000) return; } catch (e) { }
+      if (baruSajaKetik) { if (beda) pita(baru); return; }
+      muatUlang(baru);
+    });
+  }
+  ambil().then(function (t) { kini = t; });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { sembunyi = Date.now(); return; }
+    var lama = sembunyi ? Date.now() - sembunyi : 0;
+    if (lama > 15000) periksa(lama);
+  });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) periksa(6 * 60000); });
+})();
