@@ -1,0 +1,6 @@
+-- 11 Des 2026 (diterapkan lewat migrasi bbk_stok_minimum_293 dan tulis_balik_jangan_hapus_294).
+-- 293: rpc bbk_minimum_hitung(p_hari, p_persediaan) mengisi bahan_baku.stok_minimum dari pemakaian (45 hari / 45 x 10 hari);
+--      perlu_tindakan_teks menambah bagian "Bahan baku di bawah stok minimum" (hanya yang belum punya pengajuan berjalan).
+-- 294: tulis_balik_tandai tidak lagi menghapus baris aplikasi saat nomor baris sheet bentrok, kecuali isinya persis sama dengan
+--      baris yang memegang nomor itu. Baris yang bentrok dipertahankan dan ditandai baris_sheet = -id.
+--      Latar: PB-261203-001, PB-261203-002, PB-261211-001 terhapus oleh aturan lama; ketiganya dipulihkan (id 86-88, baris_sheet negatif).
