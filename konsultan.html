@@ -52,6 +52,11 @@
   .kp-saring { display:flex; gap:10px; flex-wrap:wrap; align-items:end; margin:0 0 14px; }
   .kp-saring label { display:flex; flex-direction:column; gap:5px; font-size:12px; font-weight:700; color:var(--abu); flex:1 1 150px; }
   .kp-saring input, .kp-saring select { height:40px; border:1px solid var(--garis); border-radius:10px; padding:0 10px; font:inherit; background:var(--kartu); color:var(--tinta); }
+  .kp-jd { font-size:15px; margin:0 0 6px; }
+  .kp-bk th { text-align:left; } .kp-bk th:nth-child(3) { text-align:right; }
+  .kp-bk td { text-align:left; vertical-align:top; white-space:normal; } .kp-bk td:nth-child(3) { text-align:right; white-space:nowrap; } .kp-bk td:first-child { white-space:nowrap; }
+  .kp-bk .ket b { display:block; overflow-wrap:anywhere; } .kp-bk .ket span { display:block; font-size:12px; color:var(--abu); overflow-wrap:anywhere; }
+  .kp-bk .bk { display:flex; gap:6px; flex-wrap:wrap; } .kp-bk .bk .tbl { height:32px; padding:0 10px; font-size:12.5px; }
   .kp-tambah { margin:0 0 16px; } .kp-tambah summary { cursor:pointer; font-weight:700; font-size:14px; padding:6px 0; }
   @media (max-width:620px) { .kp-unggah { grid-template-columns:1fr; } }
 </style>
@@ -302,7 +307,16 @@
           '<div class="penuh"><button type="submit" class="tbl pri" id="bkKirim">Unggah untuk konsultan</button></div><div class="penuh msg" id="bkMs" hidden></div></form></details>' : '') +
         '<div class="kp-saring"><label>Bulan<select id="bkBl"><option value="">Semua bulan</option>' + bl.map(function (b) { return '<option value="' + b + '">' + nmBl(b) + '</option>'; }).join('') + '</select></label>' +
         '<label>Dari tanggal<input type="date" id="bkDari"></label><label>Sampai tanggal<input type="date" id="bkSampai"></label></div>' +
-        '<div id="bkDaftar"></div>';
+        '<h3 class="kp-jd">Bukti per transaksi</h3><p class="kp-cat" style="margin:0 0 10px">Bukti transfer, invoice, dan nota yang dilaporkan ke pembukuan, mulai 1 Desember 2026. Daftar ini mengikuti pembukuan dan masih bisa berubah sampai bulannya ditutup.</p>' +
+        '<div class="kp-saring"><label>Cari nama, keterangan, atau nomor transaksi<input id="bkCari" placeholder="mis. nama toko atau ekspedisi"></label><button type="button" class="tbl" id="bkCsv">Unduh daftar (CSV)</button></div>' +
+        '<div id="bkTrx"></div>' +
+        '<h3 class="kp-jd" style="margin-top:22px">Berkas kumpulan</h3><div id="bkDaftar"></div>';
+      $('bkCari').oninput = gambarTrx;
+      $('bkCsv').onclick = function () {
+        var L = saringTrx(); if (!L.length) { alert('Tidak ada transaksi pada periode ini.'); return; }
+        unduhCsv('Bukti per transaksi.csv', [['Tanggal', 'No transaksi', 'Jenis', 'Pihak (terbaca dari bukti)', 'Keterangan', 'Akun', 'Kategori', 'Nominal', 'Jumlah bukti']].concat(L.map(function (x) {
+          return [tglID(x.tanggal), x.no, x.jenis, x.pihak || '', x.keterangan || '', x.akun || '', x.kategori || '', Math.round(Number(x.nominal) || 0), (x.bukti || []).length]; })));
+      };
       $('bkBl').onchange = function () { var b = this.value; $('bkDari').value = b ? b + '-01' : ''; $('bkSampai').value = b ? akhirBl(b) : ''; muatBukti(); };
       $('bkDari').onchange = $('bkSampai').onchange = function () { $('bkBl').value = ''; muatBukti(); };
       if (mj) $('bkForm').onsubmit = async function (e) {
@@ -324,9 +338,43 @@
     }
     muatBukti();
   }
+  var bkTrx = [], bkTanpa = 0, bkUrut = 0;
+  var NM_DOK = { transfer: 'Bukti transfer', invoice: 'Invoice', nota: 'Nota' };
+  function saringTrx() {
+    var q = ($('bkCari').value || '').toLowerCase().trim();
+    return !q ? bkTrx : bkTrx.filter(function (x) { return [x.no, x.pihak, x.keterangan, x.akun, x.kategori].join(' ').toLowerCase().indexOf(q) > -1; });
+  }
+  function gambarTrx() {
+    var el = $('bkTrx'), L = saringTrx();
+    if (!bkTrx.length) { el.innerHTML = '<div class="msg w">Tidak ada transaksi dengan bukti pada periode ini. Bukti per transaksi tersedia mulai 1 Desember 2026; untuk bulan sebelumnya lihat Berkas kumpulan di bawah.</div>'; return; }
+    el.innerHTML = '<p class="kp-cat" style="margin:0 0 8px">' + L.length + ' transaksi dengan bukti' + (bkTanpa ? ' · ' + bkTanpa + ' pengeluaran lain pada periode ini tidak punya lampiran (tunai, potongan platform, atau hanya ada di rekening koran)' : '') + '.</p>' +
+      (L.length ? '<div class="kp-gulir"><table class="kp-tb kp-bk"><thead><tr><th>Tanggal</th><th>Transaksi</th><th>Nominal</th><th>Bukti</th></tr></thead><tbody>' + L.map(function (x) {
+        var n = {};
+        return '<tr><td>' + tglID(x.tanggal) + '</td><td class="ket"><b>' + esc(x.pihak || x.keterangan || '') + '</b>' + (x.pihak ? '<span>' + esc(x.keterangan || '') + '</span>' : '') +
+          '<span>' + esc([x.no, x.jenis === 'Keluar' ? 'Uang keluar' : x.jenis === 'Masuk' ? 'Uang masuk' : x.jenis, x.akun, x.kategori].filter(Boolean).join(' · ')) + '</span></td>' +
+          '<td>' + rp(x.nominal) + '</td><td><div class="bk">' + (x.bukti || []).map(function (b) {
+            var nm = NM_DOK[b.dok] || 'Lampiran'; n[nm] = (n[nm] || 0) + 1;
+            return '<button type="button" class="tbl" data-bukti="' + esc(b.berkas) + '">' + nm + (n[nm] > 1 ? ' ' + n[nm] : '') + '</button>';
+          }).join('') + '</div></td></tr>';
+      }).join('') + '</tbody></table></div>' : '<div class="msg w">Tidak ada yang cocok dengan pencarian.</div>');
+    el.querySelectorAll('[data-bukti]').forEach(function (b) { b.onclick = async function () {
+      var w = window.open('', '_blank'); b.disabled = true;
+      var s = await sb.storage.from('bukti-bayar').createSignedUrl(b.getAttribute('data-bukti'), 300); b.disabled = false;
+      if (s.error) { if (w) w.close(); alert('Gagal membuka bukti: ' + s.error.message); return; }
+      if (w) w.location.href = s.data.signedUrl; else location.href = s.data.signedUrl;
+    }; });
+  }
+  async function muatTrx(d1, d2) {
+    var el = $('bkTrx'), urut = ++bkUrut; el.innerHTML = '<div class="ksg">Memuat transaksi…</div>';
+    var r = await sb.rpc('konsultan_bukti_transaksi', { p_dari: d1 || null, p_sampai: d2 || null });
+    if (urut !== bkUrut) return;
+    if (r.error || !r.data || !r.data.ok) { el.innerHTML = '<div class="msg bad">Transaksi gagal dimuat: ' + esc((r.error && r.error.message) || (r.data && r.data.pesan) || '') + '</div>'; return; }
+    bkTrx = r.data.rows || []; bkTanpa = Number(r.data.tanpa_bukti) || 0; gambarTrx();
+  }
   async function muatBukti() {
     var el = $('bkDaftar'), mj = peran === 'manajemen', d1 = $('bkDari').value, d2 = $('bkSampai').value;
-    if (d1 && d2 && d2 < d1) { el.innerHTML = '<div class="msg bad">Tanggal akhir tidak boleh sebelum tanggal awal.</div>'; return; }
+    if (d1 && d2 && d2 < d1) { el.innerHTML = ''; $('bkTrx').innerHTML = '<div class="msg bad">Tanggal akhir tidak boleh sebelum tanggal awal.</div>'; return; }
+    muatTrx(d1, d2);
     el.innerHTML = '<div class="ksg">Memuat bukti…</div>';
     var r = await sb.rpc('konsultan_bukti_daftar', { p_dari: d1 || null, p_sampai: d2 || null });
     if (r.error || !r.data || !r.data.ok) { el.innerHTML = '<div class="msg bad">Bukti gagal dimuat: ' + esc((r.error && r.error.message) || (r.data && r.data.pesan) || '') + '</div>'; return; }
