@@ -2,7 +2,7 @@
 // Halaman (HTML): selalu versi terbaru dari server, cadangan bila offline.
 // File berversi (?v=…): langsung dari simpanan HP/laptop (versi baru = alamat baru), jadi tidak perlu menunggu server.
 // Gambar & ikon: tampil dari simpanan, diperbarui diam-diam di belakang.
-var CACHE = 'moscow-v310';
+var CACHE = 'moscow-v311';
 var FILES = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -25,6 +25,7 @@ function simpan(req, res) {
 self.addEventListener('fetch', function (e) {
   var r = e.request, u = new URL(r.url);
   if (u.origin !== location.origin || r.method !== 'GET') return;
+  if (/[?&]cek=/.test(u.search)) return;   // pemeriksaan versi (moscow.js): langsung ke server, tidak disimpan
   if (r.mode === 'navigate') {
     e.respondWith(fetch(r, { cache: 'no-cache' }).then(function (res) { return simpan(r, res); }).catch(function () { return caches.match(r, { ignoreSearch: true }); }));
     return;
