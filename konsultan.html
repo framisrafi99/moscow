@@ -49,12 +49,17 @@
   .kp-st.baru { background:#FFF2CC; color:#7A5300; } .kp-st.selesai { background:#DCEFE0; color:#14532D; }
   .kp-sr .aksi { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
   .kp-sr .aksi textarea { flex:1 1 100%; min-height:70px; border:1px solid var(--garis); border-radius:10px; padding:8px 10px; font:inherit; }
+  .kp-saring { display:flex; gap:10px; flex-wrap:wrap; align-items:end; margin:0 0 14px; }
+  .kp-saring label { display:flex; flex-direction:column; gap:5px; font-size:12px; font-weight:700; color:var(--abu); flex:1 1 150px; }
+  .kp-saring input, .kp-saring select { height:40px; border:1px solid var(--garis); border-radius:10px; padding:0 10px; font:inherit; background:var(--kartu); color:var(--tinta); }
+  .kp-tambah { margin:0 0 16px; } .kp-tambah summary { cursor:pointer; font-weight:700; font-size:14px; padding:6px 0; }
   @media (max-width:620px) { .kp-unggah { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
 <main id="mIsi">
   <section data-bagian="laporan"><div id="isiLap"><div class="ksg">Memuat…</div></div></section>
+  <section data-bagian="bukti"><div id="isiBukti"><div class="ksg">Memuat…</div></div></section>
   <section data-bagian="omzet"><div id="isiOmzet"><div class="ksg">Memuat…</div></div></section>
   <section data-bagian="gaji"><div id="isiGaji"><div class="ksg">Memuat…</div></div></section>
   <section data-bagian="dokumen"><div id="isiDok"><div class="ksg">Memuat…</div></div></section>
@@ -85,6 +90,7 @@
     izin: function (ctx) { return BOLEH.indexOf(ctx.peran) > -1 ? true : (ctx.peran ? 'Akun ' + ctx.email + ' tidak punya akses ke halaman konsultan pajak.' : false); },
     menu: [
       { k: 'laporan', nm: 'Laporan bulanan', ik: 'laporan', judul: 'Laporan bulanan' },
+      { k: 'bukti', nm: 'Bukti pembayaran', ik: 'kasir', judul: 'Bukti pembayaran' },
       { k: 'omzet', nm: 'Omzet & batas PKP', ik: 'uang', judul: 'Omzet & batas PKP' },
       { k: 'gaji', nm: 'Payroll (PPh 21)', ik: 'org', judul: 'Payroll untuk PPh 21' },
       { k: 'dokumen', nm: 'Dokumen', ik: 'dok', judul: 'Dokumen pendukung' },
@@ -111,6 +117,7 @@
     else if (k === 'omzet') gambarOmzet(2026);
     else if (k === 'gaji') gambarGaji(BULAN[0]);
     else if (k === 'dokumen') gambarDok();
+    else if (k === 'bukti') gambarBukti();
     else if (k === 'saran') gambarSaran();
   }
   setInterval(function () { var k = M.aktif && M.aktif(); if (k) buka(k); }, 700);
@@ -272,6 +279,72 @@
       if (c.error || !c.data || !c.data.ok) { await sb.storage.from('konsultan').remove([path]); tampil('Gagal menyimpan: ' + ((c.error && c.error.message) || (c.data && c.data.pesan))); btn.disabled = false; btn.textContent = 'Unggah untuk konsultan'; return; }
       gambarDok();
     };
+  }
+  // ---------- 5. Bukti pembayaran (11 Des 2026, SQL 284) ----------
+  // Berkas bukti transfer & invoice per periode. Konsultan menyaring per bulan atau rentang tanggal lalu mengunduh.
+  var bkDari = '', bkSampai = '';
+  function tglID(t) { return t ? t.slice(8, 10) + '/' + t.slice(5, 7) + '/' + t.slice(0, 4) : ''; }
+  function akhirBl(b) { return b + '-' + String(new Date(Number(b.slice(0, 4)), Number(b.slice(5, 7)), 0).getDate()).padStart(2, '0'); }
+  function periodeTeks(x) {
+    if (x.dari && x.sampai && x.dari.slice(0, 7) === x.sampai.slice(0, 7) && x.dari.slice(8) === '01' && x.sampai === akhirBl(x.dari.slice(0, 7))) return nmBl(x.dari);
+    return tglID(x.dari) + ' sampai ' + tglID(x.sampai);
+  }
+  async function gambarBukti() {
+    var el = $('isiBukti'), mj = peran === 'manajemen';
+    if (!$('bkDaftar')) {
+      var th = new Date().getFullYear(), bl = [];
+      for (var y = th; y >= 2026; y--) for (var m = 12; m >= 1; m--) bl.push(y + '-' + String(m).padStart(2, '0'));
+      el.innerHTML = catatManajemen() +
+        (mj ? '<details class="kp-tambah"><summary>Unggah bukti pembayaran</summary><form class="kp-unggah" id="bkForm" style="margin-top:10px">' +
+          '<label class="penuh">Judul<input id="bkJudul" required maxlength="120" placeholder="mis. Bukti transfer dan invoice Desember 2026"></label>' +
+          '<label>Periode dari tanggal<input type="date" id="bkUDari" required></label><label>Sampai tanggal<input type="date" id="bkUSampai" required></label>' +
+          '<label class="penuh">File (PDF, gambar, zip; maks. 25 MB)<input type="file" id="bkFile" required accept=".pdf,.jpg,.jpeg,.png,.zip,.xlsx,.xls"></label>' +
+          '<div class="penuh"><button type="submit" class="tbl pri" id="bkKirim">Unggah untuk konsultan</button></div><div class="penuh msg" id="bkMs" hidden></div></form></details>' : '') +
+        '<div class="kp-saring"><label>Bulan<select id="bkBl"><option value="">Semua bulan</option>' + bl.map(function (b) { return '<option value="' + b + '">' + nmBl(b) + '</option>'; }).join('') + '</select></label>' +
+        '<label>Dari tanggal<input type="date" id="bkDari"></label><label>Sampai tanggal<input type="date" id="bkSampai"></label></div>' +
+        '<div id="bkDaftar"></div>';
+      $('bkBl').onchange = function () { var b = this.value; $('bkDari').value = b ? b + '-01' : ''; $('bkSampai').value = b ? akhirBl(b) : ''; muatBukti(); };
+      $('bkDari').onchange = $('bkSampai').onchange = function () { $('bkBl').value = ''; muatBukti(); };
+      if (mj) $('bkForm').onsubmit = async function (e) {
+        e.preventDefault();
+        var f = $('bkFile').files[0], ms = $('bkMs'), btn = $('bkKirim'); if (!f || btn.disabled) return;
+        var tampil = function (t, ok) { ms.hidden = false; ms.className = 'penuh msg ' + (ok ? 'ok' : 'bad'); ms.textContent = t; };
+        var d1 = $('bkUDari').value, d2 = $('bkUSampai').value;
+        if (!d1 || !d2 || d2 < d1) { tampil('Periode belum benar: tanggal akhir tidak boleh sebelum tanggal awal.'); return; }
+        if (f.size > 25 * 1024 * 1024) { tampil('File lebih dari 25 MB.'); return; }
+        btn.disabled = true; btn.textContent = 'Mengunggah…';
+        var selesai = function () { btn.disabled = false; btn.textContent = 'Unggah untuk konsultan'; };
+        var aman = f.name.replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80), path = d1.slice(0, 7) + '/' + Date.now() + '_' + aman;
+        var u = await sb.storage.from('konsultan').upload(path, f, { contentType: f.type || 'application/octet-stream', upsert: false });
+        if (u.error) { tampil('Gagal mengunggah: ' + u.error.message); selesai(); return; }
+        var c = await sb.rpc('konsultan_bukti_catat', { p_judul: $('bkJudul').value, p_path: path, p_ukuran: f.size, p_jenis: f.type || '', p_dari: d1, p_sampai: d2 });
+        if (c.error || !c.data || !c.data.ok) { await sb.storage.from('konsultan').remove([path]); tampil('Gagal menyimpan: ' + ((c.error && c.error.message) || (c.data && c.data.pesan))); selesai(); return; }
+        $('bkForm').reset(); selesai(); tampil('Bukti tersimpan dan sudah bisa diunduh konsultan.', true); muatBukti();
+      };
+    }
+    muatBukti();
+  }
+  async function muatBukti() {
+    var el = $('bkDaftar'), mj = peran === 'manajemen', d1 = $('bkDari').value, d2 = $('bkSampai').value;
+    if (d1 && d2 && d2 < d1) { el.innerHTML = '<div class="msg bad">Tanggal akhir tidak boleh sebelum tanggal awal.</div>'; return; }
+    el.innerHTML = '<div class="ksg">Memuat bukti…</div>';
+    var r = await sb.rpc('konsultan_bukti_daftar', { p_dari: d1 || null, p_sampai: d2 || null });
+    if (r.error || !r.data || !r.data.ok) { el.innerHTML = '<div class="msg bad">Bukti gagal dimuat: ' + esc((r.error && r.error.message) || (r.data && r.data.pesan) || '') + '</div>'; return; }
+    var rows = r.data.rows || [];
+    el.innerHTML = rows.length ? '<ul class="kp-dok">' + rows.map(function (x) {
+      return '<li><div class="n"><b>' + esc(x.judul) + '</b><span>Periode ' + esc(periodeTeks(x)) + ' · diunggah ' + esc(x.waktu) + (x.ukuran ? ' · ' + Math.max(1, Math.round(x.ukuran / 1024)).toLocaleString('id-ID') + ' KB' : '') + '</span></div>' +
+        '<button type="button" class="tbl pri" data-unduh="' + esc(x.path) + '">Unduh</button>' + (mj ? '<button type="button" class="tbl" data-hapus="' + x.id + '" data-nm="' + esc(x.judul) + '">Hapus</button>' : '') + '</li>';
+    }).join('') + '</ul>' : '<div class="msg w">' + (d1 || d2 ? 'Tidak ada bukti pembayaran pada periode ini.' : 'Belum ada bukti pembayaran yang diunggah.') + '</div>';
+    el.querySelectorAll('[data-unduh]').forEach(function (b) { b.onclick = async function () {
+      b.disabled = true; var s = await sb.storage.from('konsultan').createSignedUrl(b.getAttribute('data-unduh'), 300, { download: true }); b.disabled = false;
+      if (s.error) { alert('Gagal membuka berkas: ' + s.error.message); return; } location.href = s.data.signedUrl;
+    }; });
+    el.querySelectorAll('[data-hapus]').forEach(function (b) { b.onclick = async function () {
+      if (!confirm('Hapus "' + b.getAttribute('data-nm') + '"? Konsultan tidak bisa mengunduhnya lagi.')) return;
+      b.disabled = true; var d = await sb.rpc('konsultan_dokumen_hapus', { p_id: Number(b.getAttribute('data-hapus')) });
+      if (!d.error && d.data && d.data.path) await sb.storage.from('konsultan').remove([d.data.path]);
+      muatBukti();
+    }; });
   }
 })();
 </script>
