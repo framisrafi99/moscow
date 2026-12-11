@@ -1,5 +1,5 @@
 // Edge Function "mutasi-baca" (6 Nov 2026): membaca PDF / foto mutasi rekening bank dengan AI lalu mengembalikan baris transaksinya.
-// Dipanggil Master Data (manajemen saja). Pencocokan dengan accounting dikerjakan RPC mutasi_cocok.
+// Dipanggil Master Data dan halaman Mutasi rekening (manajemen & kendali_bisnis). Pencocokan dikerjakan RPC mutasi_cocok / bank_mutasi_simpan.
 // Body: { file: base64, mime: 'application/pdf' | 'image/jpeg' | 'image/png', akun }
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
   const pengguna = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
     { global: { headers: { Authorization: req.headers.get('Authorization') || '' } }, auth: { persistSession: false } });
   const pr = await pengguna.rpc('peran_saya');
-  if (pr.error || pr.data !== 'manajemen') return json({ ok: false, pesan: 'Akses ditolak.' }, 403);
+  if (pr.error || ['manajemen', 'kendali_bisnis'].indexOf(String(pr.data)) < 0) return json({ ok: false, pesan: 'Akses ditolak.' }, 403);
   let b: any = {};
   try { b = await req.json(); } catch (_) { return json({ ok: false, pesan: 'File tidak terbaca.' }); }
   const data = String(b.file || ''), mime = String(b.mime || 'application/pdf');

@@ -102,9 +102,9 @@
     var bl = [], d = new Date();
     for (var i = 0; i < 6; i++) { var x = new Date(d.getFullYear(), d.getMonth() - i, 1); bl.push(x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0')); }
     $('isiMt').innerHTML =
-      '<p class="mt-cat" style="margin:0 0 12px">Unduh mutasi dari internet banking dalam format <b>CSV</b>, lalu unggah di sini seminggu sekali. Mengunggah file yang sama dua kali aman: baris yang sudah ada tidak dicatat lagi.</p>' +
+      '<p class="mt-cat" style="margin:0 0 12px">Unggah mutasi rekening seminggu sekali. <b>CSV</b> dari internet banking dibaca paling tepat. PDF atau foto mutasi juga bisa, dibaca oleh Admin Accounting, jadi periksa totalnya sebelum disimpan. Mengunggah file yang sama dua kali aman: baris yang sudah ada tidak dicatat lagi.</p>' +
       '<form class="mt-form" id="mtForm"><label>Rekening<select id="mtAkun" required><option value="">Pilih rekening</option><option>Rekening PT</option><option>Rekening Belanja</option><option>Rekening Danamon</option></select></label>' +
-      '<label>File mutasi (CSV)<input type="file" id="mtFile" accept=".csv,.txt" required></label><button type="submit" class="tbl pri" id="mtKirim">Unggah dan cocokkan</button></form>' +
+      '<label>File mutasi (CSV, PDF, atau foto)<input type="file" id="mtFile" accept=".csv,.txt,.pdf,.jpg,.jpeg,.png" required></label><button type="submit" class="tbl pri" id="mtKirim">Unggah dan cocokkan</button></form>' +
       '<div class="msg" id="mtMs" hidden></div>' +
       '<div class="mt-form" style="margin-top:18px"><label style="flex:0 1 220px">Hasil pencocokan bulan<select id="mtBl">' + bl.map(function (b) { return '<option value="' + b + '">' + nmBl(b) + '</option>'; }).join('') + '</select></label></div>' +
       '<div id="mtHasil"></div>';
@@ -113,12 +113,26 @@
       e.preventDefault();
       var f = $('mtFile').files[0], btn = $('mtKirim'), ms = $('mtMs'); if (!f || btn.disabled) return;
       var tampil = function (t, ok) { ms.hidden = false; ms.className = 'msg ' + (ok ? 'ok' : 'bad'); ms.textContent = t; };
-      if (/\.pdf$/i.test(f.name)) { tampil('File PDF belum bisa dibaca. Unduh mutasinya dalam format CSV.'); return; }
-      btn.disabled = true; btn.textContent = 'Membaca file…';
+      if (!$('mtAkun').value) { tampil('Pilih rekeningnya dulu.'); return; }
+      var gambarAtauPdf = /\.(pdf|jpe?g|png)$/i.test(f.name);
+      btn.disabled = true; btn.textContent = gambarAtauPdf ? 'Admin Accounting membaca file… (bisa 1 menit)' : 'Membaca file…';
       var selesai = function () { btn.disabled = false; btn.textContent = 'Unggah dan cocokkan'; };
       try {
-        var brs = bacaMutasi(await f.text());
-        if (!brs.length) { tampil('Tidak ada baris mutasi yang terbaca di file ini. Pastikan filenya CSV mutasi rekening dari bank.'); selesai(); return; }
+        var brs;
+        if (gambarAtauPdf) {
+          if (f.size > 10 * 1024 * 1024) { tampil('File lebih dari 10 MB. Unggah per bulan atau pakai CSV.'); selesai(); return; }
+          var b64 = await new Promise(function (ok, gagal) { var fr = new FileReader(); fr.onload = function () { ok(String(fr.result).split(',')[1] || ''); }; fr.onerror = function () { gagal(new Error('file tidak bisa dibuka')); }; fr.readAsDataURL(f); });
+          var ai = await sb.functions.invoke('mutasi-baca', { body: { file: b64, mime: /\.pdf$/i.test(f.name) ? 'application/pdf' : (/\.png$/i.test(f.name) ? 'image/png' : 'image/jpeg'), akun: $('mtAkun').value } });
+          var d = ai.data;
+          if (ai.error || !d || !d.ok) { tampil('File gagal dibaca: ' + ((d && d.pesan) || (ai.error && ai.error.message) || '')); selesai(); return; }
+          brs = (d.baris || []).map(function (x) { return { t: x.t, a: x.arah === 'CR' ? 'CR' : 'DB', j: String(x.v), s: x.saldo == null ? '' : String(x.saldo), k: String(x.ket || '').slice(0, 300) }; });
+          var tk = 0, tm = 0; brs.forEach(function (x) { if (x.a === 'DB') tk += Number(x.j); else tm += Number(x.j); });
+          var yakin = confirm('Terbaca ' + brs.length + ' baris' + (d.dari ? ' (' + d.dari + ' sampai ' + d.sampai + ')' : '') + '.\n\nTotal uang keluar: Rp ' + rp(tk) + '\nTotal uang masuk: Rp ' + rp(tm) + (d.saldo_akhir ? '\nSaldo akhir: Rp ' + rp(d.saldo_akhir) : '') +
+            (d.lewat ? '\n\nPerhatian: ' + d.lewat + ' baris tidak terbaca.' : '') + (d.terpotong ? '\n\nPerhatian: file terlalu panjang, bagian akhir tidak terbaca. Unggah per setengah bulan.' : '') +
+            '\n\nCocokkan angka ini dengan total di mutasi bank. Kalau sama, tekan OK untuk menyimpan.');
+          if (!yakin) { tampil('Dibatalkan, tidak ada yang disimpan.'); selesai(); return; }
+        } else brs = bacaMutasi(await f.text());
+        if (!brs.length) { tampil('Tidak ada baris mutasi yang terbaca di file ini. Pastikan filenya mutasi rekening dari bank.'); selesai(); return; }
         var r = await sb.rpc('bank_mutasi_simpan', { p_akun: $('mtAkun').value, p_nama: f.name, p_baris: brs });
         if (r.error || !r.data || !r.data.ok) { tampil('Gagal menyimpan: ' + ((r.error && r.error.message) || (r.data && r.data.pesan) || '')); selesai(); return; }
         var x = r.data; tampil(x.baris + ' baris terbaca (' + tgl(x.dari) + ' sampai ' + tgl(x.sampai) + '): ' + x.baru + ' baris baru' + (x.sudah_ada ? ', ' + x.sudah_ada + ' sudah pernah diunggah' : '') + '.', true);
@@ -129,10 +143,35 @@
     muat();
   }
 
+  var PIL = null;
+  async function bukaCatat(b) {
+    var tr = b.closest('tr'); if (!tr || tr.nextElementSibling && tr.nextElementSibling.classList.contains('mt-ct')) return;
+    if (!PIL) { var p = await sb.rpc('mutasi_pilihan'); PIL = p.data || { akun: [], keluar: [], masuk: [] }; }
+    var a = b.getAttribute('data-a'), ak = b.getAttribute('data-ak'), kat = (a === 'DB' ? PIL.keluar : PIL.masuk) || [];
+    var ket = (b.getAttribute('data-k') || '').replace(/\b\d{6,}(\.\d+)?\b/g, '').replace(/TRSF E-BANKING (DB|CR)\s*\S*/i, '').replace(/\s+/g, ' ').trim();
+    var baris = document.createElement('tr'); baris.className = 'mt-ct';
+    baris.innerHTML = '<td colspan="4"><div class="mt-form" style="margin:6px 0 10px"><label>' + (a === 'DB' ? 'Uang keluar untuk' : 'Uang masuk dari') + '<select class="ctK"><option value="">Pilih kategori</option>' +
+      kat.map(function (k) { return '<option value="k|' + esc(k) + '">' + esc(k) + '</option>'; }).join('') + '<optgroup label="Pindah dana ' + (a === 'DB' ? 'ke' : 'dari') + ' akun lain">' +
+      (PIL.akun || []).filter(function (x) { return x !== ak; }).map(function (x) { return '<option value="p|' + esc(x) + '">' + esc(x) + '</option>'; }).join('') + '</optgroup></select></label>' +
+      '<label style="flex:2 1 260px">Keterangan<input class="ctT" maxlength="180" value="' + esc(ket) + '"></label><button type="button" class="tbl pri ctS">Simpan</button><button type="button" class="tbl ctB">Tidak jadi</button></div><div class="msg bad ctM" hidden></div></td>';
+    tr.after(baris);
+    baris.querySelector('.ctB').onclick = function () { baris.remove(); };
+    baris.querySelector('.ctS').onclick = async function () {
+      var tb = this, v = baris.querySelector('.ctK').value, t = baris.querySelector('.ctT').value.trim(), m = baris.querySelector('.ctM'); if (tb.disabled) return;
+      if (!v) { m.hidden = false; m.textContent = 'Pilih kategori atau akun tujuannya.'; return; }
+      if (t.length < 3) { m.hidden = false; m.textContent = 'Isi keterangannya.'; return; }
+      tb.disabled = true; tb.textContent = 'Menyimpan…';
+      var r = await sb.rpc('mutasi_catat', { p_akun: ak, p_t: b.getAttribute('data-t'), p_arah: a, p_v: Number(b.getAttribute('data-j')), p_kat: v[0] === 'k' ? v.slice(2) : '', p_ket: t + ' (mutasi ' + ak.replace('Rekening ', '') + ' ' + tgl(b.getAttribute('data-t')) + ')', p_lawan: v[0] === 'p' ? v.slice(2) : '' });
+      if (r.error || !r.data || !r.data.ok) { tb.disabled = false; tb.textContent = 'Simpan'; m.hidden = false; m.textContent = (r.error && r.error.message) || (r.data && r.data.pesan) || 'Gagal menyimpan.'; return; }
+      muat();
+    };
+  }
+  var akun = '';
   function tabel(L, bank) {
     return '<div class="mt-gulir"><table class="mt-tb"><tbody>' + L.map(function (x) {
       return '<tr><td>' + tgl(x.t) + '</td><td>' + (x.no ? '<b>' + esc(x.no) + '</b> · ' : '') + esc(x.k || '') + (x.c ? '<span class="c">Catatan: ' + esc(x.c) + '</span>' : '') + '</td><td class="n">' + rp(x.j) + '</td>' +
-        (bank ? '<td><button type="button" class="tbl" data-cat="' + x.id + '" data-isi="' + esc(x.c || '') + '">Catatan</button></td>' : '') + '</tr>';
+        (bank ? '<td><button type="button" class="tbl" data-cat="' + x.id + '" data-isi="' + esc(x.c || '') + '">Catatan</button>' +
+          (peran === 'manajemen' ? ' <button type="button" class="tbl pri" data-catat="' + x.id + '" data-ak="' + esc(akun) + '" data-t="' + x.t + '" data-a="' + x.a + '" data-j="' + Math.round(Number(x.j)) + '" data-k="' + esc(x.k || '') + '">Catat</button>' : '') + '</td>' : '') + '</tr>';
     }).join('') + '</tbody></table></div>';
   }
   async function muat() {
@@ -140,6 +179,7 @@
     var r = await sb.rpc('bank_mutasi_ringkas', { p_bulan: bulan });
     if (r.error || !r.data || !r.data.ok) { el.innerHTML = '<div class="msg bad">Gagal memuat: ' + esc((r.error && r.error.message) || (r.data && r.data.pesan) || '') + '</div>'; return; }
     el.innerHTML = (r.data.akun || []).map(function (a) {
+      akun = a.akun;
       if (!a.baris) return '<div class="mt-ak"><h3>' + esc(a.akun) + '</h3><p class="ket mt-blm">Mutasi ' + nmBl(bulan) + ' belum diunggah.</p></div>';
       var kel = a.bank_saja.filter(function (x) { return x.a === 'DB'; }), msk = a.bank_saja.filter(function (x) { return x.a === 'CR'; });
       var bk = a.buku_saja.filter(function (x) { return x.a === 'DB'; }), bm = a.buku_saja.filter(function (x) { return x.a === 'CR'; });
@@ -151,6 +191,7 @@
         (bm.length ? '<h4 class="mt-blm">Uang masuk tercatat, tidak ada di bank (' + bm.length + ')</h4>' + tabel(bm) : '') +
         (msk.length ? '<h4>Uang masuk di bank yang belum dipasangkan (' + msk.length + ') <small>penjualan, QRIS, dan dana cair marketplace tercatat otomatis lewat jalur lain, jadi sebagian wajar ada di sini</small></h4>' + tabel(msk, true) : '') + '</div>';
     }).join('');
+    el.querySelectorAll('[data-catat]').forEach(function (b) { b.onclick = function () { bukaCatat(b); }; });
     el.querySelectorAll('[data-cat]').forEach(function (b) { b.onclick = async function () {
       var t = prompt('Catatan untuk baris ini (mis. "biaya admin bank", "transfer pribadi Junior"):', b.getAttribute('data-isi') || ''); if (t === null) return;
       b.disabled = true; await sb.rpc('bank_mutasi_catatan', { p_id: Number(b.getAttribute('data-cat')), p_catatan: t }); muat();
