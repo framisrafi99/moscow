@@ -1,0 +1,5 @@
+-- 11 Des 2026 (migrasi halaman_cache_cadangan_301): tabel halaman_cache_cadangan (salinan 9 tampilan form staf),
+-- trigger halaman_cache_jaga (isi kosong / jauh lebih pendek tidak boleh menimpa tampilan yang tersimpan),
+-- trigger hapus_jejak di halaman_cache.
+-- Memulihkan satu tampilan: update halaman_cache h set html = c.html, dibuat = c.dibuat from halaman_cache_cadangan c
+--   where c.kunci = h.kunci and h.kunci = '<kunci>' and c.dicadangkan = (select max(dicadangkan) from halaman_cache_cadangan where kunci = h.kunci);
