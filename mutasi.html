@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mutasi Rekening · Moscow Supplies</title>
+<meta name="theme-color" content="#0C1F40">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="moscow.css?v=33">
+<style>
+  .mt-form { display:flex; gap:10px; flex-wrap:wrap; align-items:end; margin:0 0 14px; }
+  .mt-form label { display:flex; flex-direction:column; gap:5px; font-size:12px; font-weight:700; color:var(--abu); flex:1 1 180px; }
+  .mt-form input, .mt-form select { height:40px; border:1px solid var(--garis); border-radius:10px; padding:0 10px; font:inherit; background:var(--kartu); color:var(--tinta); }
+  .mt-form input[type=file] { padding:8px 10px; height:auto; }
+  .mt-ak { border:1px solid var(--garis); border-radius:14px; padding:14px; margin:0 0 14px; background:var(--kartu); }
+  .mt-ak h3 { margin:0 0 4px; font-size:16px; } .mt-ak .ket { font-size:12.5px; color:var(--abu); margin:0 0 10px; }
+  .mt-ak h4 { margin:14px 0 6px; font-size:13.5px; } .mt-ak h4 small { font-weight:500; color:var(--abu); }
+  .mt-tb { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+  .mt-tb td { padding:7px 6px; border-bottom:1px solid var(--garis2); vertical-align:top; overflow-wrap:anywhere; }
+  .mt-tb td:first-child { white-space:nowrap; } .mt-tb td.n { text-align:right; white-space:nowrap; font-weight:700; }
+  .mt-tb .c { font-size:12px; color:var(--abu); display:block; } .mt-tb button { font-size:12px; height:28px; padding:0 8px; }
+  .mt-gulir { overflow-x:auto; }
+  .mt-ok { color:#14532D; font-weight:700; } .mt-blm { color:#9A3412; font-weight:700; }
+  .mt-cat { font-size:12.5px; color:var(--abu); line-height:1.55; }
+</style>
+</head>
+<body>
+<main id="mIsi">
+  <section data-bagian="mutasi"><div id="isiMt"><div class="ksg">Memuat…</div></div></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="moscow.js?v=21"></script>
+<script>
+(function () {
+  // 11 Des 2026 (SQL 289): unggah mutasi rekening (CSV dari internet banking) dan cocokkan dengan pembukuan.
+  var M = Moscow, sb = M.sb, esc = M.esc, peran = '';
+  var NB = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  function $(id) { return document.getElementById(id); }
+  function rp(n) { return Math.round(Number(n) || 0).toLocaleString('id-ID'); }
+  function tgl(t) { return t ? t.slice(8, 10) + '/' + t.slice(5, 7) : ''; }
+  function nmBl(b) { return NB[Number(b.slice(5, 7)) - 1] + ' ' + b.slice(0, 4); }
+
+  // ---- pembaca CSV mutasi (KlikBCA Bisnis, KlikBCA Individu, dan format serupa) ----
+  function pecahCsv(teks) {
+    var brs = [], sel = [], s = '', q = false, pemisah = (teks.split('\n').slice(0, 30).join('\n').split(';').length > teks.split('\n').slice(0, 30).join('\n').split(',').length) ? ';' : ',';
+    for (var i = 0; i < teks.length; i++) { var c = teks[i];
+      if (q) { if (c === '"') { if (teks[i + 1] === '"') { s += '"'; i++; } else q = false; } else s += c; }
+      else if (c === '"') q = true; else if (c === pemisah) { sel.push(s); s = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && teks[i + 1] === '\n') i++; sel.push(s); brs.push(sel); sel = []; s = ''; } else s += c; }
+    if (s || sel.length) { sel.push(s); brs.push(sel); }
+    return brs;
+  }
+  function angka(v) { // "83,349,348.00" atau "83.349.348,00"
+    v = String(v).replace(/[^0-9.,-]/g, ''); if (!v) return NaN;
+    var k = v.lastIndexOf(','), t = v.lastIndexOf('.');
+    if (k > -1 && t > -1) v = k > t ? v.replace(/\./g, '').replace(',', '.') : v.replace(/,/g, '');
+    else if (k > -1) v = /,\d{2}$/.test(v) ? v.replace(',', '.') : v.replace(/,/g, '');
+    else if (t > -1 && !/\.\d{2}$/.test(v)) v = v.replace(/\./g, '');
+    return Number(v);
+  }
+  function bacaMutasi(teks) {
+    var brs = pecahCsv(teks.replace(/^﻿/, '')), hasil = [], tahun = '', m;
+    brs.forEach(function (r) { var g = r.join(' '); if (!tahun && (m = g.match(/\b\d{2}\/\d{2}\/(20\d{2})\b/))) tahun = m[1]; });
+    if (!tahun) tahun = String(new Date().getFullYear());
+    brs.forEach(function (r) {
+      var c = r.map(function (x) { return String(x).replace(/^'/, '').trim(); });
+      var d = (c[0] || '').match(/^(\d{2})\/(\d{2})(?:\/(\d{2,4}))?$/); if (!d) return;
+      var th = d[3] ? (d[3].length === 2 ? '20' + d[3] : d[3]) : tahun, arah = '', jml = NaN, iJ = -1;
+      for (var i = 1; i < c.length; i++) {
+        var x = c[i].match(/^([\d.,]+)\s*(CR|DB|DR|K|D)$/i);
+        if (x) { jml = angka(x[1]); arah = /^(CR|K)$/i.test(x[2]) ? 'CR' : 'DB'; iJ = i; break; }
+        if (/^[\d.,]+$/.test(c[i]) && /^(CR|DB|DR)$/i.test(c[i + 1] || '') && /[.,]\d{2}$/.test(c[i])) { jml = angka(c[i]); arah = /^CR$/i.test(c[i + 1]) ? 'CR' : 'DB'; iJ = i + 1; break; }
+      }
+      if (!arah || !(jml > 0)) return;
+      var saldo = ''; for (var j = c.length - 1; j > iJ; j--) if (/^[\d.,]+$/.test(c[j]) && /[.,]\d{2}$/.test(c[j])) { saldo = String(angka(c[j])); break; }
+      hasil.push({ t: th + '-' + d[2] + '-' + d[1], a: arah, j: String(jml), s: saldo, k: (c[1] || '').replace(/\s+/g, ' ').slice(0, 300) });
+    });
+    return hasil;
+  }
+  window.__bacaMutasi = bacaMutasi;
+
+  var bulan = (function () { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); })();
+  M.mulai({
+    aplikasi: 'MUTASI REKENING', masukJudul: 'Mutasi rekening', masukTeks: 'Unggah mutasi rekening bank untuk dicocokkan dengan pembukuan Moscow Supplies.',
+    izin: function (ctx) { return ['manajemen', 'kendali_bisnis'].indexOf(ctx.peran) > -1 ? true : (ctx.peran ? 'Akun ' + ctx.email + ' tidak punya akses ke halaman ini.' : false); },
+    menu: [{ k: 'mutasi', nm: 'Mutasi rekening', ik: 'laporan', judul: 'Mutasi rekening' }],
+    siap: function (ctx) {
+      peran = ctx.peran;
+      M.aksi([{ nm: 'Refresh aplikasi', ik: 'muat', klik: function (b) { M.segarkan(b); } }]);
+      var nav = document.querySelector('#mSide nav');
+      if (nav) nav.insertAdjacentHTML('beforeend', '<div class="grp">APLIKASI LAIN</div><a class="it" href="' + (peran === 'manajemen' ? 'master.html' : 'kendali.html') + '">' + M.svg('beranda') + '<span class="nm">' + (peran === 'manajemen' ? 'Master Data' : 'Kendali Bisnis') + '</span></a>');
+      gambar();
+    }
+  });
+
+  function gambar() {
+    var bl = [], d = new Date();
+    for (var i = 0; i < 6; i++) { var x = new Date(d.getFullYear(), d.getMonth() - i, 1); bl.push(x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0')); }
+    $('isiMt').innerHTML =
+      '<p class="mt-cat" style="margin:0 0 12px">Unduh mutasi dari internet banking dalam format <b>CSV</b>, lalu unggah di sini seminggu sekali. Mengunggah file yang sama dua kali aman: baris yang sudah ada tidak dicatat lagi.</p>' +
+      '<form class="mt-form" id="mtForm"><label>Rekening<select id="mtAkun" required><option value="">Pilih rekening</option><option>Rekening PT</option><option>Rekening Belanja</option><option>Rekening Danamon</option></select></label>' +
+      '<label>File mutasi (CSV)<input type="file" id="mtFile" accept=".csv,.txt" required></label><button type="submit" class="tbl pri" id="mtKirim">Unggah dan cocokkan</button></form>' +
+      '<div class="msg" id="mtMs" hidden></div>' +
+      '<div class="mt-form" style="margin-top:18px"><label style="flex:0 1 220px">Hasil pencocokan bulan<select id="mtBl">' + bl.map(function (b) { return '<option value="' + b + '">' + nmBl(b) + '</option>'; }).join('') + '</select></label></div>' +
+      '<div id="mtHasil"></div>';
+    $('mtBl').onchange = function () { bulan = this.value; muat(); };
+    $('mtForm').onsubmit = async function (e) {
+      e.preventDefault();
+      var f = $('mtFile').files[0], btn = $('mtKirim'), ms = $('mtMs'); if (!f || btn.disabled) return;
+      var tampil = function (t, ok) { ms.hidden = false; ms.className = 'msg ' + (ok ? 'ok' : 'bad'); ms.textContent = t; };
+      if (/\.pdf$/i.test(f.name)) { tampil('File PDF belum bisa dibaca. Unduh mutasinya dalam format CSV.'); return; }
+      btn.disabled = true; btn.textContent = 'Membaca file…';
+      var selesai = function () { btn.disabled = false; btn.textContent = 'Unggah dan cocokkan'; };
+      try {
+        var brs = bacaMutasi(await f.text());
+        if (!brs.length) { tampil('Tidak ada baris mutasi yang terbaca di file ini. Pastikan filenya CSV mutasi rekening dari bank.'); selesai(); return; }
+        var r = await sb.rpc('bank_mutasi_simpan', { p_akun: $('mtAkun').value, p_nama: f.name, p_baris: brs });
+        if (r.error || !r.data || !r.data.ok) { tampil('Gagal menyimpan: ' + ((r.error && r.error.message) || (r.data && r.data.pesan) || '')); selesai(); return; }
+        var x = r.data; tampil(x.baris + ' baris terbaca (' + tgl(x.dari) + ' sampai ' + tgl(x.sampai) + '): ' + x.baru + ' baris baru' + (x.sudah_ada ? ', ' + x.sudah_ada + ' sudah pernah diunggah' : '') + '.', true);
+        bulan = x.sampai.slice(0, 7); if ([].some.call($('mtBl').options, function (o) { return o.value === bulan; })) $('mtBl').value = bulan;
+        $('mtFile').value = ''; selesai(); muat();
+      } catch (er) { tampil('File gagal dibaca: ' + er.message); selesai(); }
+    };
+    muat();
+  }
+
+  function tabel(L, bank) {
+    return '<div class="mt-gulir"><table class="mt-tb"><tbody>' + L.map(function (x) {
+      return '<tr><td>' + tgl(x.t) + '</td><td>' + (x.no ? '<b>' + esc(x.no) + '</b> · ' : '') + esc(x.k || '') + (x.c ? '<span class="c">Catatan: ' + esc(x.c) + '</span>' : '') + '</td><td class="n">' + rp(x.j) + '</td>' +
+        (bank ? '<td><button type="button" class="tbl" data-cat="' + x.id + '" data-isi="' + esc(x.c || '') + '">Catatan</button></td>' : '') + '</tr>';
+    }).join('') + '</tbody></table></div>';
+  }
+  async function muat() {
+    var el = $('mtHasil'); el.innerHTML = '<div class="ksg">Mencocokkan…</div>';
+    var r = await sb.rpc('bank_mutasi_ringkas', { p_bulan: bulan });
+    if (r.error || !r.data || !r.data.ok) { el.innerHTML = '<div class="msg bad">Gagal memuat: ' + esc((r.error && r.error.message) || (r.data && r.data.pesan) || '') + '</div>'; return; }
+    el.innerHTML = (r.data.akun || []).map(function (a) {
+      if (!a.baris) return '<div class="mt-ak"><h3>' + esc(a.akun) + '</h3><p class="ket mt-blm">Mutasi ' + nmBl(bulan) + ' belum diunggah.</p></div>';
+      var kel = a.bank_saja.filter(function (x) { return x.a === 'DB'; }), msk = a.bank_saja.filter(function (x) { return x.a === 'CR'; });
+      var bk = a.buku_saja.filter(function (x) { return x.a === 'DB'; }), bm = a.buku_saja.filter(function (x) { return x.a === 'CR'; });
+      var beres = !kel.length && !bk.length && !bm.length;
+      return '<div class="mt-ak"><h3>' + esc(a.akun) + '</h3><p class="ket">Mutasi ' + tgl(a.dari) + ' sampai ' + tgl(a.sampai) + ' · ' + a.cocok + ' dari ' + a.baris + ' baris cocok dengan pembukuan · unggahan terakhir ' + esc(a.unggah || '-') + '</p>' +
+        (beres ? '<p class="mt-ok">Semua uang keluar di bank sudah tercatat, dan semua catatan ada di bank.</p>' : '') +
+        (kel.length ? '<h4 class="mt-blm">Uang keluar di bank, belum ada di pembukuan (' + kel.length + ')</h4>' + tabel(kel, true) : '') +
+        (bk.length ? '<h4 class="mt-blm">Uang keluar tercatat, tidak ada di bank (' + bk.length + ') <small>salah rekening, salah nominal, salah tanggal, atau dobel</small></h4>' + tabel(bk) : '') +
+        (bm.length ? '<h4 class="mt-blm">Uang masuk tercatat, tidak ada di bank (' + bm.length + ')</h4>' + tabel(bm) : '') +
+        (msk.length ? '<h4>Uang masuk di bank yang belum dipasangkan (' + msk.length + ') <small>penjualan, QRIS, dan dana cair marketplace tercatat otomatis lewat jalur lain, jadi sebagian wajar ada di sini</small></h4>' + tabel(msk, true) : '') + '</div>';
+    }).join('');
+    el.querySelectorAll('[data-cat]').forEach(function (b) { b.onclick = async function () {
+      var t = prompt('Catatan untuk baris ini (mis. "biaya admin bank", "transfer pribadi Junior"):', b.getAttribute('data-isi') || ''); if (t === null) return;
+      b.disabled = true; await sb.rpc('bank_mutasi_catatan', { p_id: Number(b.getAttribute('data-cat')), p_catatan: t }); muat();
+    }; });
+  }
+})();
+</script>
+</body>
+</html>
