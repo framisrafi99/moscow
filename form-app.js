@@ -907,6 +907,7 @@
   // Sesudah simpan, catatan baru disalin ke sheet di belakang (31 Okt): layar tidak menunggu. Hanya panggilan berikutnya yang masih
   // lewat Apps Script (yang membaca sheet) menunggu salinan itu selesai (paling lama 10 detik), supaya isinya tetap terbaru.
   async function salinKeSheet() {
+    return; // 11 Des 2026: penyalinan ke Google Sheet dimatikan (Supabase satu-satunya sumber data).
     try {
       var t = await token(), kirim = fetch(BALIK, { method: 'POST', body: JSON.stringify({ t: t }), keepalive: true }).catch(function () { });
       var tunggu = Promise.race([kirim, new Promise(function (r) { setTimeout(r, 10000); })]);
@@ -1545,7 +1546,7 @@
     if (simpanan) { // tampilan simpanan selalu dipakai (isinya diperbarui dari Supabase); Apps Script hanya memperbaruinya di belakang selama masih jalan
       C.nama = simpanan.nama || '';
       tampil(await isiUlang(segarkan(String(simpanan.html))), true);
-      if (umur > 30 * 60000) kirim('halaman', []).catch(function () { });
+      // 11 Des 2026: tampilan simpanan tidak lagi disegarkan lewat Apps Script; isinya selalu diperbarui dari Supabase.
       return;
     }
     var d;

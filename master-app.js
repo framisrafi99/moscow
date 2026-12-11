@@ -1713,6 +1713,7 @@
   }
   // Salin perubahan gaji ke Google Sheets sekarang (cadangan: sinkron otomatis tiap 30 menit).
   async function salinKeSheetGaji() {
+    return; // 11 Des 2026: penyalinan ke Google Sheet dimatikan.
     try {
       var s = await sb.auth.getSession(), t = s && s.data && s.data.session ? s.data.session.access_token : '';
       if (t) fetch('https://script.google.com/macros/s/AKfycbxcidGDrc33WJYcxzPf1dnRFzgafzbhwomXKlj3KjfYUHosPyI0qNpBcY9tvI7-PgI2/exec?app=balik', { method: 'POST', body: JSON.stringify({ t: t }), keepalive: true }).catch(function () { });

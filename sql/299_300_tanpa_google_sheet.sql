@@ -1,0 +1,5 @@
+-- 11 Des 2026 (migrasi tutup_jalur_apps_script_299 dan saklar_salin_sheet_300).
+-- 299: bbk_beli, produksi_simpan_masuk, _plx_bayar_inti, toko_simpan_order tidak lagi mengembalikan {lewat:true}
+--      (jalur cadangan ke Google Apps Script); diganti pesan penolakan yang jelas.
+-- 300: tabel sistem_saklar (kunci 'salin_sheet' = 'mati'); tulis_balik_antre mengembalikan kosong dan _ubah_catat tidak mengantre
+--      saat saklar mati. Menyalakan lagi: update public.sistem_saklar set nilai = 'hidup' where kunci = 'salin_sheet';

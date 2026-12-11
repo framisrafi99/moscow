@@ -295,7 +295,7 @@
   async function salinKeSheet() {
     try {
       var s = await sb.auth.getSession(), t = s && s.data && s.data.session ? s.data.session.access_token : '';
-      if (t) fetch(BALIK, { method: 'POST', body: JSON.stringify({ t: t }), keepalive: true }).catch(function () { });
+      void t; // 11 Des 2026: penyalinan ke Google Sheet dimatikan (Supabase satu-satunya sumber data).
     } catch (e) { }
   }
   async function simpan(denganCetak) {

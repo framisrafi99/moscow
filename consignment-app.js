@@ -234,7 +234,7 @@
   };
   var BALIK = SERVER.replace('app=toko', 'app=balik');
   async function salinKeSheet() {
-    try { var t = await token(); fetch(BALIK, { method: 'POST', body: JSON.stringify({ t: t }), keepalive: true }).catch(function () { }); } catch (e) { }
+    return; // 11 Des 2026: penyalinan ke Google Sheet dimatikan (Supabase satu-satunya sumber data).
   }
   async function tulisSupabase(f, a) {
     if (!C.toko) throw new Error('Pilih tokonya dulu.');
@@ -566,7 +566,7 @@
       C.toko = simpanan.toko; C.daftar = simpanan.daftar || []; C.nama = simpanan.nama || C.nama;
       pilihToko();
       tampil(await isiUlang(segarkan(String(simpanan.html), simpanan.dibuat)));
-      if (umur > 30 * 60000) kirim('halaman', []).catch(function () { });
+      // 11 Des 2026: tampilan simpanan tidak lagi disegarkan lewat Apps Script; isinya selalu diperbarui dari Supabase.
       return;
     }
     var d;
