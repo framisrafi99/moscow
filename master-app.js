@@ -31,7 +31,8 @@
       { k: 'app-kreatif', nm: 'Manager Kreatif', ik: 'produksi', href: 'kreatif.html' },
       { k: 'app-akunting', nm: 'Form accounting', ik: 'uang', href: 'form.html?f=akunting' },
       { k: 'app-payroll', nm: 'Payroll & absensi', ik: 'pelanggan', href: 'form.html?f=payroll' },
-      { k: 'app-konsultan', nm: 'Konsultan pajak', ik: 'nota', href: 'konsultan.html#saran' },   // 2 Des 2026: lencana = permintaan baru dari konsultan
+      { k: 'app-konsultan', nm: 'Konsultan pajak', ik: 'nota', href: 'konsultan.html#saran' },
+      { k: 'app-mutasi', nm: 'Mutasi rekening', ik: 'laporan', href: 'mutasi.html' },   // 11 Des 2026: cocokkan rekening koran   // 2 Des 2026: lencana = permintaan baru dari konsultan
       { grup: 'MENU STAF', lipat: true },   // dilipat: tekan judulnya untuk membuka daftar aplikasi staf
       { k: 'f-gudang', nm: 'Gudang Utama', ik: 'gudang', href: 'form.html?f=gudang' },
       { k: 'f-purch', nm: 'Purchasing', ik: 'purch', href: 'form.html?f=purchasing' },
