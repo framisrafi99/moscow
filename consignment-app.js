@@ -649,6 +649,8 @@
     fr.onload = function () {
       m.hidden = true; fr.hidden = false;
       var dok = fr.contentDocument;
+      // 11 Des 2026: daftar biaya 3 hari terakhir + tombol Ubah di menu Biaya (sql/282).
+      try { if (window.BiayaUbah && C.toko) window.BiayaUbah.pasang(dok, sb, C.toko, function () { return C.nama; }); } catch (eBu) { }
       // Pengingat lapor penjualan harian + notifikasi HP (7 Nov 2026).
       if (window.TokoLapor && C.toko) window.TokoLapor.pasang({ sb: sb, toko: function () { return C.toko; }, nama: function () { return C.nama; }, isi: function () { if (C.toko === 'Consignment Renon') location.href = urlKasir(); else M.buka('jual'); }, ubah: function () { setTimeout(ukur, 0); } });
       // Barang titipan hanya ada di Medan.
