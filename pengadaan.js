@@ -107,15 +107,19 @@
       return r;
     }
     function terpakai(x) { return /Form (bahan baku|produksi)/i.test(String(x.ref || '')); }
+    // 11 Des 2026 (sql/281): barang boleh dicatat datang sebelum di-ACC / sebelum ada bukti bayar.
+    // Barang jualan gudang tetap menunggu dibayar, karena penerimaannya lewat PO yang dibuat saat dibayar.
+    function ptrDibayar(x) { return x.st === PGD_ST_.PESAN && String(x.ref || '').indexOf(PLX_REF_) === 0 && !terpakai(x); }
+    function ptrBelumBayar(x) { return (x.st === PGD_ST_.TUNGGU || x.st === PGD_ST_.SETUJU) && x.kel !== 'Barang jualan' && !x._imp && !x.imp && !terpakai(x); }
     function ptrData(app) {
       var bagian = BAGIAN[app];
       if (!bagian) return { ok: false, pesan: 'Akses ditolak.' };
-      var list = ajuan().filter(function (x) {
-        return x.bg === bagian && x.st === PGD_ST_.PESAN && String(x.ref || '').indexOf(PLX_REF_) === 0 && !terpakai(x);
-      }).map(function (x) {
+      var list = ajuan().filter(function (x) { return x.bg === bagian && (ptrDibayar(x) || ptrBelumBayar(x)); }).map(function (x) {
         var q = x.qs !== null && x.qs !== undefined ? x.qs : x.q;
         var p = String(x.ref || '').split(' · '), m = /\b(PO-\d{6}-\d+)\b/.exec(String(x.ref || ''));
-        return { no: x.no, n: x.n, kel: x.kel, s: x.s, q: q, wps: x.wps, pg: x.pg, toko: t2(p[p.length - 1], 60), po: m ? m[1] : '' };
+        var belum = !ptrDibayar(x);
+        return { no: x.no, n: x.n, kel: x.kel, s: x.s, q: q, wps: x.wps, pg: x.pg, po: m ? m[1] : '', belum: belum,
+          toko: belum ? (x.st === PGD_ST_.TUNGGU ? 'belum di-ACC, belum ada bukti bayar' : 'belum ada bukti bayar') : t2(p[p.length - 1], 60) };
       });
       return { ok: true, bagian: bagian, hariIni: fmt(new Date(), 'yyyy-MM-dd'), list: list };
     }
@@ -152,7 +156,7 @@
     function ptrCari(app, no) {
       var bagian = BAGIAN[app];
       var x = ajuan().filter(function (y) {
-        return y.no === no && y.bg === bagian && y.st === PGD_ST_.PESAN && String(y.ref || '').indexOf(PLX_REF_) === 0 && !terpakai(y);
+        return y.no === no && y.bg === bagian && (ptrDibayar(y) || ptrBelumBayar(y));
       })[0];
       if (!x) return null;
       var nm = String(x.n || '').replace(/ · [A-Z0-9 ]+$/, '');

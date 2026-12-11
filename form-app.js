@@ -37,7 +37,7 @@
         { k: 'rencana', nm: 'Rencana produksi', ket: 'Daftar produk yang perlu dibuat, yang ditunggu order paling atas.', ik: 'setuju', l: ['#pgsT1', '#tabRPD'] },
         { k: 'botol', nm: 'Botol, stiker & packaging', ket: 'Stok botol, stiker, dan packaging, serta catat barang masuk.', ik: 'stok', l: ['#pgsT1', '#tab5'], pendek: 'Botol & packing' },
         { k: 'kirimkp', nm: 'Kirim ke Kantor Packing', ket: 'Kirim produk jadi ke Kantor Packing (stok online).', ik: 'pemasok', panel: 'pkp', pendek: 'Kirim KP' },
-        { k: 'datang', nm: 'Barang datang', ket: 'Botol, stiker, atau bahan yang sudah dibayar dan menunggu datang. Saat barangnya sampai, tekan Diterima supaya stok bertambah.', ik: 'gudang', l: ['#pgsT2'], ptr: true, pendek: 'Datang' },
+        { k: 'datang', nm: 'Barang datang', ket: 'Botol, stiker, atau bahan yang sedang ditunggu. Saat barangnya sampai, tekan Diterima supaya stok bertambah, walau belum di-ACC atau belum ada bukti bayar.', ik: 'gudang', l: ['#pgsT2'], ptr: true, pendek: 'Datang' },
         { k: 'ajuan', nm: 'Pengajuan pembelian', ket: 'Ajukan pembelian dan lihat statusnya.', ik: 'purch', l: ['#pgsT2'], pendek: 'Pengajuan' },
         { grup: 'LAINNYA' },
         { k: 'data', nm: 'Data produksi', ket: 'Rekap produksi per hari dan per produk.', ik: 'dasbor', l: ['#pgsT1', '#tab2'], pendek: 'Data' },
@@ -59,7 +59,7 @@
         { k: 'warna', nm: 'Mixing warna', ket: 'Catat pembuatan cat warna dari pigment dan bahan dasar.', ik: 'muat', l: ['#pgsT1', 'Mixing warna@#tabs'], pendek: 'Warna' },
         { k: 'pakai', nm: 'Pakai / rusak', ket: 'Catat bahan yang dipakai di luar resep atau yang rusak / tumpah.', ik: 'nota', l: ['#pgsT1', 'Pakai / rusak@#tabs'], pendek: 'Pakai' },
         { k: 'stok', nm: 'Stok bahan', ket: 'Sisa stok setiap bahan. Stok minus berarti ada catatan yang terlewat.', ik: 'stok', l: ['#pgsT1', 'Stok bahan@#tabs'], pendek: 'Stok' },
-        { k: 'beli', nm: 'Barang datang & pembelian', ket: 'Pembelian bahan dan tombol tandai diterima saat barang yang sudah dibayar datang. Periksa satuan dan koma sebelum simpan.', ik: 'purch', pendek: 'Barang datang', l: ['#pgsT1', '#tabBeli'] },
+        { k: 'beli', nm: 'Barang datang & pembelian', ket: 'Pembelian bahan dan tombol tandai diterima saat barang datang, walau belum di-ACC atau belum ada bukti bayar. Periksa satuan dan koma sebelum simpan.', ik: 'purch', pendek: 'Barang datang', l: ['#pgsT1', '#tabBeli'] },
         { k: 'ajuan', nm: 'Pengajuan pembelian', ket: 'Ajukan pembelian bahan dan lihat statusnya sampai diterima.', ik: 'purch', l: ['#pgsT2'], pendek: 'Pengajuan' },
         { grup: 'LAINNYA' },
         { k: 'sesuai', nm: 'Penyesuaian', ket: 'Betulkan stok bahan dari hasil hitung fisik. Pilih alasannya dari daftar.', ik: 'atur', l: ['#pgsT1', 'Penyesuaian@#tabs'] },
@@ -474,7 +474,7 @@
       var no = teks(p.no).trim().slice(0, 30), nama = teks(p.nama).replace(/\s+/g, ' ').trim().slice(0, 40);
       if (nama.length < 2) return { ok: false, pesan: 'Isi nama penerima.' };
       var c = await window.Pengadaan.ptrCari(sb, app, no);
-      if (!c) return { ok: false, pesan: 'Pengajuan ' + no + ' tidak ada di daftar barang dibayar bagian ini. Muat ulang.' };
+      if (!c) return { ok: false, pesan: 'Pengajuan ' + no + ' tidak ada di daftar barang datang bagian ini. Muat ulang.' };
       var x = c.x, dibeli = x.qs !== null && x.qs !== undefined ? x.qs : x.q;
       var qty = Number(teks(p.qty).replace(',', '.'));
       if (!(qty > 0) || qty > 1000000) return { ok: false, pesan: 'Isi jumlah yang diterima.' };
@@ -493,7 +493,7 @@
       if (x.kel === 'Bahan baku' && app === 'bahanbaku' && x.k) {
         var tot = (/Rp ([\d.]+)/.exec(x.ref || '') || [])[1], bag = String(x.ref || '').split(' · ');
         var beli = await rpc('bbk_beli', { p_tanggal: x.wps || hari, p_kode: x.k, p_qty: String(dibeli), p_satuan: x.s, p_harga: tot ? String(Number(tot.replace(/\./g, '')) || '') : '',
-          p_supplier: bag[bag.length - 1].slice(0, 60), p_catatan: tag + ' dibayar Viory', p_pengisi: nama, p_baru: null, p_token: token + 'b' });
+          p_supplier: (/Dibayar/i.test(x.ref || '') ? bag[bag.length - 1] : '').slice(0, 60), p_catatan: tag + (/Dibayar/i.test(x.ref || '') ? ' dibayar Viory' : ' belum ada bukti bayar'), p_pengisi: nama, p_baru: null, p_token: token + 'b' });
         if (!beli || !beli.ok) return beli && beli.lewat ? { ok: false, pesan: 'Pembelian bahan ini perlu dicatat lewat menu Pembelian.' } : (beli || { ok: false, pesan: 'Gagal mencatat pembelian bahan baku.' });
         var pb = (/Pembelian (\S+) tercatat/.exec(beli.pesan || '') || [])[1];
         if (!pb) {
@@ -1570,8 +1570,8 @@
       if (!pan || !isi || !seg) return;
       var daftar = /\bon\b/.test(seg.className), ada = dok.getElementById('ptrInline');
       if (!daftar) { if (ada) ada.remove(); return; }
-      var n = jumlah(), h = '<b>&#128230; Barang sudah dibayar, menunggu datang (' + n + ')</b>' +
-        '<div class="ks">' + (n ? 'Tekan <b>Diterima</b> hanya kalau barangnya <b>sudah benar-benar sampai</b> dan sudah dicek jumlahnya. Barang yang baru dipesan / dibayar jangan ditandai diterima.' : 'Belum ada barang dibayar yang menunggu diterima.') + '</div>' +
+      var n = jumlah(), h = '<b>&#128230; Barang yang ditunggu datang (' + n + ')</b>' +
+        '<div class="ks">' + (n ? 'Tekan <b>Diterima</b> hanya kalau barangnya <b>sudah benar-benar sampai</b> dan sudah dicek jumlahnya. Barang yang belum sampai jangan ditandai diterima. Barang yang sudah sampai boleh ditandai walau belum di-ACC atau belum ada bukti bayar.' : 'Belum ada barang yang ditunggu.') + '</div>' +
         '<button type="button" data-ptr-buka' + (n ? '' : ' disabled') + '>Buka daftar barang datang &rarr; tandai diterima</button>';
       if (ada && ada.getAttribute('data-n') === String(n) && ada.parentNode === isi && isi.lastElementChild === ada) return;
       if (!ada) { ada = dok.createElement('div'); ada.id = 'ptrInline'; }
