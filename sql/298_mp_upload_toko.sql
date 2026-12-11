@@ -1,0 +1,2 @@
+-- 11 Des 2026 (migrasi mp_upload_toko_298): mp_upload boleh dipakai staf Consignment Medan / Sidoarjo untuk tokonya sendiri
+-- (_boleh_tulis_toko). Aplikasi consignment mengarahkan mpUpload ke rpc ini; tidak lagi lewat Google Apps Script.

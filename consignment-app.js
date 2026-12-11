@@ -155,6 +155,8 @@
       p_items: Array.isArray(p.items) ? p.items : [], p_saluran: String(p.saluran || ''), p_token: String(p.token || '') }];
   }
   var TULIS_SUPABASE = {
+    // 11 Des 2026 (SQL 298): unggah laporan penjualan marketplace toko langsung ke Supabase (dulu lewat Apps Script).
+    mpUpload: function (p) { return ['mp_upload', { p_toko: C.toko, p_platform: String(p.platform || ''), p_up: String(p.up || ''), p_rows: Array.isArray(p.rows) ? p.rows : [] }]; },
     simpanJual: jualRpc,
     simpanJualSaluran: jualRpc,
     simpanBiaya: function (p) {
