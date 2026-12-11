@@ -307,7 +307,7 @@
           '<div class="penuh"><button type="submit" class="tbl pri" id="bkKirim">Unggah untuk konsultan</button></div><div class="penuh msg" id="bkMs" hidden></div></form></details>' : '') +
         '<div class="kp-saring"><label>Bulan<select id="bkBl"><option value="">Semua bulan</option>' + bl.map(function (b) { return '<option value="' + b + '">' + nmBl(b) + '</option>'; }).join('') + '</select></label>' +
         '<label>Dari tanggal<input type="date" id="bkDari"></label><label>Sampai tanggal<input type="date" id="bkSampai"></label></div>' +
-        '<h3 class="kp-jd">Bukti per transaksi</h3><p class="kp-cat" style="margin:0 0 10px">Bukti transfer, invoice, dan nota yang dilaporkan ke pembukuan, mulai 1 Desember 2026. Daftar ini mengikuti pembukuan dan masih bisa berubah sampai bulannya ditutup.</p>' +
+        '<h3 class="kp-jd">Bukti per transaksi</h3><p class="kp-cat" style="margin:0 0 10px">Bukti transfer, invoice, dan nota yang dilaporkan ke pembukuan, mulai 1 Desember 2026. Bukti suatu bulan tampil setelah pembukuan bulan itu ditutup.</p>' +
         '<div class="kp-saring"><label>Cari nama, keterangan, atau nomor transaksi<input id="bkCari" placeholder="mis. nama toko atau ekspedisi"></label><button type="button" class="tbl" id="bkCsv">Unduh daftar (CSV)</button></div>' +
         '<div id="bkTrx"></div>' +
         '<h3 class="kp-jd" style="margin-top:22px">Berkas kumpulan</h3><div id="bkDaftar"></div>';
@@ -338,7 +338,7 @@
     }
     muatBukti();
   }
-  var bkTrx = [], bkTanpa = 0, bkUrut = 0;
+  var bkTrx = [], bkTanpa = 0, bkUrut = 0, bkBelum = [];
   var NM_DOK = { transfer: 'Bukti transfer', invoice: 'Invoice', nota: 'Nota' };
   function saringTrx() {
     var q = ($('bkCari').value || '').toLowerCase().trim();
@@ -346,8 +346,9 @@
   }
   function gambarTrx() {
     var el = $('bkTrx'), L = saringTrx();
-    if (!bkTrx.length) { el.innerHTML = '<div class="msg w">Tidak ada transaksi dengan bukti pada periode ini. Bukti per transaksi tersedia mulai 1 Desember 2026; untuk bulan sebelumnya lihat Berkas kumpulan di bawah.</div>'; return; }
-    el.innerHTML = '<p class="kp-cat" style="margin:0 0 8px">' + L.length + ' transaksi dengan bukti' + (bkTanpa ? ' · ' + bkTanpa + ' pengeluaran lain pada periode ini tidak punya lampiran (tunai, potongan platform, atau hanya ada di rekening koran)' : '') + '.</p>' +
+    var cat = peran === 'manajemen' && bkBelum.length ? '<div class="msg tunggu" style="margin-bottom:10px">' + esc(bkBelum.map(nmBl).join(', ')) + ' belum ditutup. Bukti bulan itu hanya terlihat olehmu; konsultan pajak baru bisa melihatnya setelah tutup buku.</div>' : '';
+    if (!bkTrx.length) { el.innerHTML = cat + '<div class="msg w">' + (peran !== 'manajemen' && bkBelum.length ? 'Pembukuan ' + esc(bkBelum.map(nmBl).join(', ')) + ' belum ditutup. Buktinya tampil di sini setelah ditutup manajemen Moscow Supplies.' : 'Tidak ada transaksi dengan bukti pada periode ini. Bukti per transaksi tersedia mulai 1 Desember 2026; untuk bulan sebelumnya lihat Berkas kumpulan di bawah.') + '</div>'; return; }
+    el.innerHTML = cat + '<p class="kp-cat" style="margin:0 0 8px">' + L.length + ' transaksi dengan bukti' + (bkTanpa ? ' · ' + bkTanpa + ' pengeluaran lain pada periode ini tidak punya lampiran (tunai, potongan platform, atau hanya ada di rekening koran)' : '') + '.</p>' +
       (L.length ? '<div class="kp-gulir"><table class="kp-tb kp-bk"><thead><tr><th>Tanggal</th><th>Transaksi</th><th>Nominal</th><th>Bukti</th></tr></thead><tbody>' + L.map(function (x) {
         var n = {};
         return '<tr><td>' + tglID(x.tanggal) + '</td><td class="ket"><b>' + esc(x.pihak || x.keterangan || '') + '</b>' + (x.pihak ? '<span>' + esc(x.keterangan || '') + '</span>' : '') +
@@ -369,7 +370,7 @@
     var r = await sb.rpc('konsultan_bukti_transaksi', { p_dari: d1 || null, p_sampai: d2 || null });
     if (urut !== bkUrut) return;
     if (r.error || !r.data || !r.data.ok) { el.innerHTML = '<div class="msg bad">Transaksi gagal dimuat: ' + esc((r.error && r.error.message) || (r.data && r.data.pesan) || '') + '</div>'; return; }
-    bkTrx = r.data.rows || []; bkTanpa = Number(r.data.tanpa_bukti) || 0; gambarTrx();
+    bkTrx = r.data.rows || []; bkTanpa = Number(r.data.tanpa_bukti) || 0; bkBelum = r.data.belum_tutup || []; gambarTrx();
   }
   async function muatBukti() {
     var el = $('bkDaftar'), mj = peran === 'manajemen', d1 = $('bkDari').value, d2 = $('bkSampai').value;
