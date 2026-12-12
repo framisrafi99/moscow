@@ -3,7 +3,7 @@
    Memantau sambungan API toko Official (Tokopedia/TikTok, Shopee, Lazada) dan
    mencocokkan pesanan dari API dengan file pesanan yang diunggah manual.
    Hanya baca: tidak mengubah stok, accounting, atau data toko.
-   Data: rpc mp_api_pantau_md(bulan) (sql/306).
+   Data: rpc mp_api_pantau_md(bulan) (sql/306), mp_api_produk_md & mp_api_padankan_sekarang (sql/308–309).
    ===================================================================== */
 (function () {
   var BLS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -43,14 +43,50 @@
     '.ma-d summary{cursor:pointer;font-weight:700;color:var(--biru);font-size:13.5px;padding:4px 0}' +
     '.ma-d .gulir{max-height:420px;overflow-y:auto;margin-top:6px}';
 
-  var A = { el: null, sb: null, data: null, bulan: '' };
+  var A = { el: null, sb: null, data: null, produk: null, bulan: '', sibuk: false };
 
   async function muat() {
     if (A.data) A.el.style.opacity = '.55';
-    var r = await A.sb.rpc('mp_api_pantau_md', { p_bulan: A.bulan });
+    var hasil = await Promise.all([A.sb.rpc('mp_api_pantau_md', { p_bulan: A.bulan }), A.sb.rpc('mp_api_produk_md', { p_platform: 'tiktok' })]);
     A.el.style.opacity = '';
+    var r = hasil[0];
     if (r.error) { A.el.innerHTML = '<div class="msg bad">Data gagal dimuat: ' + esc(r.error.message) + '</div>'; return; }
-    A.data = r.data; gambar();
+    A.data = r.data; A.produk = hasil[1].error ? { galat: hasil[1].error.message } : hasil[1].data; gambar();
+  }
+
+  // Produk Tokopedia ↔ kode barang (sql/307–309). Saran tidak dipasang otomatis.
+  function bagianProduk() {
+    var P = A.produk; if (!P) return '';
+    if (P.galat) return '<div class="cd"><h3>Produk Tokopedia &amp; kode barang</h3><div class="msg bad">Data produk gagal dimuat: ' + esc(P.galat) + '</div></div>';
+    var R = P.ringkas || {}, B = P.belum || [];
+    if (!R.sku) return '<div class="cd"><h3>Produk Tokopedia &amp; kode barang</h3><div class="ksg">Produk belum pernah ditarik.</div></div>';
+    var persen = R.pcs90 ? Math.round((R.pcs90 - R.pcs90Belum) / R.pcs90 * 1000) / 10 : 0;
+    var h = '<div class="cd"><div class="kpl"><h3>Produk Tokopedia &amp; kode barang</h3><span class="sb">ditarik ' + esc(lalu(P.ditarik)) + '</span></div>' +
+      '<div class="kp" style="margin-bottom:4px">' +
+      '<div class="kt"><span class="l">Penjualan 90 hari yang tercakup</span><span class="v angka">' + String(persen).replace('.', ',') + '%</span><span class="k">' + fmt(R.pcs90 - R.pcs90Belum) + ' dari ' + fmt(R.pcs90) + ' pcs sudah punya kode barang</span></div>' +
+      '<div class="kt"><span class="l">SKU aktif terpasang</span><span class="v angka">' + fmt(R.terpasangAktif) + '</span><span class="k">dari ' + fmt(R.aktif) + ' SKU aktif</span></div>' +
+      '<div class="kt"><span class="l">SKU aktif belum terpasang</span><span class="v angka' + (R.belumAktif ? ' mn' : '') + '">' + fmt(R.belumAktif) + '</span><span class="k">' + fmt(R.adaSaran) + ' punya saran kode' + (R.ganda ? ' · <b class="ma-x">' + fmt(R.ganda) + ' kode ganda</b>' : '') + '</span></div></div>' +
+      '<p class="sb" style="margin:0">Kode barang diambil dari padanan unggahan manual (nama produk + variasi), termasuk warna untuk barang yang stoknya per warna. ' +
+      'Saran = padanan dengan variasi sama dan nama yang mirip; <b>belum dipasang</b> sampai padanannya ditambahkan di menu Marketplace Master Data lama.</p>';
+    if (B.length) h += '<details class="ma-d"><summary>' + fmt(B.length) + ' SKU belum terpasang, urut paling laku ›</summary><div class="gulir"><table class="tabel"><thead><tr><th>Produk di Tokopedia</th><th class="r">Terjual 90 hr</th><th>Saran kode</th></tr></thead><tbody>' +
+      B.map(function (x) {
+        var sr = (x.saran || []).map(function (s) { return '<b>' + esc(s.k) + (s.w ? ' · ' + esc(s.w) : '') + '</b>' + (s.n ? '<small>' + esc(s.n) + '</small>' : ''); }).join('');
+        if (x.ganda) sr = '<span class="ma-x">Padanan ganda: ' + esc(x.ganda.map(function (g) { return g.replace('|', ' · ').replace(/ · $/, ''); }).join(', ')) + '</span>';
+        return '<tr><td>' + esc(x.nama) + '<small>' + esc(x.var || '') + (x.st && x.st !== 'ACTIVATE' ? ' · ' + esc(x.st === 'UNKNOWN' ? 'status tidak diketahui' : x.st.toLowerCase().replace(/_/g, ' ')) : '') + '</small></td>' +
+          '<td class="r">' + (x.q90 ? fmt(x.q90) : '–') + '</td><td>' + (sr || '<small>–</small>') + '</td></tr>';
+      }).join('') + '</tbody></table></div></details>';
+    h += '<div class="aksi-baris" style="margin-top:6px"><button type="button" class="tbl" id="maPadan"' + (A.sibuk ? ' disabled' : '') + '>' + (A.sibuk ? 'Menghitung…' : 'Hitung ulang pemasangan') + '</button>' +
+      '<span class="sb">Tekan setelah menambah padanan. Produk ditarik ulang otomatis tiap pagi.</span></div>';
+    return h + '</div>';
+  }
+
+  async function hitungUlang(btn) {
+    if (A.sibuk) return;
+    A.sibuk = true; if (btn) { btn.disabled = true; btn.textContent = 'Menghitung…'; }
+    var r = await A.sb.rpc('mp_api_padankan_sekarang', { p_platform: 'tiktok' });
+    A.sibuk = false;
+    if (r.error) { if (btn) { btn.disabled = false; btn.textContent = 'Hitung ulang pemasangan'; var m = document.createElement('div'); m.className = 'msg bad'; m.style.margin = '8px 0 0'; m.textContent = 'Gagal menghitung ulang: ' + r.error.message; btn.parentNode.after(m); } return; }
+    muat();
   }
 
   function kartuPlatform(D) {
@@ -109,6 +145,8 @@
       St.map(function (x) { return '<tr><td>' + esc(STATUS[x.s] || x.s) + '</td><td class="r">' + fmt(x.n) + '</td><td class="r">' + rp(x.v) + '</td></tr>'; }).join('') + '</tbody></table></div></details>';
     h += '</div>';
 
+    h += bagianProduk();
+
     // Catatan kejadian
     var Lg = D.log || [];
     h += '<div class="cd"><details class="ma-d"><summary>Catatan sambungan terakhir (' + Lg.length + ') ›</summary><div class="gulir"><table class="tabel"><thead><tr><th>Waktu</th><th>Platform</th><th>Kejadian</th><th>Keterangan</th></tr></thead><tbody>' +
@@ -120,6 +158,7 @@
 
     A.el.innerHTML = h;
     A.el.querySelectorAll('[data-mab]').forEach(function (b) { b.onclick = function () { A.bulan = b.getAttribute('data-mab'); muat(); }; });
+    var bp = document.getElementById('maPadan'); if (bp) bp.onclick = function () { hitungUlang(bp); };
   }
 
   window.MpApi = { gambar: function (el, sb) { A.el = el; A.sb = sb; if (!A.bulan) A.bulan = blnIni(); if (A.data) gambar(); else el.innerHTML = '<div class="ksg">Memuat sambungan marketplace…</div>'; muat(); } };
