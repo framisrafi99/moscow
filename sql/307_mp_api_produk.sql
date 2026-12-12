@@ -37,16 +37,18 @@ set search_path = public
 as $$
 declare n_padan int; n_sku int; n_ganda int; n_kosong int;
 begin
-  -- Padanan dirapikan sekali (nama + variasi, huruf kecil, spasi dirapikan; variasi kosong = default),
-  -- lalu dicocokkan ke SKU dengan join biasa. Satuan stok = kode barang + warna (warna boleh kosong).
+  -- Padanan dirapikan sekali (nama + variasi, huruf kecil, spasi dirapikan), lalu dicocokkan ke SKU.
+  -- Aturannya SAMA dengan perhitungan stok Kantor Packing (kp.js): variasi "Default" BERBEDA dari variasi kosong
+  -- (12 Des 2026: Shopee menulis variasi kosong, Tokopedia menulis "Default" untuk produk yang sama).
+  -- Satuan stok = kode barang + warna (warna boleh kosong).
   with pd as (
-    select lower(public._mp_t(nama_produk, 250)) n, lower(coalesce(nullif(public._mp_t(variasi, 120), ''), 'default')) v,
+    select lower(public._mp_t(nama_produk, 250)) n, lower(public._mp_t(variasi, 120)) v,
            array_agg(distinct upper(kode) || '|' || upper(btrim(coalesce(warna, ''))) order by upper(kode) || '|' || upper(btrim(coalesce(warna, '')))) kw
       from mp_padanan
      where coalesce(status, '') <> 'Diabaikan' and coalesce(kode, '') <> ''
      group by 1, 2),
   pr as (
-    select id_sku, lower(public._mp_t(nama, 250)) n, lower(coalesce(nullif(public._mp_t(variasi, 120), ''), 'default')) v,
+    select id_sku, lower(public._mp_t(nama, 250)) n, lower(public._mp_t(variasi, 120)) v,
            upper(btrim(coalesce(sku_penjual, ''))) sk
       from mp_api_produk where platform = p_platform),
   c as (

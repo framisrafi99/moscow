@@ -66,7 +66,7 @@
       '<div class="kt"><span class="l">Penjualan 90 hari yang tercakup</span><span class="v angka">' + String(persen).replace('.', ',') + '%</span><span class="k">' + fmt(R.pcs90 - R.pcs90Belum) + ' dari ' + fmt(R.pcs90) + ' pcs sudah punya kode barang</span></div>' +
       '<div class="kt"><span class="l">SKU aktif terpasang</span><span class="v angka">' + fmt(R.terpasangAktif) + '</span><span class="k">dari ' + fmt(R.aktif) + ' SKU aktif</span></div>' +
       '<div class="kt"><span class="l">SKU aktif belum terpasang</span><span class="v angka' + (R.belumAktif ? ' mn' : '') + '">' + fmt(R.belumAktif) + '</span><span class="k">' + fmt(R.adaSaran) + ' punya saran kode' + (R.ganda ? ' · <b class="ma-x">' + fmt(R.ganda) + ' kode ganda</b>' : '') + '</span></div></div>' +
-      '<p class="sb" style="margin:0">Kode barang diambil dari padanan unggahan manual (nama produk + variasi), termasuk warna untuk barang yang stoknya per warna. ' +
+      '<p class="sb" style="margin:0">Terpasang = sudah punya padanan (nama produk + variasi persis seperti di file Tokopedia, termasuk warna untuk barang yang stoknya per warna), karena hanya padanan yang dipakai menghitung stok. ' +
       'Saran = padanan dengan variasi sama dan nama yang mirip; <b>belum dipasang</b> sampai padanannya ditambahkan di menu Marketplace Master Data lama.</p>';
     if (B.length) h += '<details class="ma-d"><summary>' + fmt(B.length) + ' SKU belum terpasang, urut paling laku ›</summary><div class="gulir"><table class="tabel"><thead><tr><th>Produk di Tokopedia</th><th class="r">Terjual 90 hr</th><th>Saran kode</th></tr></thead><tbody>' +
       B.map(function (x) {
