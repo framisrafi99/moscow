@@ -5,6 +5,8 @@
 -- barang (+ warna), daftar SKU yang belum terpasang (urut paling laku 90 hari), dan SARAN kode barang + warna.
 -- Saran tidak dipasang otomatis: padanan resmi tetap diisi manajemen di menu Marketplace
 -- Master Data lama (mp_padanan). Tidak mengubah apa pun.
+-- "Terpasang" = punya padanan, karena hanya padanan yang dibaca perhitungan stok Kantor Packing.
+-- SKU yang hanya cocok lewat SKU penjual tetap dihitung belum terpasang dan tampil sebagai saran (12 Des 2026).
 --
 -- Aturan saran: padanan yang variasinya sama (huruf & angka saja, tanpa tanda baca/spasi;
 -- kosong = default) DAN namanya saling memuat (salah satu nama berisi nama yang lain,
@@ -42,30 +44,34 @@ begin
      group by 1, 2, 3),
   belum as (
     select pr.*, public._mp_rapat(pr.nama) rn, case when public._mp_rapat(pr.variasi) = '' then 'default' else public._mp_rapat(pr.variasi) end rv
-      from pr where pr.cara_padan is null or pr.cara_padan = 'ganda'
+      from pr where pr.cara_padan is distinct from 'padanan'
      order by (pr.status_produk = 'ACTIVATE') desc, pr.q90 desc, pr.nama, pr.variasi
      limit 150),
   saran as (
-    select b.id_sku, array_agg(distinct pd.kode order by pd.kode) kode
-      from belum b join pd on pd.v = b.rv and length(pd.n) >= 12 and length(b.rn) >= 12
-                          and (strpos(b.rn, pd.n) > 0 or strpos(pd.n, b.rn) > 0)
-     group by b.id_sku)
+    select id_sku, array_agg(distinct kode order by kode) kode
+      from (select b.id_sku, pd.kode
+              from belum b join pd on pd.v = b.rv and length(pd.n) >= 12 and length(b.rn) >= 12
+                                  and (strpos(b.rn, pd.n) > 0 or strpos(pd.n, b.rn) > 0)
+            union all
+            -- SKU penjual yang sama dengan kode barang: hanya saran, karena perhitungan stok membaca padanan saja.
+            select b.id_sku, b.kode || '|' || coalesce(b.warna, '') from belum b where b.cara_padan = 'sku_penjual' and b.kode is not null) z
+     group by id_sku)
   select json_build_object(
     'ok', true,
     'ditarik', (select max(ditarik) from pr),
     'ringkas', json_build_object(
         'sku', (select count(*) from pr),
         'aktif', (select count(*) from pr where status_produk = 'ACTIVATE'),
-        'terpasang', (select count(*) from pr where cara_padan in ('padanan', 'sku_penjual')),
-        'terpasangAktif', (select count(*) from pr where status_produk = 'ACTIVATE' and cara_padan in ('padanan', 'sku_penjual')),
+        'terpasang', (select count(*) from pr where cara_padan = 'padanan'),
+        'terpasangAktif', (select count(*) from pr where status_produk = 'ACTIVATE' and cara_padan = 'padanan'),
         'ganda', (select count(*) from pr where cara_padan = 'ganda'),
-        'belum', (select count(*) from pr where cara_padan is null),
-        'belumAktif', (select count(*) from pr where status_produk = 'ACTIVATE' and cara_padan is null),
+        'belum', (select count(*) from pr where cara_padan is null or cara_padan = 'sku_penjual'),
+        'belumAktif', (select count(*) from pr where status_produk = 'ACTIVATE' and (cara_padan is null or cara_padan = 'sku_penjual')),
         'adaSaran', (select count(*) from saran),
         'sku90', (select count(*) from pr where q90 > 0),
-        'sku90Terpasang', (select count(*) from pr where q90 > 0 and cara_padan in ('padanan', 'sku_penjual')),
+        'sku90Terpasang', (select count(*) from pr where q90 > 0 and cara_padan = 'padanan'),
         'pcs90', (select coalesce(sum(q90), 0) from pr),
-        'pcs90Belum', (select coalesce(sum(q90), 0) from pr where cara_padan is null or cara_padan = 'ganda')),
+        'pcs90Belum', (select coalesce(sum(q90), 0) from pr where cara_padan is distinct from 'padanan')),
     'belum', (select coalesce(json_agg(json_build_object(
         'nama', b.nama, 'var', b.variasi, 'st', b.status_produk, 'q90', b.q90, 'harga', b.harga, 'sku', b.sku_penjual,
         'ganda', b.kode_lain,
