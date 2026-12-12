@@ -253,6 +253,7 @@
             keUang: function (bg) { U.bagian = bg; M.buka('uang'); }, segarkan: function () { muat(); } });
           return;
         }
+        if (b === 'laba') { U.bagian = 'laba'; M.buka('uang'); return; }
         M.buka(b);
       },
       ekor: ekor, kpi: (BR.kpi || {})[k], pengguna: { nama: D.namaTim || D.nama, email: D.email },

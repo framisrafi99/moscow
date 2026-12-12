@@ -181,7 +181,14 @@
 
   function pasangCss() {
     if (document.getElementById('bxCss2')) return;
-    var s = document.createElement('style'); s.id = 'bxCss2'; s.textContent = CSS; document.head.appendChild(s);
+    var s = document.createElement('style'); s.id = 'bxCss2'; s.textContent = CSS +
+      // 12 Des 2026: Beranda valid & ringkas (warna hanya untuk status, perhatian bertingkat, legenda grafik bisa ditekan).
+      '.bh-awas.m{border-color:#F3B4AC;background:#FFF5F3}.bh-awas .ch .m{background:#FDECEA;border-color:#F3B4AC;color:#A3210F}' +
+      '.bh-awas .ch a{display:inline-flex;align-items:center;min-height:42px;padding:8px 16px;border:1px solid #EFCB7B;border-radius:999px;background:#FFF3D6;color:#6B4300;font-size:14px;font-weight:700;text-decoration:none}' +
+      '.bh-awas .ch .lb{display:none}.bh-awas.buka .ch .lb{display:inline-flex}.bh-awas .ch .sm{background:transparent;border-style:dashed;color:var(--teks2)}' +
+      '.lgd button{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 12px;border:1px solid var(--garis);border-radius:999px;background:#fff;color:var(--teks2);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}' +
+      '.lgd button[aria-pressed="false"]{color:var(--abu);font-weight:600}.lgd button[aria-pressed="false"] i{opacity:.3}.lgd{gap:8px;margin:0 0 10px}' +
+      '.bx-lain.ak>summary{padding:12px 4px}.bx-lain.ak .bx-akun{margin-top:10px}.bh-dl .pr b{display:inline;color:var(--tinta)}'; document.head.appendChild(s);
   }
 
   // Batas umur PO sebelum ditandai: impor 45 hari, lokal 7 hari.
@@ -206,9 +213,37 @@
   }
   function labelSumbu(v) { return v >= 1e6 ? (v / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt' : v >= 1e3 ? Math.round(v / 1e3) + ' rb' : String(v); }
   var TOTAL = ['t', 'Total', '#1B3C8C'];
+  var SERI_ON = {};   // saluran yang ikut digambar (bawaan: Total saja)
+  var KPI = {};       // hasil beranda_kpi (dataOff, otoTokopedia, laba, laluPenuh)
+  function selisihHari(a, b) { return Math.round((new Date(b) - new Date(a)) / 864e5); }
+  // Sampai tanggal berapa data sebuah saluran sudah masuk. Official: tanggal upload / tarik otomatis terakhir.
+  function dataSampai(B, x) {
+    if (x.g !== 'Official') return B.sampai;
+    var d = (KPI.dataOff || {})[x.n] || x.s || null;
+    return d && d < B.dari ? null : d;
+  }
+  // Platform Official yang datanya tertinggal 2 hari atau lebih di bulan berjalan.
+  function tertinggal(B) {
+    if (!B.berjalan) return [];
+    return (B.omzet || []).filter(function (x) { return x.g === 'Official'; }).map(function (x) { return { n: x.n, s: dataSampai(B, x) || B.dari }; })
+      .filter(function (x) { return selisihHari(x.s, B.sampai) >= 2; });
+  }
+  // Perkiraan omzet akhir bulan: rata-rata harian tiap saluran (sampai data terakhirnya) x jumlah hari bulan ini. Hari ini dihitung setengah hari.
+  function proyeksi(B) {
+    if (!B.berjalan || !KPI.hariBulan || Number(String(B.sampai).slice(8)) < 3) return null;
+    var p = 0;
+    (B.omzet || []).forEach(function (x) {
+      var s = dataSampai(B, x); if (!s || !(x.v > 0)) return;
+      var n = Number(String(s).slice(8)), efektif = s === B.sampai ? Math.max(0.5, n - 0.5) : n;
+      p += x.v / efektif * KPI.hariBulan;
+    });
+    return p > 0 ? p : null;
+  }
   function svgGrafik(B, W) {
     var H = B.harian || [];
-    var ofAkhir = null; (B.omzet || []).forEach(function (x) { if (x.g === 'Official' && x.s && (!ofAkhir || x.s > ofAkhir)) ofAkhir = x.s; });
+    var ofAkhir = null, tgName = tertinggal(B);
+    if (tgName.length) tgName.forEach(function (x) { if (!ofAkhir || x.s < ofAkhir) ofAkhir = x.s; }); else ofAkhir = B.sampai;
+    var teksArsir = tgName.map(function (x) { return x.n; }).join(' & ') + ' belum di-upload';
     var tot = H.map(function (d) { return d.o + d.c + d.f + d.r; }), mx = Math.max.apply(null, tot.concat([1]));
     var sempit = W < 520, sk = skala(mx), Hh = sempit ? 230 : 290, kiri = 46, kanan = 10, atas = 10, bawah = 40, lw = W - kiri - kanan, lh = Hh - atas - bawah;
     var n = H.length, slot = lw / Math.max(1, n);
@@ -221,8 +256,8 @@
       if (iA >= 0) {
         var xa = kiri + iA * slot;
         g += '<rect x="' + xa.toFixed(1) + '" y="' + atas + '" width="' + (kiri + lw - xa).toFixed(1) + '" height="' + lh + '" fill="url(#bxArsir)"/>' +
-          ((kiri + lw - xa) >= 150 ? '<text x="' + (xa + (kiri + lw - xa) / 2) + '" y="' + (atas + 16) + '" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5A6677">Official belum di-upload</text>'
-            : '<text x="' + (kiri + lw - 2) + '" y="' + (atas + 14) + '" text-anchor="end" font-size="11" font-weight="700" fill="#5A6677"><tspan x="' + (kiri + lw - 2) + '">Official</tspan><tspan x="' + (kiri + lw - 2) + '" dy="13">belum</tspan><tspan x="' + (kiri + lw - 2) + '" dy="13">upload</tspan></text>');
+          ((kiri + lw - xa) >= 150 ? '<text x="' + (xa + (kiri + lw - xa) / 2) + '" y="' + (atas + 16) + '" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5A6677">' + esc(teksArsir) + '</text>'
+            : '<text x="' + (kiri + lw - 2) + '" y="' + (atas + 14) + '" text-anchor="end" font-size="11" font-weight="700" fill="#5A6677"><tspan x="' + (kiri + lw - 2) + '">' + esc(tgName.map(function (x) { return x.n; }).join(', ')) + '</tspan><tspan x="' + (kiri + lw - 2) + '" dy="13">belum</tspan><tspan x="' + (kiri + lw - 2) + '" dy="13">upload</tspan></text>');
       }
     }
     for (var v = 0; v <= sk.atas + 1; v += sk.langkah) {
@@ -230,14 +265,18 @@
         '<text x="' + (kiri - 8) + '" y="' + (y(v) + 4).toFixed(1) + '" text-anchor="end" font-size="11" fill="#5A6677">' + labelSumbu(v) + '</text>';
     }
     // Garis: total (dengan arsiran lembut) lalu tiap saluran yang punya omzet.
-    var seri = [TOTAL].concat(SERI.filter(function (s) { return H.some(function (d) { return d[s[0]] > 0; }); }));
+    var seri = [TOTAL].concat(SERI.filter(function (s) { return SERI_ON[s[0]] && H.some(function (d) { return d[s[0]] > 0; }); }));
+    var hariIni = B.berjalan && n > 1 && H[n - 1].t === B.hari;
     var nilai = function (d, k) { return k === 't' ? d.o + d.c + d.f + d.r : d[k]; };
     var titik = sempit || n > 25 ? 2.6 : 3.4;
     seri.forEach(function (s, k) {
       var jalur = H.map(function (d, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(nilai(d, s[0])).toFixed(1); }).join('');
+      // Hari ini belum selesai: ruas terakhir digambar putus-putus dan titiknya berlubang, supaya tidak terbaca sebagai penurunan.
+      var utuh = hariIni ? H.slice(0, n - 1).map(function (d, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(nilai(d, s[0])).toFixed(1); }).join('') : jalur;
       if (s[0] === 't' && n) g += '<path d="' + jalur + 'L' + x(n - 1).toFixed(1) + ',' + y(0).toFixed(1) + 'L' + x(0).toFixed(1) + ',' + y(0).toFixed(1) + 'Z" fill="url(#bxLuas)"/>';
-      g += '<path d="' + jalur + '" fill="none" stroke="' + s[2] + '" stroke-width="' + (s[0] === 't' ? 2.6 : 2) + '" stroke-linejoin="round" stroke-linecap="round"/>';
-      H.forEach(function (d, i) { g += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(nilai(d, s[0])).toFixed(1) + '" r="' + titik + '" fill="' + s[2] + '" stroke="#fff" stroke-width="1.2"/>'; });
+      g += '<path d="' + utuh + '" fill="none" stroke="' + s[2] + '" stroke-width="' + (s[0] === 't' ? 2.6 : 2) + '" stroke-linejoin="round" stroke-linecap="round"/>';
+      if (hariIni) g += '<path d="M' + x(n - 2).toFixed(1) + ',' + y(nilai(H[n - 2], s[0])).toFixed(1) + 'L' + x(n - 1).toFixed(1) + ',' + y(nilai(H[n - 1], s[0])).toFixed(1) + '" fill="none" stroke="' + s[2] + '" stroke-width="2" stroke-dasharray="4 5" stroke-linecap="round" opacity=".75"/>';
+      H.forEach(function (d, i) { var akhir = hariIni && i === n - 1; g += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(nilai(d, s[0])).toFixed(1) + '" r="' + titik + '" fill="' + (akhir ? '#fff' : s[2]) + '" stroke="' + (akhir ? s[2] : '#fff') + '" stroke-width="' + (akhir ? 1.8 : 1.2) + '"/>'; });
     });
     var tiap = n > 20 ? (sempit ? 5 : 2) : 1;
     H.forEach(function (d, i) {
@@ -252,12 +291,13 @@
   function grafik(B, pilihBulan) {
     var H = B.harian || [];
     var adaSeri = [TOTAL].concat(SERI.filter(function (x) { return H.some(function (d) { return d[x[0]] > 0; }); }));
-    var lg = '<div class="lgd">' + adaSeri.map(function (s) { return '<span><i style="background:' + s[2] + '"></i>' + s[1] + '</span>'; }).join('') + '</div>';
+    var lg = '<div class="lgd" role="group" aria-label="Pilih saluran di grafik">' + adaSeri.map(function (s) {
+      return s[0] === 't' ? '<span><i style="background:' + s[2] + '"></i>' + s[1] + '</span>' : '<button type="button" data-seri="' + s[0] + '" aria-pressed="' + (!!SERI_ON[s[0]]) + '"><i style="background:' + s[2] + '"></i>' + s[1] + '</button>'; }).join('') + '</div>';
     var tb = '<details class="bx-tbl"><summary>Lihat tabel harian ›</summary><div class="gulir"><table class="tabel"><thead><tr><th>Tanggal</th>' +
       SERI.map(function (s) { return '<th class="r">' + s[1] + '</th>'; }).join('') + '<th class="r">Total</th></tr></thead><tbody>' +
       H.slice().reverse().map(function (d) { return '<tr><td>' + esc(tgl(d.t)) + '</td>' + SERI.map(function (s) { return '<td class="r">' + (d[s[0]] ? fmt(d[s[0]]) : '–') + '</td>'; }).join('') + '<td class="r"><b>' + fmt(d.o + d.c + d.f + d.r) + '</b></td></tr>'; }).join('') +
       '</tbody></table></div></details>';
-    return '<div class="cd bh-kartu"><div class="bh-kp"><span class="bh-ik biru">' + IKN.grafik + '</span><div><h3>Omzet harian</h3><p>Pergerakan omzet per hari pada bulan ' + esc(namaBulan(B.bulan)) + '.</p></div>' + pilihBulan('bxBulan2') + '</div>' +
+    return '<div class="cd bh-kartu"><div class="bh-kp"><span class="bh-ik biru">' + IKN.grafik + '</span><div><h3>Omzet harian</h3><p>Total omzet per hari, ' + esc(namaBulan(B.bulan)) + '. Tekan nama saluran untuk menampilkannya.' + (B.berjalan ? ' Garis putus-putus = hari ini, belum selesai.' : '') + '</p></div>' + pilihBulan('bxBulan2') + '</div>' +
       (H.length ? '<div class="bx-gf" id="bxGf">' + lg + '<div class="bx-svg"></div></div>' + tb : '<div class="ksg">Belum ada omzet di bulan ini.</div>') + '</div>';
   }
   function pasangTip(el, B) {
@@ -290,6 +330,10 @@
       c.addEventListener('blur', function () { tip.hidden = true; });
     }); }
     window.__bxKol = pasangKol; pasangKol();
+    gf.querySelectorAll('[data-seri]').forEach(function (b) { b.onclick = function () {
+      var k = b.getAttribute('data-seri'); SERI_ON[k] = !SERI_ON[k]; b.setAttribute('aria-pressed', String(!!SERI_ON[k]));
+      wadah.innerHTML = svgGrafik(B, Math.max(280, Math.round(wadah.clientWidth || 720))); pasangKol();
+    }; });
   }
 
   var UPLOAD = {};
@@ -298,7 +342,7 @@
     O.forEach(function (x) { tot += x.v; totL += x.l; if (!G[x.g]) { G[x.g] = []; urut.push(x.g); } G[x.g].push(x); });
     var mx = Math.max.apply(null, O.map(function (x) { return x.v; }).concat([1]));
     var adaLalu = totL > 0;
-    var h = '<div class="cd bh-kartu" id="bxRinci"><div class="bh-kp"><span class="bh-ik hijau">' + IKN.toko + '</span><div><h3>Omzet per saluran</h3><p>' + esc(rentang(B.dari, B.sampai)) + ' · total ' + rp(tot) + (adaLalu ? ' · bulan lalu ' + jt(totL) : '') + '</p></div></div><div class="bx-sal">';
+    var h = '<div class="cd bh-kartu" id="bxRinci"><div class="bh-kp"><span class="bh-ik hijau">' + IKN.toko + '</span><div><h3>Omzet per saluran</h3><p>' + esc(rentang(B.dari, B.sampai)) + ' · total ' + rp(tot) + (adaLalu ? ' · periode sama bulan lalu ' + jt(totL) : '') + '</p></div></div><div class="bx-sal">';
     var JUDUL = { 'Official': 'Official (marketplace)', 'Consignment': 'Consignment', 'Toko Offline': 'Toko Offline', 'Reseller': 'Reseller' };
     urut.forEach(function (g) {
       var L = G[g], s = 0, sl = 0; L.forEach(function (x) { s += x.v; sl += x.l; });
@@ -307,7 +351,8 @@
       else h += '<div class="bx-g" style="padding-bottom:0"></div>';
       L.forEach(function (x) {
         var ket;
-        if (g === 'Official') ket = x.s ? 'data file pesanan s/d ' + tgl(x.s) : 'belum ada file pesanan';
+        var ds = dataSampai(B, x), oto = g === 'Official' && x.n === 'Tokopedia' && KPI.otoTokopedia;
+        if (g === 'Official') ket = oto ? 'masuk otomatis tiap jam' + (ds ? ' · s/d ' + tgl(ds) : '') : ds ? 'file pesanan s/d ' + tgl(ds) + (B.berjalan && selisihHari(ds, B.sampai) >= 2 ? ' · belum lengkap, perlu di-upload' : '') : 'belum ada file pesanan';
         else if (g === 'Reseller') ket = x.s ? 'order terakhir ' + tgl(x.s) : 'belum ada order';
         else ket = x.s ? 'laporan terakhir ' + tgl(x.s) : 'belum ada laporan';
         if (g === 'Consignment' && UPLOAD['Consignment ' + x.n] !== undefined) {
@@ -315,20 +360,21 @@
           var fl = wajib.map(function (p) { return (p === 'Tokopedia' ? 'Tokopedia' : p) + ' ' + (up[p] ? 's/d ' + tgl(up[p]) : 'belum'); });
           if (fl.length) ket += ' · file ' + fl.join(', ');
         }
-        var telat = x.s && B.berjalan && (new Date(B.sampai) - new Date(x.s)) / 864e5 >= 3 && g !== 'Reseller';
+        var telat = g === 'Official' ? (ds && B.berjalan && selisihHari(ds, B.sampai) >= 2) : (x.s && B.berjalan && (new Date(B.sampai) - new Date(x.s)) / 864e5 >= 3 && g !== 'Reseller');
         var nm = g === 'Official' && x.n === 'Tokopedia' ? 'Tokopedia/TikTok' : x.n;
         h += '<div class="bx-r"' + (satu ? ' style="padding-left:0"' : '') + '><span class="n"' + (satu ? ' style="font-weight:800;color:var(--teks2);font-size:13px"' : '') + '>' + esc(nm) + '<small class="' + (telat || !x.s ? 'w' : '') + '">' + esc(ket) + '</small></span>' +
           '<span class="v">' + jt(x.v) + beda(x.v, x.l) + '</span><span class="bar"><i style="width:' + Math.max(x.v > 0 ? 1.5 : 0, x.v / mx * 100).toFixed(1) + '%"></i></span></div>';
       });
     });
-    return h + '</div><p class="sb" style="margin:2px 0 0">Official dari file pesanan marketplace yang di-upload (tanpa pesanan batal, dikurangi retur). Consignment &amp; Toko Offline dari penjualan yang dilaporkan staf. Reseller dari order yang tidak batal.</p></div>';
+    return h + '</div><p class="sb" style="margin:2px 0 0">Persentase membandingkan dengan periode yang sama bulan lalu, tiap saluran sampai tanggal data terakhirnya. Official tanpa pesanan batal, dikurangi retur' + (KPI.otoTokopedia ? ' (Tokopedia masuk otomatis; Shopee &amp; Lazada dari file yang di-upload)' : '') + '. Consignment &amp; Toko Offline dari penjualan yang dilaporkan staf. Reseller dari order yang tidak batal.</p></div>';
   }
 
   function saldo(B, S) {
     var AK = {}; (S.akun || []).forEach(function (a) { AK[a.n] = a; });
-    var h = '<div class="cd bh-kartu"><div class="bh-kp"><span class="bh-ik biru">' + IKN.dompet + '</span><div><h3>Saldo &amp; pengeluaran</h3><p>Saldo saat ini' + (S.diperbarui ? ' · diperbarui ' + esc(S.diperbarui) : '') + '</p></div></div>';
-    var utama = {};
-    (B.akun || []).forEach(function (k) {
+    var h = '<div class="cd bh-kartu"><div class="bh-kp"><span class="bh-ik biru">' + IKN.dompet + '</span><div><h3>Saldo &amp; pengeluaran</h3><p>Kas &amp; rekening utama <b style="color:var(--tinta)">' + rp((B.akun || []).reduce(function (t, k) { return t + (Number((AK[k.n] || {}).v) || 0); }, 0)) + '</b>' + (S.diperbarui ? ' · diperbarui ' + esc(S.diperbarui) : '') + '</p></div></div>';
+    var utama = {}, depan = '', belakang = '', nBlk = 0;
+    (B.akun || []).forEach(function (k, idx) {
+      var hSimpan = h; h = '';
       utama[k.n] = 1;
       var a = AK[k.n] || { v: 0 }, nK = k.jn != null ? k.jn : (k.list || []).filter(function (t) { return t.j === 'Keluar'; }).length;
       var ik = /tunai|kas/i.test(k.n) ? ['uang', 'biru'] : /shopee/i.test(k.n) ? ['tas', 'jingga'] : ['bank', 'biru'];
@@ -344,12 +390,16 @@
           '<span class="v">' + (pindah ? '→ ' : '') + rp(t.v) + '</span></div>';
       });
       h += '</div></details>';
+      // Tiga akun pertama dan akun yang saldonya minus selalu tampil; sisanya di balik "Akun lainnya".
+      var kartu = h; h = hSimpan;
+      if (idx < 3 || a.v < 0) depan += kartu; else { belakang += kartu; nBlk++; }
     });
+    h += depan;
     var lain = (S.akun || []).filter(function (a) { return !utama[a.n]; }), tl = 0;
     lain.forEach(function (a) { tl += a.v; });
-    if (lain.length) {
-      h += '<details class="bx-lain"><summary><span>Akun lain (' + lain.length + ')</span><span>' + jt(tl) + ' ›</span></summary>';
-      lain.forEach(function (a) { h += '<div class="bx-r"><span class="n">' + esc(a.n) + '</span><span class="v">' + rp(a.v) + '</span></div>'; });
+    if (nBlk || lain.length) {
+      h += '<details class="bx-lain ak"><summary><span>Akun lainnya (' + (nBlk + lain.length) + ')</span><span>Lihat semua ›</span></summary>' + belakang;
+      lain.forEach(function (a) { h += '<div class="bx-r"><span class="n">' + esc(a.n) + '</span><span class="v"' + (a.v < 0 ? ' style="color:#D4380D"' : '') + '>' + rp(a.v) + '</span></div>'; });
       h += '</details>';
     }
     return h + '</div>';
@@ -360,7 +410,7 @@
     var dag = (B.po || []).map(function (p) { p.jenis = 'dagang'; return p; }), bb = (B.bb || []).map(function (p) { p.jenis = 'bahan'; return p; });
     var semua = dag.concat(bb), L = semua.filter(function (p) { return f === 'semua' || p.jenis === f; });
     var nilai = 0; L.forEach(function (p) { nilai += p.v; });
-    var h = '<div class="cd bx-po bh-kartu" id="bxPo"><div class="bh-kp"><span class="bh-ik ungu">' + IKN.dok + '</span><div><h3>PO berjalan</h3><p>' + L.length + ' PO · ' + rp(nilai) + ' belum diterima</p></div></div>' +
+    var h = '<div class="cd bx-po bh-kartu" id="bxPo"><div class="bh-kp"><span class="bh-ik ungu">' + IKN.dok + '</span><div><h3>PO berjalan</h3><p>' + L.length + ' PO · ' + rp(nilai) + ' belum diterima · yang tampil hanya yang lewat batas waktu</p></div></div>' +
       '<div class="bx-fl" role="group" aria-label="Saring PO">' +
       [['semua', 'Semua', semua.length], ['dagang', 'Barang dagang', dag.length], ['bahan', 'Bahan baku', bb.length]].map(function (x) {
         return '<button type="button" data-f="' + x[0] + '" aria-pressed="' + (f === x[0]) + '">' + x[1] + ' (' + x[2] + ')</button>';
@@ -371,14 +421,15 @@
       var X = L.filter(function (p) { return p.grup === g[0]; }); if (!X.length) return; ada = true;
       var s = 0; X.forEach(function (p) { s += p.v; });
       h += '<div class="bx-pog"><h4>' + g[1] + ' <span>' + X.length + ' · ' + jt(s) + '</span></h4>';
-      var semuaG = el_po_buka[g[0]], tampil = semuaG ? X : X.slice(0, 5);
+      var semuaG = el_po_buka[g[0]], tampil = semuaG ? X : X.filter(function (p) { return umurKelas(p) === 'm'; }).sort(function (p, q) { return q.umur - p.umur; }).slice(0, 5);
+      if (!tampil.length) h += '<div class="sb" style="padding:6px 0 2px">Tidak ada yang lewat batas waktu.</div>';
       tampil.forEach(function (p) {
         var k = umurKelas(p);
         h += '<div class="bx-p"><div><div class="b"><span class="bx-tag">' + esc(p.jenis === 'bahan' ? 'Bahan baku' : p.asal) + '</span>' + esc(p.bar || '-') + '</div>' +
           '<div class="m">' + esc(p.no) + ' · ' + esc(tgl(p.tg)) + ' · ' + esc(p.sup || '-') + ' · ' + esc(p.st) + (p.resi ? ' · resi ' + esc(p.resi) : '') + '</div></div>' +
           '<div class="r"><b>' + rp(p.v) + '</b><span class="bx-um ' + k + '">' + p.umur + ' hari' + (k === 'm' ? ' · cek' : '') + '</span></div></div>';
       });
-      if (X.length > tampil.length) h += '<button type="button" class="tbl kcl" data-semua="' + g[0] + '" style="margin-top:8px">Tampilkan semua (' + X.length + ')</button>';
+      if (X.length > tampil.length) h += '<button type="button" class="tbl kcl" data-semua="' + g[0] + '" style="margin-top:8px">Lihat semua (' + X.length + ')</button>';
       h += '</div>';
     });
     if (!ada) h += '<div class="ksg">' + (f === 'bahan' ? 'Tidak ada pembelian bahan baku yang sedang berjalan.' : 'Tidak ada PO yang sedang berjalan.') + '</div>';
@@ -399,14 +450,14 @@
   function delta(v, l, teksBanding) {
     if (!(l > 0)) return '<div class="bh-dl"><span class="sb">' + esc(teksBanding) + '</span></div>';
     var p = (v - l) / l * 100, naik = p >= 0;
-    return '<div class="bh-dl"><b class="' + (Math.abs(p) < 0.5 ? '' : naik ? 'up' : 'dn') + '">' + (naik ? IKN.naik : IKN.turun) + (naik ? '+' : '−') + Math.abs(p).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + '%</b><span>dibandingkan ' + esc(teksBanding) + '</span></div>';
+    return '<div class="bh-dl"><b class="' + (Math.abs(p) < 0.5 ? '' : naik ? 'up' : 'dn') + '">' + (naik ? IKN.naik : IKN.turun) + (naik ? '+' : '−') + Math.abs(p).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + '%</b><span>dari periode yang sama ' + esc(teksBanding) + '</span></div>';
   }
 
   // el: wadah; B: hasil beranda_data; S: saldo (md:beranda); T: daftar tindakan [{teks, buka, w}];
   // opsi: {gantiBulan(m), buka(k), kpi (beranda_kpi), pengguna {nama, email}, menuAkun [{nm, k|href|klik}], ekor}
   function gambar(el, B, S, T, opsi) {
     pasangCss(); opsi = opsi || {};
-    var f = el.getAttribute('data-f') || 'semua', K = opsi.kpi || {};
+    var f = el.getAttribute('data-f') || 'semua', K = opsi.kpi || {}; KPI = K;
     UPLOAD = K.upload ? Object.assign({ 'Consignment Medan': null, 'Consignment Sidoarjo': null }, K.upload) : {};
     var bulan = (B.bulanAda || []).slice(); if (bulan.indexOf(B.bulan) < 0) bulan.unshift(B.bulan);
     var lalu = namaBulan(B.laluDari).split(' '), laluPendek = BLS[BLN.indexOf(lalu[0])] + ' ' + lalu[1];
@@ -416,7 +467,7 @@
     };
     // Kepala halaman
     var U = opsi.pengguna || {}, nm = String(U.nama || U.email || 'Manajemen'), ini = nm.replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('') || 'M';
-    var nT = (T || []).filter(function (t) { return t.w; }).length + ((B.po || []).some(function (p) { return umurKelas(p) === 'm'; }) ? 1 : 0);
+    var nT = (T || []).filter(function (t) { return t.w; }).length + ((B.po || []).some(function (p) { return umurKelas(p) === 'm'; }) ? 1 : 0) + (tertinggal(B).length ? 1 : 0);
     var h = '<div class="bh-head"><div class="bh-jd"><div class="bh-bc">Moscow Supplies <span>/</span> Ringkasan</div><h1>Beranda</h1><p>Ringkasan aktivitas, penjualan, persediaan dan keuangan perusahaan.</p></div>' +
       '<div class="bh-kn">' + pilihBulan('bxBulan') +
       '<button type="button" class="bh-bel" data-gulir="bxPerhatian" aria-label="' + nT + ' hal perlu perhatian" title="Perlu perhatian">' + IKN.lonceng + (nT ? '<i>' + nT + '</i>' : '') + '</button>' +
@@ -428,27 +479,44 @@
     var O = B.omzet || [], tot = 0, totL = 0; O.forEach(function (x) { tot += x.v; totL += x.l; });
     var ps = K.psn || null, st = K.stok || null;
     var semuaPo = (B.po || []).concat(B.bb || []), lewat = semuaPo.filter(function (p) { return umurKelas(p) === 'm'; }).length;
+    var pr = proyeksi(B), LB = K.laba || null, tg = tertinggal(B);
+    var dasar = LB ? LB.jual - LB.tanpa : 0, laba = LB ? dasar - LB.hpp : 0;
     h += '<div class="bh-kpi">' +
-      '<button type="button" class="bh-k" data-gulir="bxRinci"><span class="bh-ik bulat biru">' + IKN.grafik + '</span><span class="tx"><span class="l">Omzet</span><b>' + jt(tot) + '</b></span>' + delta(tot, totL, totL > 0 ? laluPendek : laluPendek + ' belum tercatat') + '</button>' +
-      '<button type="button" class="bh-k hijau" data-buka="jual"><span class="bh-ik bulat hijau">' + IKN.keranjang + '</span><span class="tx"><span class="l">Pesanan</span><b>' + (ps ? fmt(ps.v) : '…') + '</b></span>' +
+      '<button type="button" class="bh-k" data-gulir="bxRinci"><span class="bh-ik bulat biru">' + IKN.grafik + '</span><span class="tx"><span class="l">Omzet</span><b>' + jt(tot) + '</b></span>' + delta(tot, totL, totL > 0 ? laluPendek : laluPendek + ' belum tercatat') +
+        (pr ? '<div class="bh-dl"><span class="sb pr">Perkiraan akhir bulan <b>' + jt(pr) + '</b>' + (K.laluPenuh > 0 ? ' · ' + laluPendek + ' ' + jt(K.laluPenuh) : '') + '</span></div>' : '') + '</button>' +
+      '<button type="button" class="bh-k" data-buka="laba"><span class="bh-ik bulat hijau">' + IKN.uang + '</span><span class="tx"><span class="l">Laba kotor</span><b>' + (LB ? jt(laba) : '…') + '</b></span>' +
+        (LB ? '<div class="bh-dl"><span class="sb pr">Margin <b>' + (dasar > 0 ? Math.round(laba / dasar * 100) : 0) + '%</b> · omzet dikurangi HPP, belum dikurangi biaya marketplace, iklan &amp; gaji' +
+          (LB.tanpa > LB.jual * 0.01 ? ' · ' + jt(LB.tanpa) + ' penjualan belum punya HPP (tidak dihitung)' : '') + '</span></div>' : '') + '</button>' +
+      '<button type="button" class="bh-k" data-buka="jual"><span class="bh-ik bulat ungu">' + IKN.keranjang + '</span><span class="tx"><span class="l">Pesanan marketplace</span><b>' + (ps ? fmt(ps.v) : '…') + '</b></span>' +
         (ps ? (ps.l > 0 ? delta(ps.v, ps.l, laluPendek) : '<div class="bh-dl"><span class="sb">' + (ps.pf || []).map(function (x) { return (x.pf === 'Tokopedia' ? 'Tokopedia/TikTok' : x.pf) + ' ' + fmt(x.v); }).join(' · ') + '</span></div>') : '') + '</button>' +
-      '<a class="bh-k jingga" href="stok.html"><span class="bh-ik bulat jingga">' + IKN.kotak + '</span><span class="tx"><span class="l">Stok menipis</span><b>' + (st ? fmt(st.n) + ' produk' : '…') + '</b></span>' +
+      '<a class="bh-k" href="stok.html"><span class="bh-ik bulat jingga">' + IKN.kotak + '</span><span class="tx"><span class="l">Stok menipis</span><b>' + (st ? fmt(st.n) + ' produk' : '…') + '</b></span>' +
         (st ? '<div class="bh-dl"><span class="sb">Stok online ≤ ' + st.batas + ' pcs' + (st.minus ? ' · <b class="dn">' + fmt(st.minus) + ' minus</b>' : '') + '</span></div>' : '') + '</a>' +
-      '<button type="button" class="bh-k ungu" data-buka="purch"><span class="bh-ik bulat ungu">' + IKN.dok + '</span><span class="tx"><span class="l">Perlu ditinjau</span><b>' + fmt(semuaPo.length) + ' PO</b></span>' +
-        '<div class="bh-dl"><span class="sb">Menunggu verifikasi &amp; penerimaan' + (lewat ? ' · <b class="dn">' + lewat + ' lewat batas</b>' : '') + '</span></div></button>' +
       '</div>';
 
     // Perlu perhatian
-    var chip = '';
-    (T || []).forEach(function (t) { chip += t.buka ? '<button type="button" class="' + (t.w ? '' : 'n') + '" data-buka="' + esc(t.buka) + '">' + esc(t.teks) + ' ›</button>' : '<span class="' + (t.w ? '' : 'n') + '">' + esc(t.teks) + '</span>'; });
-    if (lewat) chip += '<button type="button" data-buka="tindak:po">' + lewat + ' PO melewati batas penerimaan ›</button>';
-    h += chip ? '<div class="bh-awas" id="bxPerhatian"><span class="bh-ik bulat kuning">' + IKN.seru + '</span><div class="tx"><b>Perlu perhatian</b><span>Beberapa aktivitas memerlukan tindak lanjut.</span></div><div class="ch">' + chip + '</div></div>'
+    var P = [];
+    (T || []).forEach(function (t) { P.push({ teks: t.teks, buka: t.buka, w: t.w, m: /darurat|minus/i.test(t.teks) }); });
+    if (st && st.minus) P.push({ teks: fmt(st.minus) + ' barang stok online minus', href: 'stok.html', w: true, m: true });
+    if (tg.length) P.push({ teks: 'File ' + tg.map(function (x) { return x.n + ' baru s/d ' + tgl(x.s); }).join(', ') + ' · angka belum lengkap', gulir: 'bxRinci', w: true });
+    if (lewat) P.push({ teks: lewat + ' PO melewati batas penerimaan', buka: 'tindak:po', w: true });
+    P.sort(function (a, b) { return (b.m ? 2 : b.w ? 1 : 0) - (a.m ? 2 : a.w ? 1 : 0); });
+    var nM = P.filter(function (x) { return x.m; }).length;
+    var chip = P.map(function (t, i) {
+      var kls = (t.m ? 'm' : t.w ? '' : 'n') + (i >= 3 ? ' lb' : '');
+      return t.buka ? '<button type="button" class="' + kls + '" data-buka="' + esc(t.buka) + '">' + esc(t.teks) + ' ›</button>'
+        : t.gulir ? '<button type="button" class="' + kls + '" data-gulir="' + esc(t.gulir) + '">' + esc(t.teks) + ' ›</button>'
+        : t.href ? '<a class="' + kls + '" href="' + esc(t.href) + '">' + esc(t.teks) + ' ›</a>'
+        : '<span class="' + kls + '">' + esc(t.teks) + '</span>';
+    }).join('') + (P.length > 3 ? '<button type="button" class="sm" id="bxAwasSemua">Lihat semua (' + P.length + ')</button>' : '');
+    h += P.length ? '<div class="bh-awas' + (nM ? ' m' : '') + '" id="bxPerhatian"><span class="bh-ik bulat kuning"' + (nM ? ' style="background:#D4380D"' : '') + '>' + IKN.seru + '</span><div class="tx"><b>Perlu perhatian</b><span>' +
+        (nM ? nM + ' hal mendesak (merah)' + (P.length > nM ? ', ' + (P.length - nM) + ' lainnya perlu dicek' : '') + '.' : P.length + ' hal perlu dicek.') + '</span></div><div class="ch">' + chip + '</div></div>'
       : '<div class="bh-awas ok" id="bxPerhatian"><span class="bh-ik bulat hijau">' + ik('M20 6 9 17l-5-5', 24) + '</span><div class="tx"><b>Semua aman</b><span>Tidak ada yang perlu ditindaklanjuti saat ini.</span></div></div>';
 
     h += '<div class="bx-grid">' + grafik(B, pilihBulan) + saldo(B, S || {}) + omzet(B) + po(B, f) + '</div>';
     if (opsi.ekor) h += opsi.ekor;
     if (opsi.aksi && opsi.aksi.length) h += '<div class="bh-pintas"><span class="sb">Pintasan:</span>' + opsi.aksi.map(function (x) { return x.k ? '<button type="button" class="tbl" data-buka="' + esc(x.k) + '">' + esc(x.nm) + '</button>' : '<a class="tbl" href="' + esc(x.href) + '">' + esc(x.nm) + '</a>'; }).join('') + '</div>';
     el.innerHTML = h;
+    var as = el.querySelector('#bxAwasSemua'); if (as) as.onclick = function () { var w = el.querySelector('#bxPerhatian'), bk = w.classList.toggle('buka'); as.textContent = bk ? 'Ringkas' : 'Lihat semua (' + P.length + ')'; };
     pasangTip(el, B);
     el.querySelectorAll('#bxBulan,#bxBulan2').forEach(function (sel) { sel.onchange = function () { if (opsi.gantiBulan) opsi.gantiBulan(this.value); }; });
     el.querySelectorAll('.bx-fl button').forEach(function (b) { b.onclick = function () { el.setAttribute('data-f', b.getAttribute('data-f')); gambar(el, B, S, T, opsi); }; });
