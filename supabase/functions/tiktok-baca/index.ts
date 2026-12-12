@@ -5,9 +5,10 @@
 //   ?pesanan=<kunci>                            -> tarik pesanan yang berubah dalam 48 jam terakhir (dipakai jadwal)
 //   ?pesanan=<kunci>&dari=YYYY-MM-DD&sampai=YYYY-MM-DD
 //                                               -> tarik pesanan yang DIBUAT pada rentang tanggal itu (WITA, sampai = inklusif)
+//   ?produk=<kunci>                             -> tarik semua produk (per SKU) lalu pasangkan ke kode barang (mp_api_produk)
 //
-// Fungsi ini hanya memanggil endpoint baca TikTok (daftar toko dan cari pesanan). Endpoint cari
-// pesanan memakai metode POST karena aturan TikTok, tetapi tidak mengubah apa pun di toko.
+// Fungsi ini hanya memanggil endpoint baca TikTok (daftar toko, cari pesanan, cari produk, rincian produk).
+// Endpoint cari memakai metode POST karena aturan TikTok, tetapi tidak mengubah apa pun di toko.
 // Tidak ada panggilan yang mengubah produk, harga, stok, atau pesanan.
 // Pesanan disimpan ke mp_api_pesanan (terpisah dari mp_pesanan hasil unggah manual), jadi
 // tidak ada stok atau catatan accounting yang berubah. Data pembeli tidak disimpan.
@@ -176,6 +177,40 @@ function keBaris(o: Record<string, unknown>) {
   };
 }
 
+// Nama variasi SKU seperti yang tampil di pesanan ("Ivory, 30ml"); SKU tunggal = "Default".
+function namaVariasi(sku: Record<string, unknown>): string {
+  const sa = Array.isArray(sku.sales_attributes) ? (sku.sales_attributes as Record<string, unknown>[]) : [];
+  const nilai = sa.map((x) => String(x.value_name ?? "").trim()).filter(Boolean);
+  return nilai.length ? nilai.join(", ") : "Default";
+}
+
+function barisProduk(p: Record<string, unknown>, sku: Record<string, unknown>) {
+  const harga = (sku.price ?? {}) as Record<string, unknown>;
+  const inv = Array.isArray(sku.inventory) ? (sku.inventory as Record<string, unknown>[]) : [];
+  return {
+    platform: PLATFORM,
+    id_sku: String(sku.id),
+    id_produk: String(p.id),
+    nama: String(p.title ?? ""),
+    variasi: namaVariasi(sku),
+    sku_penjual: sku.seller_sku ? String(sku.seller_sku) : null,
+    harga: angka(harga.sale_price ?? harga.tax_exclusive_price),
+    stok_platform: inv.length ? inv.reduce((t, x) => t + (Number(x.quantity) || 0), 0) : null,
+    status_produk: p.status ? String(p.status) : null,
+    ditarik: new Date().toISOString(),
+  };
+}
+
+async function sandiToko(toko: Toko): Promise<{ sandi?: string; alasan?: string }> {
+  if (toko.sandi_toko) return { sandi: toko.sandi_toko };
+  const h = await daftarToko(toko.access_token);
+  if (!h.ok) return { alasan: "ambil sandi toko: " + h.alasan };
+  const s = (Array.isArray(h.data.shops) ? h.data.shops : [])[0] as Record<string, unknown> | undefined;
+  if (!s?.cipher) return { alasan: "sandi toko tidak ditemukan" };
+  await db.from("mp_api_token").update({ sandi_toko: String(s.cipher) }).eq("platform", PLATFORM).eq("open_id", toko.open_id);
+  return { sandi: String(s.cipher) };
+}
+
 // "YYYY-MM-DD" (tanggal WITA) -> detik unix awal hari itu.
 function awalHariWita(s: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
@@ -186,7 +221,7 @@ function awalHariWita(s: string): number | null {
 Deno.serve(async (req: Request) => {
   if (req.method !== "GET") return json({ pesan: "Metode tidak didukung." }, 405);
   const q = new URL(req.url).searchParams;
-  const jalur = q.has("toko") ? "toko" : q.has("pesanan") ? "pesanan" : null;
+  const jalur = q.has("toko") ? "toko" : q.has("pesanan") ? "pesanan" : q.has("produk") ? "produk" : null;
   try {
     if (!jalur) return json({ pesan: "Halaman ini dipakai sistem Moscow Supplies." });
 
@@ -224,22 +259,60 @@ Deno.serve(async (req: Request) => {
       return json({ berhasil: true, jumlah: ringkas.length, toko: ringkas });
     }
 
-    // 2) Tarik pesanan.
-    let sandi = toko.sandi_toko;
-    if (!sandi) {
-      const h = await daftarToko(toko.access_token);
-      if (!h.ok) {
-        await catat("baca_pesanan", false, "ambil sandi toko: " + h.alasan);
-        return json({ berhasil: false, alasan: h.alasan }, 502);
-      }
-      const s = (Array.isArray(h.data.shops) ? h.data.shops : [])[0] as Record<string, unknown> | undefined;
-      sandi = s?.cipher ? String(s.cipher) : null;
-      if (!sandi) {
-        await catat("baca_pesanan", false, "toko tidak punya sandi toko");
-        return json({ berhasil: false, alasan: "sandi toko tidak ditemukan" }, 502);
-      }
-      await db.from("mp_api_token").update({ sandi_toko: sandi }).eq("platform", PLATFORM).eq("open_id", toko.open_id);
+    const st = await sandiToko(toko);
+    if (!st.sandi) {
+      await catat("baca_" + jalur, false, st.alasan ?? "sandi toko tidak ada");
+      return json({ berhasil: false, alasan: st.alasan }, 502);
     }
+    const sandi = st.sandi;
+
+    // 2) Tarik produk (per SKU), lalu pasangkan ke kode barang.
+    if (jalur === "produk") {
+      let token = "";
+      let halaman = 0;
+      const produk: Record<string, unknown>[] = [];
+      while (true) {
+        const param: Record<string, string> = { shop_cipher: sandi, page_size: "100" };
+        if (token) param.page_token = token;
+        const h = await panggil("POST", "/product/202309/products/search", param, {}, toko.access_token);
+        if (!h.ok) {
+          await catat("baca_produk", false, `halaman ${halaman + 1}: ${h.alasan}`);
+          return json({ berhasil: false, alasan: h.alasan, halaman }, 502);
+        }
+        halaman++;
+        const daftar = Array.isArray(h.data.products) ? (h.data.products as Record<string, unknown>[]) : [];
+        produk.push(...daftar);
+        token = h.data.next_page_token ? String(h.data.next_page_token) : "";
+        if (!token || daftar.length === 0 || halaman >= 30) break;
+      }
+
+      // Daftar hasil pencarian belum tentu memuat nama variasi SKU; kalau tidak ada, ambil rincian produknya.
+      const perluRinci = produk.filter((p) => {
+        const sk = Array.isArray(p.skus) ? (p.skus as Record<string, unknown>[]) : [];
+        return sk.length === 0 || sk.some((x) => !Array.isArray(x.sales_attributes));
+      });
+      let gagalRinci = 0;
+      for (let i = 0; i < perluRinci.length; i += 4) {
+        await Promise.all(perluRinci.slice(i, i + 4).map(async (p) => {
+          const r = await panggil("GET", `/product/202309/products/${p.id}`, { shop_cipher: sandi }, null, toko.access_token);
+          if (r.ok) { p.skus = r.data.skus; if (r.data.title) p.title = r.data.title; } else gagalRinci++;
+        }));
+      }
+
+      const baris = produk.flatMap((p) => (Array.isArray(p.skus) ? (p.skus as Record<string, unknown>[]) : []).filter((x) => x.id).map((x) => barisProduk(p, x)));
+      for (let i = 0; i < baris.length; i += 500) {
+        const { error } = await db.from("mp_api_produk").upsert(baris.slice(i, i + 500), { onConflict: "platform,id_sku" });
+        if (error) throw new Error("simpan produk: " + error.message);
+      }
+      const { data: padan, error: galatPadan } = await db.rpc("mp_api_padankan", { p_platform: PLATFORM });
+      if (galatPadan) throw new Error("pasangkan: " + galatPadan.message);
+
+      const ket = `${produk.length} produk, ${baris.length} SKU, ${halaman} halaman, rincian ${perluRinci.length}${gagalRinci ? ` (${gagalRinci} gagal)` : ""}; padan ${JSON.stringify(padan)}`;
+      await catat("baca_produk", gagalRinci === 0, ket);
+      return json({ berhasil: true, produk: produk.length, sku: baris.length, halaman, rinci: perluRinci.length, gagalRinci, padan });
+    }
+
+    // 3) Tarik pesanan.
 
     const badan: Record<string, unknown> = {};
     let keterangan: string;
