@@ -1266,7 +1266,7 @@
         var dl = daftar(sel), inp = dok.createElement('input');
         inp.className = 'ck-cari'; inp.type = 'text'; inp.setAttribute('list', dl.id); inp.setAttribute('autocomplete', 'off');
         inp.setAttribute('autocapitalize', 'characters'); inp.setAttribute('aria-label', 'Ketik kode atau nama barang');
-        inp.placeholder = 'Ketik kode / nama barang, mis. K01';
+        inp.placeholder = 'Ketik kode / nama barang, mis. KS01';
         if (sel.value) inp.value = sel.value;
         function pilih(fokus) {
           var v = cocok(sel, inp.value); if (!v) return false;
