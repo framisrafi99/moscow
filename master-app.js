@@ -1944,7 +1944,7 @@
   function gambarAtur() {
     var el = $('bAtur'); if (!el) return;
     var B = D.barang;
-    var h = '<div id="msgAtur"></div><div class="chip" role="group" aria-label="Bagian pengaturan">' + [['pel', 'Pelanggan & link', AT.data && AT.data.length ? AT.data.length + ' pelanggan' : ''], ['brg', 'Edit barang', B ? B.barang.length + ' barang' : ''], ['log', 'Riwayat perubahan', B ? B.log.length + ' catatan' : ''], ['dead', 'Dead stok', AT.dead && AT.dead.ok ? AT.dead.aktif.length + ' barang' : ''], ['akses', AKSES_LAMA ? 'Akses & perangkat' : 'Akun pengguna', AKSES_LAMA && D.akses && D.akses.tunggu ? D.akses.tunggu + ' minta izin' : (AT.peng ? AT.peng.length + ' akun' : '')]].map(function (x) {
+    var h = '<div id="msgAtur"></div><div class="chip" role="group" aria-label="Bagian pengaturan">' + [['pel', 'Pelanggan & link', AT.data && AT.data.length ? AT.data.length + ' pelanggan' : ''], ['brg', 'Edit barang', B ? B.barang.length + ' barang' : ''], ['log', 'Riwayat perubahan', B ? B.log.length + ' catatan' : ''], ['dead', 'Barang nonaktif', AT.dead && AT.dead.ok ? AT.dead.aktif.length + ' barang' : ''], ['akses', AKSES_LAMA ? 'Akses & perangkat' : 'Akun pengguna', AKSES_LAMA && D.akses && D.akses.tunggu ? D.akses.tunggu + ' minta izin' : (AT.peng ? AT.peng.length + ' akun' : '')]].map(function (x) {
       return '<button type="button" data-atb="' + x[0] + '" aria-pressed="' + (AT.bagian === x[0]) + '"><span>' + x[1] + '</span><b>' + (x[2] || '&nbsp;') + '</b></button>'; }).join('') + '</div>';
     try { h += AT.bagian === 'pel' ? isiPelanggan() : AT.bagian === 'brg' ? isiEditBarang() : AT.bagian === 'akses' ? isiAkses() : AT.bagian === 'dead' ? isiDead() : isiLogBarang(); }
     catch (e) { h += '<div class="msg bad">Bagian ini gagal ditampilkan: ' + esc(e.message) + '</div>'; }
@@ -2175,7 +2175,7 @@
       var kode = String(v('k')).toUpperCase().replace(/\s+/g, ''), hj = bulat(v('hj')), hpp = v('hpp') === '' ? 0 : bulat(v('hpp'));
       if (!/^[A-Z0-9]{2,12}$/.test(kode)) { salah('Kode hanya huruf & angka, 2–12 karakter, tanpa spasi (contoh: R59).'); return; }
       if (B.barang.some(function (y) { return y.k === kode; })) { salah('Kode ' + kode + ' sudah dipakai. Pakai kode lain.'); return; }
-      if (AT.dead && AT.dead.ok && AT.dead.aktif.some(function (y) { return y.k === kode; })) { salah('Kode ' + kode + ' dipakai barang di dead stok. Pulihkan barang itu atau pakai kode lain.'); return; }
+      if (AT.dead && AT.dead.ok && AT.dead.aktif.some(function (y) { return y.k === kode; })) { salah('Kode ' + kode + ' dipakai barang nonaktif. Pulihkan barang itu atau pakai kode lain.'); return; }
       if (String(v('nama')).length < 3) { salah('Nama barang minimal 3 huruf.'); return; }
       if (!v('kat')) { salah('Kategori belum diisi.'); return; }
       if (!(hj > 0)) { salah('Harga jual harus angka bulat lebih dari 0.'); return; }
@@ -2249,7 +2249,7 @@
     AT.buka = null; await muatAksi(); gambarAtur();
     $('msgAtur').innerHTML = '<div class="msg ok">' + esc(ringkas) + '. Diterapkan ke Google Sheets paling lambat 10 menit lagi.</div>'; window.scrollTo(0, 0);
   }
-  // ---------- Dead stok (12 Des 2026): barang tidak dijual lagi disimpan terpisah, bisa dipulihkan ----------
+  // ---------- Barang nonaktif (12 Des 2026, awalnya "Dead stok"): barang tidak dijual lagi disimpan terpisah, bisa dipulihkan ----------
   async function muatDead() {
     var r = await sb.rpc('barang_dead_daftar');
     AT.dead = r.error ? { ok: false, pesan: r.error.message } : r.data;
@@ -2265,19 +2265,19 @@
   function isiDead() {
     var d = AT.dead, B = D.barang;
     if (!d) { if (!AT.deadMuat) { AT.deadMuat = true; muatDead(); } return '<div class="cd"><div class="ksg">Memuat…</div></div>'; }
-    if (!d.ok) return '<div class="msg bad">Gagal memuat dead stok: ' + esc(d.pesan || '') + '</div>';
-    var h = '<div class="cd"><h3 style="margin-top:0">Pindahkan barang ke dead stok</h3><p class="sb" style="margin:4px 0 10px">Untuk barang yang tidak dijual lagi. Barang tidak dihapus: datanya disimpan di sini dan tidak muncul lagi di daftar barang semua aplikasi. Bisa dipulihkan kapan saja.</p>' +
+    if (!d.ok) return '<div class="msg bad">Gagal memuat barang nonaktif: ' + esc(d.pesan || '') + '</div>';
+    var h = '<div class="cd"><h3 style="margin-top:0">Jadikan barang nonaktif</h3><p class="sb" style="margin:4px 0 10px">Untuk barang yang tidak dijual lagi. Barang tidak dihapus: datanya disimpan di sini dan tidak muncul lagi di daftar barang semua aplikasi. Bisa dipulihkan kapan saja.</p>' +
       '<div class="mini"><label style="grid-column:span 2">Barang<input class="isian" id="deadK" list="deadList" placeholder="Ketik kode atau nama barang"></label><label style="grid-column:1/-1">Alasan (wajib)<input class="isian" id="deadAl" maxlength="300" placeholder="Misalnya: tidak dijual lagi"></label></div>' +
       '<datalist id="deadList">' + (B ? B.barang.map(function (x) { return '<option value="' + esc(x.k + ' – ' + x.n) + '">'; }).join('') : '') + '</datalist>' +
-      '<p id="deadInfo" style="margin:6px 0"></p><div class="aksi-baris"><button type="button" class="tbl pri" id="deadPindah">Pindahkan ke dead stok</button></div>' +
+      '<p id="deadInfo" style="margin:6px 0"></p><div class="aksi-baris"><button type="button" class="tbl pri" id="deadPindah">Jadikan nonaktif</button></div>' +
       '<p class="sb">Syarat: stok di semua lokasi sudah 0 dan barang tidak dipasangkan ke produk marketplace. Catatan penjualan dan stok lama tetap tersimpan.</p></div>';
-    h += '<div class="cd"><div class="kpl"><h3>Barang di dead stok</h3><span class="sb">' + d.aktif.length + ' barang</span></div>' + (d.aktif.length ? '<div class="gulir"><table class="tabel"><tbody>' + d.aktif.map(function (x) {
-      return '<tr><td>' + esc(x.n) + '<small>' + esc(x.k) + ' · ' + esc(x.kat || '') + ' · dipindah ' + esc(x.wk) + '</small><small>Alasan: ' + esc(x.al || '–') + '</small></td><td class="r"><button type="button" class="tbl" data-pulih="' + esc(x.k) + '">Pulihkan</button></td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="ksg">Belum ada barang di dead stok.</div>') + '</div>';
+    h += '<div class="cd"><div class="kpl"><h3>Daftar barang nonaktif</h3><span class="sb">' + d.aktif.length + ' barang</span></div>' + (d.aktif.length ? '<div class="gulir"><table class="tabel"><tbody>' + d.aktif.map(function (x) {
+      return '<tr><td>' + esc(x.n) + '<small>' + esc(x.k) + ' · ' + esc(x.kat || '') + ' · nonaktif sejak ' + esc(x.wk) + '</small><small>Alasan: ' + esc(x.al || '–') + '</small></td><td class="r"><button type="button" class="tbl" data-pulih="' + esc(x.k) + '">Pulihkan</button></td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="ksg">Belum ada barang nonaktif.</div>') + '</div>';
     if (d.pulih.length) h += '<div class="cd"><h3>Terakhir dipulihkan</h3><table class="tabel"><tbody>' + d.pulih.map(function (x) { return '<tr><td>' + esc(x.n) + '<small>' + esc(x.k) + ' · dipulihkan ' + esc(x.wk) + (x.al ? ' · ' + esc(x.al) : '') + '</small></td></tr>'; }).join('') + '</tbody></table></div>';
     return h;
   }
   async function sesudahDead(pesan) {
-    await sb.from('md_aksi').insert({ fungsi: 'segarkan', param: {}, ringkas: 'Hitung ulang sesudah dead stok' }); segarLangsung();
+    await sb.from('md_aksi').insert({ fungsi: 'segarkan', param: {}, ringkas: 'Hitung ulang sesudah barang nonaktif' }); segarLangsung();
     await muatDead();
     $('msgAtur').innerHTML = '<div class="msg ok">' + esc(pesan) + ' Daftar barang diperbarui dalam beberapa detik.</div>'; window.scrollTo(0, 0);
   }
@@ -2288,7 +2288,7 @@
     if (!x) { salah('Pilih barang dari daftar dulu.'); return; }
     if (al.length < 3) { salah('Tulis alasan dulu (minimal 3 huruf).'); return; }
     var st = stokBarang(k); if (st && st.tot) { salah('Stok ' + x.n + ' masih ' + fmt(st.tot) + ' pcs. Nolkan dulu lewat Edit barang → Qty stok.'); return; }
-    if (!confirm('Pindahkan ' + x.n + ' (' + k + ') ke dead stok?\nBarang tidak muncul lagi di daftar barang, tapi bisa dipulihkan kapan saja.')) return;
+    if (!confirm('Pindahkan ' + x.n + ' (' + k + ') jadi nonaktif?\nBarang tidak muncul lagi di daftar barang, tapi bisa dipulihkan kapan saja.')) return;
     btn.disabled = true;
     var r = await sb.rpc('barang_dead_pindah', { p_k: k, p_alasan: al, p_token: 'dead' + Date.now() + '-' + Math.random().toString(36).slice(2, 7) });
     var g = r.error ? r.error.message : (!r.data || !r.data.ok) ? ((r.data && r.data.pesan) || 'Gagal memindahkan.') : '';
