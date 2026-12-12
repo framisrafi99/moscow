@@ -84,12 +84,12 @@
       '<div class="ma-bl" role="group" aria-label="Pilih bulan">' + [geserBln(ini, -2), geserBln(ini, -1), ini].map(function (b) {
         return '<button type="button" data-mab="' + b + '" aria-pressed="' + (b === D.bulan) + '">' + namaBln(b) + '</button>'; }).join('') + '</div>';
     h += '<div class="kp" style="margin-bottom:4px">' +
-      '<div class="kt"><span class="l">Pesanan dari API</span><span class="v angka">' + fmt(R.apiBukanBatal) + '</span><span class="k">di luar ' + fmt((R.api || 0) - (R.apiBukanBatal || 0)) + ' batal / belum dibayar</span></div>' +
+      '<div class="kt"><span class="l">Pesanan dari API</span><span class="v angka">' + fmt(R.api) + '</span><span class="k">termasuk ' + fmt((R.api || 0) - (R.apiBukanBatal || 0)) + ' batal / belum dibayar</span></div>' +
       '<div class="kt"><span class="l">Cocok dengan file</span><span class="v angka">' + fmt(R.cocok) + '</span><span class="k">' + (R.bedaIsi ? '<b class="ma-x">' + fmt(R.bedaIsi) + ' isinya beda</b>' : 'jumlah barang &amp; subtotal sama') + '</span></div>' +
       '<div class="kt"><span class="l">Terlewat dari file</span><span class="v angka' + (R.terlewat ? ' mn' : '') + '">' + fmt(R.terlewat) + '</span><span class="k">' + (R.terlewat ? rp(R.terlewatNilai) + ', stoknya belum berkurang' : 'tidak ada') + '</span></div>' +
-      '<div class="kt"><span class="l">Belum diunggah</span><span class="v angka">' + fmt(R.belumUnggah) + '</span><span class="k">pesanan setelah unggahan terakhir</span></div></div>';
+      '<div class="kt"><span class="l">Belum diunggah</span><span class="v angka">' + fmt(R.belumUnggah) + '</span><span class="k">dibuat setelah file terakhir</span></div></div>';
     h += '<p class="sb" style="margin:0">' + (D.batasManual ? 'File unggahan terakhir mencakup pesanan s/d <b>' + esc(jam(D.batasManual)) + ' WITA</b>. ' : 'Belum ada file unggahan. ') +
-      '"Terlewat" = pesanan sebelum jam itu yang ada di API tapi tidak ada di file.</p>';
+      '"Terlewat" = pesanan sebelum jam itu yang ada di API tapi tidak ada di file (tidak termasuk yang batal, karena tidak memengaruhi stok).</p>';
 
     var Lw = D.daftarTerlewat || [], Bd = D.daftarBeda || [], Hm = D.daftarHanyaManual || [];
     if (Lw.length) h += '<details class="ma-d"><summary>' + fmt(Lw.length) + ' pesanan terlewat ›</summary><div class="gulir"><table class="tabel"><thead><tr><th>No. pesanan</th><th>Dibuat</th><th>Status</th><th class="r">Barang</th><th class="r">Subtotal</th></tr></thead><tbody>' +

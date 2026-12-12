@@ -82,7 +82,7 @@ begin
         'bedaIsi', (select count(*) from gab where ada_api and ada_man and (qa <> qm or round(va) <> round(vm))),
         'terlewat', (select count(*) from gab where ada_api and not ada_man and not batal and (batas_manual is null or w <= batas_manual)),
         'terlewatNilai', (select coalesce(round(sum(va)), 0) from gab where ada_api and not ada_man and not batal and (batas_manual is null or w <= batas_manual)),
-        'belumUnggah', (select count(*) from gab where ada_api and not ada_man and not batal and batas_manual is not null and w > batas_manual),
+        'belumUnggah', (select count(*) from gab where ada_api and not ada_man and batas_manual is not null and w > batas_manual),
         'hanyaManual', (select count(*) from gab where ada_man and not ada_api)),
     'status', (select coalesce(json_agg(json_build_object('s', status, 'n', n, 'v', v) order by n desc), '[]')
         from (select status, count(*) n, round(sum(v)) v from api group by status) z),
