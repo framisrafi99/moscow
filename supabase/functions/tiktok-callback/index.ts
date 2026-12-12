@@ -81,7 +81,8 @@ type HasilToken = { ok: true; data: Record<string, unknown> } | { ok: false; ala
 // Memanggil endpoint token TikTok. Pesan galat sengaja tidak memuat URL, karena URL berisi app secret.
 async function panggilToken(jalur: "get" | "refresh", isi: Record<string, string>): Promise<HasilToken> {
   const appKey = await atur("tiktok_app_key");
-  const secret = Deno.env.get("TIKTOK_APP_SECRET");
+  // .trim(): spasi atau baris kosong yang ikut tersalin saat rahasia ditempel tidak boleh merusak permintaan.
+  const secret = Deno.env.get("TIKTOK_APP_SECRET")?.trim();
   if (!appKey) return { ok: false, alasan: "app key belum diatur" };
   if (!secret) return { ok: false, alasan: "app secret belum dipasang" };
 
