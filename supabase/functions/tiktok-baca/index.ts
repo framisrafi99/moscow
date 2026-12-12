@@ -1,10 +1,17 @@
 // tiktok-baca: panggilan BACA ke API TikTok Shop (Tokopedia) memakai token yang sudah tersimpan.
 //
 // Jalur (GET):
-//   ?toko=<kunci>  -> daftar toko yang memberi izin (uji bahwa token dan tanda tangan benar)
+//   ?toko=<kunci>                               -> daftar toko yang memberi izin (uji token dan tanda tangan)
+//   ?pesanan=<kunci>                            -> tarik pesanan yang berubah dalam 48 jam terakhir (dipakai jadwal)
+//   ?pesanan=<kunci>&dari=YYYY-MM-DD&sampai=YYYY-MM-DD
+//                                               -> tarik pesanan yang DIBUAT pada rentang tanggal itu (WITA, sampai = inklusif)
 //
-// Fungsi ini hanya memakai metode GET ke TikTok. Tidak ada panggilan yang mengubah produk,
-// harga, stok, atau pesanan. App secret dan token tidak pernah dicatat atau ditampilkan.
+// Fungsi ini hanya memanggil endpoint baca TikTok (daftar toko dan cari pesanan). Endpoint cari
+// pesanan memakai metode POST karena aturan TikTok, tetapi tidak mengubah apa pun di toko.
+// Tidak ada panggilan yang mengubah produk, harga, stok, atau pesanan.
+// Pesanan disimpan ke mp_api_pesanan (terpisah dari mp_pesanan hasil unggah manual), jadi
+// tidak ada stok atau catatan accounting yang berubah. Data pembeli tidak disimpan.
+// App secret dan token tidak pernah dicatat atau ditampilkan.
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -17,6 +24,8 @@ const db = createClient(
 
 const PLATFORM = "tiktok";
 const HOST_API = "https://open-api.tiktokglobalshop.com";
+const MAKS_HALAMAN = 60; // 60 x 100 = 6.000 pesanan per panggilan
+const JAM_MUNDUR = 48;
 
 function json(isi: unknown, status = 200): Response {
   return new Response(JSON.stringify(isi), {
@@ -54,16 +63,23 @@ async function hmacHex(kunci: string, pesan: string): Promise<string> {
 
 type Hasil = { ok: true; data: Record<string, unknown> } | { ok: false; alasan: string };
 
-// Panggilan GET bertanda tangan. Tanda tangan: secret + path + (kunci+nilai semua parameter,
-// urut abjad, tanpa sign dan access_token) + secret, lalu HMAC-SHA256 dengan secret.
-async function panggilGet(path: string, param: Record<string, string>, accessToken: string): Promise<Hasil> {
+// Panggilan bertanda tangan. Tanda tangan: secret + path + (kunci+nilai semua parameter, urut
+// abjad, tanpa sign dan access_token) + isi badan (bila ada) + secret, lalu HMAC-SHA256 dengan secret.
+async function panggil(
+  metode: "GET" | "POST",
+  path: string,
+  param: Record<string, string>,
+  badan: Record<string, unknown> | null,
+  accessToken: string,
+): Promise<Hasil> {
   const appKey = await atur("tiktok_app_key");
   const secret = Deno.env.get("TIKTOK_APP_SECRET")?.trim();
   if (!appKey || !secret) return { ok: false, alasan: "setelan aplikasi belum lengkap" };
 
   const p: Record<string, string> = { ...param, app_key: appKey, timestamp: String(Math.floor(Date.now() / 1000)) };
   const dasar = Object.keys(p).sort().map((k) => k + p[k]).join("");
-  const sign = await hmacHex(secret, secret + path + dasar + secret);
+  const isi = badan ? JSON.stringify(badan) : "";
+  const sign = await hmacHex(secret, secret + path + dasar + isi + secret);
 
   const u = new URL(HOST_API + path);
   for (const [k, v] of Object.entries(p)) u.searchParams.set(k, v);
@@ -71,7 +87,11 @@ async function panggilGet(path: string, param: Record<string, string>, accessTok
 
   let j: Record<string, unknown>;
   try {
-    const r = await fetch(u, { method: "GET", headers: { "x-tts-access-token": accessToken, "content-type": "application/json" } });
+    const r = await fetch(u, {
+      method: metode,
+      headers: { "x-tts-access-token": accessToken, "content-type": "application/json" },
+      body: badan ? isi : undefined,
+    });
     j = await r.json();
   } catch (_) {
     return { ok: false, alasan: "tidak bisa menghubungi TikTok" };
@@ -80,46 +100,193 @@ async function panggilGet(path: string, param: Record<string, string>, accessTok
   return { ok: true, data: (j.data ?? {}) as Record<string, unknown> };
 }
 
+type Toko = { open_id: string; access_token: string; sandi_toko: string | null };
+
+async function tokoAktif(): Promise<{ toko?: Toko; galat?: Response }> {
+  const { data: t, error } = await db
+    .from("mp_api_token").select("open_id, access_token, access_habis, sandi_toko")
+    .eq("platform", PLATFORM).eq("aktif", true).limit(1).maybeSingle();
+  if (error) throw new Error("baca token: " + error.message);
+  if (!t) return { galat: json({ pesan: "Belum ada toko yang terhubung." }, 404) };
+  if (t.access_habis && new Date(t.access_habis).getTime() < Date.now()) {
+    return { galat: json({ pesan: "Token sudah habis, perlu diperpanjang dulu." }, 409) };
+  }
+  return { toko: { open_id: t.open_id, access_token: t.access_token, sandi_toko: t.sandi_toko } };
+}
+
+async function daftarToko(accessToken: string): Promise<Hasil> {
+  return await panggil("GET", "/authorization/202309/shops", {}, null, accessToken);
+}
+
+const angka = (v: unknown): number | null => {
+  const n = Number(v);
+  return v === null || v === undefined || v === "" || !Number.isFinite(n) ? null : n;
+};
+const waktu = (v: unknown): string | null => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? new Date(n * 1000).toISOString() : null;
+};
+
+// Satu pesanan TikTok -> satu baris mp_api_pesanan. Tiap line_items TikTok mewakili satu buah
+// barang, jadi barang yang sama digabung dan dihitung jumlahnya. Data pembeli tidak diambil.
+function keBaris(o: Record<string, unknown>) {
+  const pay = (o.payment ?? {}) as Record<string, unknown>;
+  const gabung = new Map<string, Record<string, unknown>>();
+  let jumlah = 0;
+  for (const li of (Array.isArray(o.line_items) ? o.line_items : []) as Record<string, unknown>[]) {
+    const q = Number.isFinite(Number(li.quantity)) && Number(li.quantity) > 0 ? Number(li.quantity) : 1;
+    const kunci = [li.product_id, li.sku_id, li.sale_price, li.display_status].join("|");
+    const ada = gabung.get(kunci);
+    jumlah += q;
+    if (ada) { ada.qty = (ada.qty as number) + q; continue; }
+    gabung.set(kunci, {
+      nama: li.product_name ?? null,
+      variasi: li.sku_name ?? null,
+      sku_penjual: li.seller_sku ?? null,
+      id_produk: li.product_id ?? null,
+      id_sku: li.sku_id ?? null,
+      qty: q,
+      harga_awal: angka(li.original_price),
+      harga_jual: angka(li.sale_price),
+      diskon_penjual: angka(li.seller_discount),
+      diskon_platform: angka(li.platform_discount),
+      status: li.display_status ?? null,
+    });
+  }
+  return {
+    platform: PLATFORM,
+    no_pesanan: String(o.id),
+    status: o.status ? String(o.status) : null,
+    waktu_dibuat: waktu(o.create_time),
+    waktu_bayar: waktu(o.paid_time),
+    waktu_siap_kirim: waktu(o.rts_time),
+    waktu_diambil_kurir: waktu(o.collection_time),
+    waktu_sampai: waktu(o.delivery_time),
+    waktu_batal: waktu(o.cancel_time),
+    waktu_ubah: waktu(o.update_time),
+    jumlah_barang: jumlah,
+    subtotal: angka(pay.sub_total),
+    total: angka(pay.total_amount),
+    diskon_penjual: angka(pay.seller_discount),
+    diskon_platform: angka(pay.platform_discount),
+    ongkir: angka(pay.shipping_fee),
+    mata_uang: pay.currency ? String(pay.currency) : null,
+    barang: [...gabung.values()],
+    ditarik: new Date().toISOString(),
+  };
+}
+
+// "YYYY-MM-DD" (tanggal WITA) -> detik unix awal hari itu.
+function awalHariWita(s: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  const t = Date.parse(s + "T00:00:00+08:00");
+  return Number.isFinite(t) ? Math.floor(t / 1000) : null;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "GET") return json({ pesan: "Metode tidak didukung." }, 405);
   const q = new URL(req.url).searchParams;
+  const jalur = q.has("toko") ? "toko" : q.has("pesanan") ? "pesanan" : null;
   try {
-    if (!q.has("toko")) return json({ pesan: "Halaman ini dipakai sistem Moscow Supplies." });
+    if (!jalur) return json({ pesan: "Halaman ini dipakai sistem Moscow Supplies." });
 
     const kunci = await atur("tiktok_mulai_kunci");
-    const diberi = q.get("toko") ?? "";
+    const diberi = q.get(jalur) ?? "";
     if (!kunci || !samaAman(diberi, kunci)) {
-      await catat("baca_toko", false, "kunci tidak cocok");
+      await catat("baca_" + jalur, false, "kunci tidak cocok");
       return json({ pesan: "Tautan tidak berlaku." }, 403);
     }
 
-    const { data: t, error } = await db
-      .from("mp_api_token").select("access_token, access_habis, nama_toko")
-      .eq("platform", PLATFORM).eq("aktif", true).limit(1).maybeSingle();
-    if (error) throw new Error("baca token: " + error.message);
-    if (!t) return json({ pesan: "Belum ada toko yang terhubung." }, 404);
-    if (t.access_habis && new Date(t.access_habis).getTime() < Date.now()) {
-      await catat("baca_toko", false, "access token sudah habis");
-      return json({ pesan: "Token sudah habis, perlu diperpanjang dulu." }, 409);
+    const { toko, galat } = await tokoAktif();
+    if (!toko) {
+      await catat("baca_" + jalur, false, "tidak ada token yang bisa dipakai");
+      return galat!;
     }
 
-    const h = await panggilGet("/authorization/202309/shops", {}, t.access_token);
-    if (!h.ok) {
-      await catat("baca_toko", false, h.alasan);
-      return json({ berhasil: false, alasan: h.alasan }, 502);
+    // 1) Daftar toko berizin.
+    if (jalur === "toko") {
+      const h = await daftarToko(toko.access_token);
+      if (!h.ok) {
+        await catat("baca_toko", false, h.alasan);
+        return json({ berhasil: false, alasan: h.alasan }, 502);
+      }
+      const daftar = Array.isArray(h.data.shops) ? (h.data.shops as Record<string, unknown>[]) : [];
+      // Sandi toko (cipher) tidak ditampilkan, hanya ada/tidaknya.
+      const ringkas = daftar.map((s) => ({
+        nama: s.name ?? null,
+        wilayah: s.region ?? null,
+        jenis_penjual: s.seller_type ?? null,
+        kode_toko: s.code ?? null,
+        ada_id: !!s.id,
+        ada_cipher: !!s.cipher,
+      }));
+      await catat("baca_toko", true, `${ringkas.length} toko: ${ringkas.map((r) => r.nama).join(", ")}`);
+      return json({ berhasil: true, jumlah: ringkas.length, toko: ringkas });
     }
-    const daftar = Array.isArray(h.data.shops) ? (h.data.shops as Record<string, unknown>[]) : [];
-    // Hanya keterangan umum toko yang ditampilkan. Sandi toko (cipher) tidak ditampilkan, hanya ada/tidaknya.
-    const ringkas = daftar.map((s) => ({
-      nama: s.name ?? null,
-      wilayah: s.region ?? null,
-      jenis_penjual: s.seller_type ?? null,
-      kode_toko: s.code ?? null,
-      ada_id: !!s.id,
-      ada_cipher: !!s.cipher,
-    }));
-    await catat("baca_toko", true, `${ringkas.length} toko: ${ringkas.map((r) => r.nama).join(", ")}`);
-    return json({ berhasil: true, jumlah: ringkas.length, toko: ringkas });
+
+    // 2) Tarik pesanan.
+    let sandi = toko.sandi_toko;
+    if (!sandi) {
+      const h = await daftarToko(toko.access_token);
+      if (!h.ok) {
+        await catat("baca_pesanan", false, "ambil sandi toko: " + h.alasan);
+        return json({ berhasil: false, alasan: h.alasan }, 502);
+      }
+      const s = (Array.isArray(h.data.shops) ? h.data.shops : [])[0] as Record<string, unknown> | undefined;
+      sandi = s?.cipher ? String(s.cipher) : null;
+      if (!sandi) {
+        await catat("baca_pesanan", false, "toko tidak punya sandi toko");
+        return json({ berhasil: false, alasan: "sandi toko tidak ditemukan" }, 502);
+      }
+      await db.from("mp_api_token").update({ sandi_toko: sandi }).eq("platform", PLATFORM).eq("open_id", toko.open_id);
+    }
+
+    const badan: Record<string, unknown> = {};
+    let keterangan: string;
+    let urut = "update_time";
+    if (q.has("dari") || q.has("sampai")) {
+      const dari = awalHariWita(q.get("dari") ?? "");
+      const sampai = awalHariWita(q.get("sampai") ?? q.get("dari") ?? "");
+      if (dari === null || sampai === null || sampai < dari) return json({ pesan: "Tanggal tidak dikenali. Pakai YYYY-MM-DD." }, 400);
+      badan.create_time_ge = dari;
+      badan.create_time_lt = sampai + 86400;
+      urut = "create_time";
+      keterangan = `dibuat ${q.get("dari")} s.d. ${q.get("sampai") ?? q.get("dari")}`;
+    } else {
+      badan.update_time_ge = Math.floor(Date.now() / 1000) - JAM_MUNDUR * 3600;
+      keterangan = `berubah ${JAM_MUNDUR} jam terakhir`;
+    }
+
+    let token = "";
+    let halaman = 0;
+    let diterima = 0;
+    let terpotong = false;
+    const perStatus: Record<string, number> = {};
+    while (true) {
+      const param: Record<string, string> = { shop_cipher: sandi, page_size: "100", sort_field: urut, sort_order: "ASC" };
+      if (token) param.page_token = token;
+      const h = await panggil("POST", "/order/202309/orders/search", param, badan, toko.access_token);
+      if (!h.ok) {
+        await catat("baca_pesanan", false, `${keterangan}; halaman ${halaman + 1}: ${h.alasan}`);
+        return json({ berhasil: false, alasan: h.alasan, sudah_disimpan: diterima }, 502);
+      }
+      halaman++;
+      const daftar = Array.isArray(h.data.orders) ? (h.data.orders as Record<string, unknown>[]) : [];
+      if (daftar.length > 0) {
+        const baris = daftar.filter((o) => o.id).map(keBaris);
+        // Kunci (platform, no_pesanan): pesanan yang sama hanya diperbarui, tidak pernah dobel.
+        const { error } = await db.from("mp_api_pesanan").upsert(baris, { onConflict: "platform,no_pesanan" });
+        if (error) throw new Error("simpan pesanan: " + error.message);
+        diterima += baris.length;
+        for (const b of baris) perStatus[b.status ?? "-"] = (perStatus[b.status ?? "-"] ?? 0) + 1;
+      }
+      token = h.data.next_page_token ? String(h.data.next_page_token) : "";
+      if (!token || daftar.length === 0) break;
+      if (halaman >= MAKS_HALAMAN) { terpotong = true; break; }
+    }
+
+    await catat("baca_pesanan", !terpotong, `${keterangan}; ${diterima} pesanan, ${halaman} halaman${terpotong ? "; TERPOTONG di batas halaman" : ""}`);
+    return json({ berhasil: true, rentang: keterangan, pesanan: diterima, halaman, terpotong, per_status: perStatus });
   } catch (e) {
     await catat("galat", false, e instanceof Error ? e.message : "tidak diketahui");
     return json({ pesan: "Terjadi gangguan. Coba lagi beberapa saat." }, 500);
