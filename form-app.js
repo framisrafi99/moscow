@@ -1376,7 +1376,7 @@
     BerandaBaru.gambar(el, X.B, (BM.md || {}).beranda || {}, [], {
       gantiBulan: function (m) { BM.bulan = m; berandaMike(el); },
       buka: function (b) {
-        if (b === 'laporan') ke('profit'); else if (b === 'hpp') ke('hpp'); else if (b === 'acc' || b === 'darurat') ke('putus');
+        if (b === 'laporan' || b === 'laba') ke('profit'); else if (b === 'hpp') ke('hpp'); else if (b === 'acc' || b === 'darurat') ke('putus');
         else if (b === 'tindak:po') ke('impor');
         else { var t = $(b === 'purch' ? 'bxPo' : 'bxRinci'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
       },

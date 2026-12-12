@@ -123,7 +123,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="moscow.js?v=22"></script>
-<script src="beranda2.js?v=7"></script>
+<script src="beranda2.js?v=9"></script>
 <script src="akun.js?v=7"></script>
 <script src="darurat.js?v=1"></script>
 <script src="laba.js?v=7"></script>
@@ -217,7 +217,7 @@
     var C = KB.cache[k];
     BerandaBaru.gambar(el, C.B, (KB.md || {}).beranda || {}, tindakanKB(), {
       gantiBulan: function (m) { KB.bulan = m; gambarBeranda(); },
-      buka: function (b) { if (b === 'laporan' || b === 'hpp' || b === 'acc' || b === 'darurat') M.buka(b); else { var t = $(b === 'purch' ? 'bxPo' : 'bxRinci'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
+      buka: function (b) { if (b === 'laba') { M.buka('profit'); return; } if (b === 'laporan' || b === 'hpp' || b === 'acc' || b === 'darurat') M.buka(b); else { var t = $(b === 'purch' ? 'bxPo' : 'bxRinci'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
       kpi: C.K, pengguna: { nama: KB.namaTim || KB.nama, email: KB.email }, peran: KB.peran,
       menuAkun: [{ nm: 'Refresh aplikasi', klik: function () { M.segarkan(); } }, { nm: 'Laporan bulanan', k: 'laporan' }, { nm: 'HPP & Harga', k: 'hpp' },
         { nm: 'Keluar / ganti akun', klik: function () { sb.auth.signOut({ scope: 'local' }).then(function () { location.href = 'index.html'; }); } }]
