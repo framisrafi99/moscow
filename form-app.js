@@ -78,6 +78,8 @@
       menu: [
         // 1 Des 2026: disederhanakan untuk Mike: satu aplikasi, hanya yang dipakai. Menu dobel (Laporan arus kas lama, ACC Pengajuan /
         // Laris & Lambat / Omzet di aplikasi lama) dihapus; Profit bulanan = angka resmi (SQL 249).
+        // 12 Des 2026: Beranda (grafik omzet, saldo, saluran, PO) kembali sebagai halaman pertama Mike, sama dengan Kendali Bisnis (beranda2.js).
+        { k: 'beranda', nm: 'Beranda', ik: 'beranda', panel: 'kberanda', pendek: 'Beranda' },
         { k: 'putus', nm: 'Perlu keputusan', ket: 'Semua yang menunggu keputusan Mike. Tekan salah satu untuk membukanya.', ik: 'setuju', panel: 'kputus', pendek: 'Keputusan' },
         { k: 'profit', nm: 'Profit bulanan', ket: 'Omzet, biaya, dan profit bersih per bulan, dengan catatan.', ik: 'uang', panel: 'kprofit', pendek: 'Profit' },
         { k: 'impor', nm: 'Impor', ket: 'Barang impor dari ACC, dibayar, dalam perjalanan, sampai diterima gudang.', ik: 'purch', panel: 'kimpor' },
@@ -90,7 +92,7 @@
         { k: 'sistem', nm: 'Laporan sistem', ik: 'laporan', panel: 'sistem', pendek: 'Sistem' },
         { k: 'stok', nm: 'Stok semua lokasi', ik: 'stok', href: 'stok.html' }
       ],
-      bawah: ['putus', 'profit', 'impor', 'gaji', 'lain']
+      bawah: ['beranda', 'putus', 'profit', 'impor', 'lain']
     },
     mikelama: {
       judul: 'PERSETUJUAN & LAPORAN', masuk: 'Persetujuan & laporan Mike', peran: ['kendali_bisnis', 'manajemen'],
@@ -1340,6 +1342,9 @@
     } else if (mm && (mm.panel === 'kputus' || mm.panel === 'kimpor')) {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.KendaliImpor) KendaliImpor[mm.panel === 'kputus' ? 'keputusan' : 'impor'](el, M.sb, { buka: function (x) { M.buka(x); } });
+    } else if (mm && mm.panel === 'kberanda') {
+      el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
+      berandaMike(el);
     } else if (mm && mm.panel === 'kprofit') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.ProfitBulanan) ProfitBulanan.muat(el, M.sb, { nama: C.nama || (C.peran === 'kendali_bisnis' ? 'Mike' : '') });
@@ -1352,6 +1357,33 @@
     } else if (C.panel) {
       C.panel = false; el.hidden = true; el.innerHTML = ''; sec.classList.remove('pk-mode');
     }
+  }
+  // 12 Des 2026: Beranda di aplikasi Mike memakai tampilan & data yang sama dengan Kendali Bisnis.
+  var BM = { bulan: '', cache: {}, md: null };
+  async function berandaMike(el) {
+    if (!window.BerandaBaru) { el.innerHTML = '<div class="msg w">Beranda belum termuat. Tekan Refresh aplikasi.</div>'; return; }
+    var k = BM.bulan || '';
+    if (!BM.cache[k]) {
+      if (!el.querySelector('.bh-head')) el.innerHTML = '<div class="ksg">Memuat beranda…</div>'; else el.style.opacity = '.55';
+      var rr = await Promise.all([M.sb.rpc('beranda_data', { p_bulan: k }), M.sb.rpc('beranda_kpi', { p_bulan: k }), BM.md ? null : M.sb.rpc('beranda_md')]);
+      el.style.opacity = '';
+      if (C.aktif !== 'beranda') return;
+      if (rr[0].error) { el.innerHTML = '<div class="msg bad">Beranda gagal dimuat: ' + esc(rr[0].error.message) + '</div>'; return; }
+      if (rr[2]) BM.md = rr[2].error ? {} : rr[2].data || {};
+      BM.cache[k] = { B: rr[0].data, K: rr[1].error ? null : rr[1].data };
+    }
+    var X = BM.cache[k], ke = function (m) { M.buka(m); };
+    BerandaBaru.gambar(el, X.B, (BM.md || {}).beranda || {}, [], {
+      gantiBulan: function (m) { BM.bulan = m; berandaMike(el); },
+      buka: function (b) {
+        if (b === 'laporan') ke('profit'); else if (b === 'hpp') ke('hpp'); else if (b === 'acc' || b === 'darurat') ke('putus');
+        else if (b === 'tindak:po') ke('impor');
+        else { var t = $(b === 'purch' ? 'bxPo' : 'bxRinci'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      },
+      kpi: X.K, pengguna: { nama: C.nama || (C.peran === 'kendali_bisnis' ? 'Mike' : ''), email: '' }, peran: C.peran === 'manajemen' ? 'Manajemen' : 'Kendali Bisnis',
+      menuAkun: [{ nm: 'Refresh aplikasi', klik: function () { M.segarkan(); } }, { nm: 'Profit bulanan', k: 'laporan' }, { nm: 'HPP & harga jual', k: 'hpp' },
+        { nm: 'Keluar / ganti akun', klik: function () { M.sb.auth.signOut({ scope: 'local' }).then(function () { location.href = 'index.html'; }); } }]
+    });
   }
   function ukur() {
     var fr = C.frame; if (!fr || fr.hidden) return;
@@ -1772,6 +1804,7 @@
     pindah: function (k) {
       var mm = F.menu.filter(function (x) { return x.k === k; })[0];
       if (mm && mm.modal) { bukaModal(mm); return; }
+      if (APP === 'mike') document.documentElement.classList.toggle('m-bx', k === 'beranda');
       C.aktif = k; if (F.asli) { panelAsli(k); return; } tekan(k); subBotol(k); panelAbsen(k); panelMenu(k); setTimeout(ukur, 0);
     },
     siap: function (ctx) {
@@ -1800,6 +1833,7 @@
         C.nama = String(um.full_name || um.name || '').split(' ')[0];
         panelAsli(C.aktif); return;
       }
+      if (APP === 'mike') { var um2 = ctx.sesi && ctx.sesi.user && ctx.sesi.user.user_metadata || {}; C.nama = C.nama || String(um2.full_name || um2.name || '').split(' ')[0]; document.documentElement.classList.toggle('m-bx', C.aktif === 'beranda'); }
       muat(); panelAbsen(C.aktif); panelMenu(C.aktif);
     }
   });

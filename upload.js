@@ -299,11 +299,13 @@
       if (!r || !r.ok) { S.sibuk = false; pesan(el, opsi, esc((r && r.pesan) || 'Gagal menyimpan.') + (i > 0 ? ' (' + fmt(i) + ' baris pertama sudah tersimpan; unggah ulang file yang sama untuk melanjutkan, aman).' : ''), 'bad'); return; }
       if (d.cermin === false) salinOk = false;
       hasil.baru += r.baru; hasil.ubah += r.ubah; hasil.sama += r.sama; hasil.bentrok += r.bentrok; hasil.lewat += r.lewat;
+      if (r.catatan) hasil.catatan = r.catatan;
     }
     S.sibuk = false; S.prev = null;
     var t = 'Tersimpan untuk ' + esc(namaToko(p.toko)) + ' · ' + esc(NAMA_PF[p.pf]) + ': ' + fmt(hasil.baru) + ' baris baru, ' + fmt(hasil.ubah) + ' diperbarui, ' + fmt(hasil.sama) + ' tidak berubah.', k = 'ok';
     if (hasil.bentrok) { t += ' ' + fmt(hasil.bentrok) + ' baris TIDAK disimpan karena pesanan itu sudah tercatat atas nama toko lain. Periksa apakah file ini memang milik toko yang dipilih.'; k = 'bad'; }
     if (hasil.lewat) t += ' ' + fmt(hasil.lewat) + ' baris dilewati (data tidak lengkap).';
+    if (hasil.catatan) t += ' ' + esc(hasil.catatan);
     t += salinOk ? ' Angka di Beranda sudah ikut diperbarui.' : ' Data tersimpan di Google Sheets; angka di Beranda menyusul pada sinkron berikutnya.';
     pesan(el, opsi, t, k);
     if (opsi.selesai) opsi.selesai();
