@@ -1,0 +1,5 @@
+-- 14 Des 2026 (migrasi tanpa_sheet_rapikan_302; nomor 302 dipakai sesi ini, 307-316 dipakai sesi API marketplace).
+-- 1) Trigger efek_lewati_tanpa_sheet: efek 'mp_cache' langsung ditutup saat saklar salin_sheet mati (tidak ada pembacanya lagi).
+--    45 antrean mp_cache yang menumpuk sejak 12 Des ditutup.
+-- 2) _halaman_cache_jaga: penulisan tampilan form oleh service_role (Apps Script) diabaikan selama saklar mati,
+--    karena isinya dibuat dari Google Sheet yang tidak diperbarui lagi.
