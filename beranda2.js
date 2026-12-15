@@ -351,7 +351,7 @@
       else h += '<div class="bx-g" style="padding-bottom:0"></div>';
       L.forEach(function (x) {
         var ket;
-        var ds = dataSampai(B, x), oto = g === 'Official' && ((x.n === 'Tokopedia' && KPI.otoTokopedia) || (x.n === 'Shopee' && KPI.otoShopee));
+        var ds = dataSampai(B, x), oto = g === 'Official' && ((x.n === 'Tokopedia' && KPI.otoTokopedia) || (x.n === 'Shopee' && KPI.otoShopee) || (x.n === 'Lazada' && KPI.otoLazada));
         if (g === 'Official') ket = oto ? 'masuk otomatis tiap jam' + (ds ? ' · s/d ' + tgl(ds) : '') : ds ? 'file pesanan s/d ' + tgl(ds) + (B.berjalan && selisihHari(ds, B.sampai) >= 2 ? ' · belum lengkap, perlu di-upload' : '') : 'belum ada file pesanan';
         else if (g === 'Reseller') ket = x.s ? 'order terakhir ' + tgl(x.s) : 'belum ada order';
         else ket = x.s ? 'laporan terakhir ' + tgl(x.s) : 'belum ada laporan';
@@ -366,7 +366,7 @@
           '<span class="v">' + jt(x.v) + beda(x.v, x.l) + '</span><span class="bar"><i style="width:' + Math.max(x.v > 0 ? 1.5 : 0, x.v / mx * 100).toFixed(1) + '%"></i></span></div>';
       });
     });
-    return h + '</div><p class="sb" style="margin:2px 0 0">Persentase membandingkan dengan periode yang sama bulan lalu, tiap saluran sampai tanggal data terakhirnya. Official tanpa pesanan batal, dikurangi retur' + (KPI.otoTokopedia && KPI.otoShopee ? ' (Tokopedia &amp; Shopee masuk otomatis; Lazada dari file yang di-upload)' : KPI.otoTokopedia ? ' (Tokopedia masuk otomatis; Shopee &amp; Lazada dari file yang di-upload)' : '') + '. Consignment &amp; Toko Offline dari penjualan yang dilaporkan staf. Reseller dari order yang tidak batal.</p></div>';
+    return h + '</div><p class="sb" style="margin:2px 0 0">Persentase membandingkan dengan periode yang sama bulan lalu, tiap saluran sampai tanggal data terakhirnya. Official tanpa pesanan batal, dikurangi retur' + (KPI.otoTokopedia && KPI.otoShopee && KPI.otoLazada ? ' (Tokopedia, Shopee &amp; Lazada masuk otomatis tiap jam)' : KPI.otoTokopedia && KPI.otoShopee ? ' (Tokopedia &amp; Shopee masuk otomatis; Lazada dari file yang di-upload)' : KPI.otoTokopedia ? ' (Tokopedia masuk otomatis; Shopee &amp; Lazada dari file yang di-upload)' : '') + '. Consignment &amp; Toko Offline dari penjualan yang dilaporkan staf. Reseller dari order yang tidak batal.</p></div>';
   }
 
   function saldo(B, S) {
