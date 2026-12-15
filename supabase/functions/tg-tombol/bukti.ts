@@ -117,7 +117,11 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     const pdn = (isi.padanan || []).map((x: Any) => '"' + t(x.nota, 60) + '" = "' + t(x.sistem, 60) + '"').join('; ');
     const perintah ='Kamu membaca bukti pengeluaran uang perusahaan Moscow Supplies (PT Toentoenan Langkah Elohim, Bali). Hari ini ' + isi.tglPesan +
       ' (WITA); bukti dikirim hari ini, jadi tahun yang tidak tertulis = tahun ini.\n' +
-      (isi.teks ? 'Caption / pesan pengirim: "' + isi.teks + '"\n' : '') +
+      (isi.teks ? 'Caption / pesan pengirim: "' + isi.teks + '"\n' +
+        // 15 Des 2026: caption adalah keterangan dari orang yang membayar; dulu sering diabaikan ("Pulsa listrik kantor" tercatat Biaya lain-lain).
+        'Caption itu ditulis orang yang membayar dan menjelaskan UNTUK APA uangnya. Kalau caption menyebut tujuan / barang / keperluan, ' +
+        'ringkasan WAJIB memuat keperluan itu (boleh ditambah rincian dari bukti) dan kategori dipilih sesuai keperluan di caption, ' +
+        'bukan "Biaya lain-lain". Caption yang hanya berisi saluran bayar (mis. "tf belanja", "shopee", "kas") atau nama pembayar tidak dianggap keperluan.\n' : '') +
       'Jawab HANYA dengan JSON (tanpa teks lain):\n' +
       '{"bukti":true|false, "belum_bayar":true|false, "nominal":angka total yang dibayar (rupiah, bulat), "tanggal":"YYYY-MM-DD" atau null, "tgl_invoice":"YYYY-MM-DD" atau null, ' +
       '"penerima":"toko / penerima", "ringkasan":"apa yang dibayar, singkat, maks 110 huruf, bahasa Indonesia", "kategori":"salah satu kategori", ' +
