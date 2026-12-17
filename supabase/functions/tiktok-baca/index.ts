@@ -221,7 +221,7 @@ function awalHariWita(s: string): number | null {
 Deno.serve(async (req: Request) => {
   if (req.method !== "GET") return json({ pesan: "Metode tidak didukung." }, 405);
   const q = new URL(req.url).searchParams;
-  const jalur = q.has("toko") ? "toko" : q.has("pesanan") ? "pesanan" : q.has("produk") ? "produk" : null;
+  const jalur = q.has("toko") ? "toko" : q.has("pesanan") ? "pesanan" : q.has("produk") ? "produk" : q.has("rincian") ? "rincian" : null;
   try {
     if (!jalur) return json({ pesan: "Halaman ini dipakai sistem Moscow Supplies." });
 
@@ -265,6 +265,30 @@ Deno.serve(async (req: Request) => {
       return json({ berhasil: false, alasan: st.alasan }, 502);
     }
     const sandi = st.sandi;
+
+    // 17 Des 2026: rincian beberapa produk (judul, deskripsi singkat, gambar) untuk memastikan padanan kode barang. Baca saja.
+    if (jalur === "rincian") {
+      const ids = (q.get("id") ?? "").split(",").map((x) => x.trim()).filter((x) => /^\d{6,25}$/.test(x)).slice(0, 12);
+      if (!ids.length) return json({ pesan: "Isi id produk." }, 400);
+      const hasil: Record<string, unknown>[] = [];
+      for (const id of ids) {
+        const r = await panggil("GET", `/product/202309/products/${id}`, { shop_cipher: sandi }, null, toko.access_token);
+        if (!r.ok) { hasil.push({ id, alasan: r.alasan }); continue; }
+        const d = r.data as Record<string, unknown>;
+        const gambar = (Array.isArray(d.main_images) ? (d.main_images as Record<string, unknown>[]) : [])
+          .map((g) => (Array.isArray(g.urls) ? String((g.urls as unknown[])[0] ?? "") : "")).filter(Boolean).slice(0, 4);
+        const sku = (Array.isArray(d.skus) ? (d.skus as Record<string, unknown>[]) : []).map((x) => ({
+          id: x.id,
+          variasi: (Array.isArray(x.sales_attributes) ? (x.sales_attributes as Record<string, unknown>[]) : []).map((a) => a.value_name).join(", "),
+          gambar: (Array.isArray(x.sales_attributes) ? (x.sales_attributes as Record<string, unknown>[]) : [])
+            .map((a) => (a.sku_img && Array.isArray((a.sku_img as Record<string, unknown>).urls) ? String(((a.sku_img as Record<string, unknown>).urls as unknown[])[0] ?? "") : "")).filter(Boolean)[0] ?? null,
+        }));
+        const desk = String(d.description ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 1500);
+        hasil.push({ id, judul: d.title ?? null, deskripsi: desk, gambar, sku });
+      }
+      await catat("baca_rincian", true, `${ids.length} produk`);
+      return json({ berhasil: true, hasil });
+    }
 
     // 2) Tarik produk (per SKU), lalu pasangkan ke kode barang.
     if (jalur === "produk") {
