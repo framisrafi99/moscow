@@ -20,6 +20,7 @@ Kegagalan melonjak sejak 2–4 Nov 2026; tanggal 7 Nov laporan bulan ini gagal w
 | Laporan bulanan memakai potret `md:acc` yang segar, Dasbor mode ringan (tanpa stok) | `dasbor.js` v4, hitung-potret v16–17 |
 | TPB memakai potret `md:bh` & `md:gudang` yang segar, Dasbor mode `tpb` (tanpa stok produksi/toko & tindakan) | `dasbor.js` v5, `tpb.js` v6, hitung-potret v18 |
 | Penjaga sistem menampilkan hasil hitung yang terlambat | `sql/189`, `jaga.js` v2 |
+| (18 Des 2026) Rumus berat (Beranda, accounting, ringkasan) dipanggil sendiri di menit berbeda; rumus ringan di menit 7; menit 9 mencoba ulang satu hasil berat yang terlambat | `sql/341` |
 
 Semua versi ringan dicocokkan dengan mode banding (`simpan: false`): hasil `laporan:2026-11` dan `md:tpb` sama persis
 dengan hitungan lama.
