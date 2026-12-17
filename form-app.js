@@ -989,6 +989,51 @@
       return kirimLama(f, a);
     });
   };
+  // 17 Des 2026: kartu ACC request Toko Offline di Gudang > Order masuk (dipanggil dari tampilan dalam bingkai).
+  var RP_JALAN = {};
+  window.__gdRpKartu = function (tunggu) {
+    var L = (tunggu || []).filter(function (t) { return t.pl === 'Toko Offline'; });
+    if (!L.length) return '';
+    var angka = function (n) { return Number(n || 0).toLocaleString('id-ID'); };
+    return '<div class="c"><h3>Request Toko Offline menunggu ACC kamu (' + L.length + ')</h3><div class="ks">Cek stok gudang, lalu tekan ACC. Setelah di-ACC, request masuk ke daftar Order masuk di bawah untuk diproses dan dikirim seperti biasa. Barang baru tercatat pindah ke toko setelah kamu tekan <b>Kirim</b>.</div>' +
+      L.map(function (t) {
+        var kurang = (t.items || []).some(function (it) { return it.stok < it.q; });
+        return '<div style="border:1px solid #d5dbe3;border-radius:10px;padding:10px;margin-top:10px">' +
+          '<b>' + esc(t.no) + '</b> &middot; ' + esc(t.t) + (t.p ? ' &middot; ' + esc(t.p) : '') +
+          (t.c ? '<div class="ks">Catatan: ' + esc(t.c) + '</div>' : '') +
+          '<div style="margin-top:6px">' + (t.items || []).map(function (it) {
+            return '<div>' + esc(it.n + (it.w ? ' ' + it.w : '')) + ' &mdash; <b>' + angka(it.q) + ' pcs</b> <span class="ks"' + (it.stok < it.q ? ' style="color:#b3261e"' : '') + '>(stok gudang ' + angka(it.stok) + ')</span></div>';
+          }).join('') + '</div>' +
+          (kurang ? '<div class="ks" style="color:#b3261e;margin-top:4px">Stok gudang kurang untuk sebagian barang.</div>' : '') +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center">' +
+          '<button type="button" class="bt" onclick="window.parent.__gdRpAcc(this, \'' + esc(t.no) + '\', true)">ACC</button>' +
+          '<input type="text" placeholder="Alasan kalau ditolak" maxlength="200" style="flex:1;min-width:150px" data-rp-al="' + esc(t.no) + '">' +
+          '<button type="button" class="bt s" onclick="window.parent.__gdRpAcc(this, \'' + esc(t.no) + '\', false)">Tolak</button></div></div>';
+      }).join('') + '</div>';
+  };
+  window.__gdRpAcc = function (bt, no, setuju) {
+    if (RP_JALAN[no]) return;
+    var dok = bt.ownerDocument, al = dok.querySelector('[data-rp-al="' + no + '"]'), alasan = al ? al.value.trim() : '';
+    if (!setuju && alasan.length < 3) { if (al) { al.focus(); al.style.borderColor = '#b3261e'; } return; }
+    RP_JALAN[no] = true;
+    var semua = bt.parentNode.querySelectorAll('button'); semua.forEach(function (b) { b.disabled = true; });
+    bt.textContent = setuju ? 'Menyimpan...' : 'Menolak...';
+    sb.rpc('order_status', { p_no: no, p_status: '', p_rp: setuju ? 'setuju' : 'tolak', p_alasan: alasan }).then(function (r) {
+      var d = r && r.data;
+      RP_JALAN[no] = false;
+      if (r.error || !d || !d.ok) {
+        semua.forEach(function (b) { b.disabled = false; }); bt.textContent = setuju ? 'ACC' : 'Tolak';
+        var m = (r.error && r.error.message) || (d && d.pesan) || 'Gagal menyimpan. Coba lagi.';
+        var p = dok.createElement('div'); p.className = 'ks'; p.style.color = '#b3261e'; p.textContent = m; bt.parentNode.appendChild(p);
+        return;
+      }
+      bt.parentNode.innerHTML = '<div class="ks" style="color:#157347">' + esc(d.pesan) + '</div>';
+      if (window.Gudang) window.Gudang.lupakan();
+      setTimeout(function () { var mu = dok.querySelector('[data-om="muat"]'); if (mu) mu.click(); }, 900);
+    }, function () {
+      RP_JALAN[no] = false; semua.forEach(function (b) { b.disabled = false; }); bt.textContent = setuju ? 'ACC' : 'Tolak';
+    });
+  };
   window.__formPanggil = function (f, a) {
     var bt = window.__formTombol; window.__formTombol = null;
     if (!adalahTulis(f)) return panggilAsli(f, a);
@@ -1698,6 +1743,11 @@
     // 12 Nov 2026: blok "Mulai cepat" di Ringkasan dihapus (isinya sama dengan menu Stok / Pengajuan / Penyaluran).
     if (APP === 'gudang') html = html.replace("h += '<div class=\"card\"><h3>Mulai cepat</h3>' +", "if (0) h += '<div class=\"card\"><h3>Mulai cepat</h3>' +");
     if (APP === 'gudang') {
+      // 17 Des 2026: request Toko Offline di-ACC staf Gudang Utama langsung dari Order masuk (order_status, sql/340).
+      // Request consignment lain tetap ditampilkan sebagai "menunggu ACC manajemen".
+      html = html.replace("if (D.tunggu.length) h += '<div class=\"rb\">' + D.tunggu.length + ' request masih menunggu ACC manajemen",
+        "if (window.parent.__gdRpKartu) h += window.parent.__gdRpKartu(D.tunggu); var __tl = D.tunggu.filter(function (t) { return t.pl !== 'Toko Offline'; });\n    if (__tl.length) h += '<div class=\"rb\">' + __tl.length + ' request masih menunggu ACC manajemen");
+      html = html.replace("(belum perlu disiapkan): ' + D.tunggu.map(function (t) {", "(belum perlu disiapkan): ' + __tl.map(function (t) {");
       // 12 Nov 2026: Riwayat gudang bisa disaring per jenis (Kirim / Terima supplier / Terima produksi / Bonus).
       html = html.replace("<span class=\"kecil\">80 transaksi gudang terakhir.</span></div>';", "<span class=\"kecil\">80 transaksi gudang terakhir.</span>' + (window.__rwChip ? window.__rwChip(d.riwayat) : '') + '</div>';");
       html = html.replace("d.riwayat.forEach(function (x) {\n    var pcs = 0, rs = 0;", "d.riwayat.filter(function (x) { return window.__rwCocok ? window.__rwCocok(x) : true; }).forEach(function (x) {\n    var pcs = 0, rs = 0;");

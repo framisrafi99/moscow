@@ -395,7 +395,8 @@
       kumpulOrder_(GD_geser_(hariIni, -150), '9999-12-31').forEach(function (o) {
         if (o.st === 'Menunggu') {
           var q = 0; o.items.forEach(function (it) { q += Number(it.q) || 0; });
-          tunggu.push({ no: o.no, t: o.t, pl: o.pl, jenis: OM_jenis_(o), q: q });
+          tunggu.push({ no: o.no, t: o.t, pl: o.pl, jenis: OM_jenis_(o), q: q, c: OM_t_(o.c, 200), p: OM_t_(o.p, 60),
+            items: OM_rinci_(o, {}, stok).items.map(function (it) { return { k: it.k, w: it.w, n: it.n, q: it.q, stok: it.stok }; }) });
           return;
         }
         if (o.st !== 'Disetujui') return;
