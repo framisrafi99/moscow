@@ -419,11 +419,19 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     if (/pinjam(an|kan)? (ke|untuk)|dipinjam/.test(s)) return 'beri';
     return '';
   }
-  const ALIAS_ORANG: [RegExp, string][] = [[/\b(mike|michael)\b/i, 'Michael Bogaard'], [/\b(jun|junior|francois)\b/i, 'Francois Junior Bogaard'], [/\b(iqbal|framis|frames)\b/i, 'Frames Rapi Iqbal']];
+  // 17 Des 2026: "pak frans" = Francois Godert (bapak Junior), dicek sebelum Junior supaya tidak tertukar.
+  const ALIAS_ORANG: [RegExp, string][] = [[/\b(pak|bapak|bpk|om|papa|papi)\.?\s*(frans|franz|francois)\b|\bgodert\b|\bfran[sz]\b/i, 'Francois Godert'],
+    [/\b(mike|michael)\b/i, 'Michael Bogaard'], [/\b(jun|junior|francois)\b/i, 'Francois Junior Bogaard'], [/\b(iqbal|framis|frames)\b/i, 'Frames Rapi Iqbal']];
   const KATA_BUKAN_NAMA = new Set(['made', 'nyoman', 'ketut', 'gede', 'wayan', 'komang', 'putu', 'kadek', 'bogaard']);
   async function cariOrang(...teks: string[]) {
     const daftar = (((await sb.rpc('pj_orang')).data) || []) as string[];
     const s = ' ' + teks.filter(Boolean).join(' ').toLowerCase() + ' ';
+    // nama panggilan tambahan dari sistem (bb_atur 'pj_alias': {"pak frans": "Francois Godert"}), bisa ditambah tanpa ubah kode
+    const tambahan = ((await atur('pj_alias')) || {}) as Record<string, string>;
+    for (const [kata, n] of Object.entries(tambahan)) {
+      const k = String(kata).toLowerCase().trim();
+      if (k && daftar.indexOf(n) > -1 && new RegExp('(^|[^a-z])' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z]|$)').test(s)) return n;
+    }
     for (const [re, n] of ALIAS_ORANG) if (re.test(s) && daftar.indexOf(n) > -1) return n;
     let best = '', skor = 0;
     for (const n of daftar) {
@@ -444,7 +452,10 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     }
     const jenis = jenisDari(teks);
     const ak = akunDariTeks(teks) || (AKUN.indexOf(String(r.sumber)) > -1 ? String(r.sumber) : '') || akunBawaan(nama, nominal);
-    const am = akunDariTeks(teks) || (['Rekening PT', 'Rekening Belanja', 'Rekening Danamon'].indexOf(String(r.tujuan)) > -1 ? String(r.tujuan) : '');
+    // 17 Des 2026: rekening tujuan uang masuk juga ditebak dari nama penerima di bukti (PT -> Rekening PT, BCA Junior -> Rekening Belanja)
+    const penerima = String(r.penerima || '').toLowerCase(), rk = String(r.ringkasan || '') + ' ' + String(r.jenis_bayar || '');
+    const amDariPenerima = /toentoenan|langkah elohim/.test(penerima) ? 'Rekening PT' : (/francois junior bogaard/.test(penerima) && /bca/i.test(rk) ? 'Rekening Belanja' : '');
+    const am = akunDariTeks(teks) || (['Rekening PT', 'Rekening Belanja', 'Rekening Danamon'].indexOf(String(r.tujuan)) > -1 ? String(r.tujuan) : '') || amDariPenerima;
     // nama dari caption dulu; kalau tidak ada, dari penerima / pengirim uang di bukti
     const orang = (await cariOrang(teks)) || (await cariOrang(String(r.penerima || ''), String(r.pengirim_dana || ''), String(r.atas_nama || '')));
     const pj = { jenis, orang, ak, am, manual: !!akunDariTeks(teks) };
