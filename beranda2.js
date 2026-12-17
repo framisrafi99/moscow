@@ -437,6 +437,26 @@
   }
 
   // Ikon garis (24px) untuk kartu Beranda.
+  function retur(K) {
+    var R = K.retur; if (!R || !R.pf) return '';
+    var tot = 0, n = 0, pn = 0, pv = 0;
+    R.pf.forEach(function (x) { tot += x.v; n += x.n; pn += x.pn; pv += x.pv; });
+    var h = '<div class="cd bh-kartu" id="bxRetur"><div class="bh-kp"><span class="bh-ik jingga">' + IKN.kotak + '</span><div><h3>Retur marketplace</h3><p>' +
+      esc(namaBulan(R.bulan)) + ' · toko Official · ' + fmt(n) + ' retur, ' + rp(tot) + ' dikembalikan ke pembeli</p></div></div>';
+    R.pf.forEach(function (x) {
+      h += '<div class="bx-r"><span class="n">' + esc(x.pf) + '<small' + (x.siap ? '' : ' class="w"') + '>' +
+        (x.siap ? fmt(x.n) + ' retur disetujui' + (x.pn ? ' · ' + fmt(x.pn) + ' masih diproses (' + rp(x.pv) + ')' : '') : 'Belum tersambung, perlu izin tambahan di aplikasi TikTok Shop') +
+        '</small></span><span class="v">' + (x.siap ? rp(x.v) : '–') + '</span></div>';
+    });
+    if ((R.alasan || []).length) h += '<p class="sb" style="margin:10px 0 0 12px"><b>Alasan terbanyak:</b> ' + R.alasan.map(function (a) { return esc(a.a) + ' (' + fmt(a.n) + ')'; }).join(', ') + '</p>';
+    if ((R.produk || []).length) h += '<p class="sb" style="margin:4px 0 0 12px"><b>Paling sering diretur:</b> ' + R.produk.map(function (a) { return esc(a.nm) + ' (' + fmt(a.q) + ' pcs)'; }).join(', ') + '</p>';
+    if ((R.daftar || []).length) h += '<details class="bx-tbl" style="margin:8px 0 0 12px"><summary>Lihat rincian (' + R.daftar.length + ')</summary><div class="gulir"><table><thead><tr><th>Tanggal</th><th>Toko</th><th>Barang</th><th>Alasan</th><th class="r">Nilai</th></tr></thead><tbody>' +
+      R.daftar.map(function (d) { return '<tr><td>' + esc(tgl(d.t)) + '</td><td>' + esc(d.pf) + '</td><td>' + esc(d.brg || '-') + '</td><td>' + esc(d.a) + (d.g === 'proses' ? ' <small>(diproses)</small>' : '') + '</td><td class="r">' + fmt(d.v) + '</td></tr>'; }).join('') +
+      '</tbody></table></div></details>';
+    if (R.sampai) h += '<p class="sb" style="margin:8px 0 0 12px">Data ditarik otomatis dari marketplace. Terakhir ' + esc(tgl(R.sampai.slice(0, 10))) + ' ' + esc(R.sampai.slice(11)) + '.</p>';
+    return h + '</div>';
+  }
+
   function ik(d, w) { return '<svg viewBox="0 0 24 24" width="' + (w || 22) + '" height="' + (w || 22) + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>'; }
   var IKN = {
     grafik: ik('M6 20V11M12 20V5M18 20v-6'), keranjang: ik('M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.6L21 8H6M9 21h.01M18 21h.01'),
@@ -512,7 +532,7 @@
         (nM ? nM + ' hal mendesak (merah)' + (P.length > nM ? ', ' + (P.length - nM) + ' lainnya perlu dicek' : '') + '.' : P.length + ' hal perlu dicek.') + '</span></div><div class="ch">' + chip + '</div></div>'
       : '<div class="bh-awas ok" id="bxPerhatian"><span class="bh-ik bulat hijau">' + ik('M20 6 9 17l-5-5', 24) + '</span><div class="tx"><b>Semua aman</b><span>Tidak ada yang perlu ditindaklanjuti saat ini.</span></div></div>';
 
-    h += '<div class="bx-grid">' + grafik(B, pilihBulan) + saldo(B, S || {}) + omzet(B) + po(B, f) + '</div>';
+    h += '<div class="bx-grid">' + grafik(B, pilihBulan) + saldo(B, S || {}) + omzet(B) + po(B, f) + retur(K) + '</div>';
     if (opsi.ekor) h += opsi.ekor;
     if (opsi.aksi && opsi.aksi.length) h += '<div class="bh-pintas"><span class="sb">Pintasan:</span>' + opsi.aksi.map(function (x) { return x.k ? '<button type="button" class="tbl" data-buka="' + esc(x.k) + '">' + esc(x.nm) + '</button>' : '<a class="tbl" href="' + esc(x.href) + '">' + esc(x.nm) + '</a>'; }).join('') + '</div>';
     el.innerHTML = h;
