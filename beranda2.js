@@ -448,6 +448,17 @@
         (x.siap ? fmt(x.n) + ' retur disetujui' + (x.pn ? ' · ' + fmt(x.pn) + ' masih diproses (' + rp(x.pv) + ')' : '') : 'Belum tersambung, perlu izin tambahan di aplikasi TikTok Shop') +
         '</small></span><span class="v">' + (x.siap ? rp(x.v) : '–') + '</span></div>';
     });
+    var BT = (R.batal || []).filter(function (x) { return x.bn || x.gn; });
+    if (BT.length) {
+      var kurang = BT.some(function (x) { return !x.lengkap; });
+      h += '<p class="sb" style="margin:12px 0 2px 12px"><b>Pesanan batal</b></p>';
+      BT.forEach(function (x) {
+        h += '<div class="bx-r"><span class="n">' + esc(x.pf) + (x.lengkap ? '' : ' *') + '<small' + (x.gn ? ' class="w"' : '') + '>' +
+          fmt(x.gn) + ' gagal kirim' + (x.gn ? ' (' + rp(x.gv) + ')' : '') + ' · ' + fmt(x.bn) + ' batal sebelum dikirim</small></span><span class="v">' + rp(x.bv + x.gv) + '</span></div>';
+      });
+      h += '<p class="sb" style="margin:2px 0 0 12px">Nilai = harga pesanan yang batal, bukan uang keluar. Gagal kirim = paket sudah dibawa kurir lalu kembali. Shopee dan Lazada termasuk pesanan yang belum dibayar.' +
+        (kurang ? ' * Data bulan ini belum lengkap.' : '') + '</p>';
+    }
     if ((R.alasan || []).length) h += '<p class="sb" style="margin:10px 0 0 12px"><b>Alasan terbanyak:</b> ' + R.alasan.map(function (a) { return esc(a.a) + ' (' + fmt(a.n) + ')'; }).join(', ') + '</p>';
     if ((R.produk || []).length) h += '<p class="sb" style="margin:4px 0 0 12px"><b>Paling sering diretur:</b> ' + R.produk.map(function (a) { return esc(a.nm) + ' (' + fmt(a.q) + ' pcs)'; }).join(', ') + '</p>';
     if ((R.daftar || []).length) h += '<details class="bx-tbl" style="margin:8px 0 0 12px"><summary>Lihat rincian (' + R.daftar.length + ')</summary><div class="gulir"><table><thead><tr><th>Tanggal</th><th>Toko</th><th>Barang</th><th>Alasan</th><th class="r">Nilai</th></tr></thead><tbody>' +
