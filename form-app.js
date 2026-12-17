@@ -1749,7 +1749,7 @@
         "if (window.parent.__gdRpKartu) h += window.parent.__gdRpKartu(D.tunggu); var __tl = D.tunggu.filter(function (t) { return t.pl !== 'Toko Offline'; });\n    if (__tl.length) h += '<div class=\"rb\">' + __tl.length + ' request masih menunggu ACC manajemen");
       html = html.replace("(belum perlu disiapkan): ' + D.tunggu.map(function (t) {", "(belum perlu disiapkan): ' + __tl.map(function (t) {");
       // 12 Nov 2026: Riwayat gudang bisa disaring per jenis (Kirim / Terima supplier / Terima produksi / Bonus).
-      html = html.replace("<span class=\"kecil\">80 transaksi gudang terakhir.</span></div>';", "<span class=\"kecil\">80 transaksi gudang terakhir.</span>' + (window.__rwChip ? window.__rwChip(d.riwayat) : '') + '</div>';");
+      html = html.replace("<span class=\"kecil\">80 transaksi gudang terakhir.</span></div>';", "<span class=\"kecil\">80 transaksi gudang terakhir.</span>' + (window.__rwChip ? window.__rwChip(d.riwayat) : '') + (window.parent.__gdRekapPanel ? window.parent.__gdRekapPanel() : '') + '</div>';");
       html = html.replace("d.riwayat.forEach(function (x) {\n    var pcs = 0, rs = 0;", "d.riwayat.filter(function (x) { return window.__rwCocok ? window.__rwCocok(x) : true; }).forEach(function (x) {\n    var pcs = 0, rs = 0;");
       html = html.replace("if (el.id === 'rwMuat') { muat(); return; }", "if (el.hasAttribute('data-rwf')) { window.__rwF = el.getAttribute('data-rwf'); gambarRiwayat(); return; }\n  if (el.id === 'rwMuat') { muat(); return; }");
       // 12 Nov 2026: Robot stok gudang: satu tombol "Ajukan semua saran robot"; tombol per barang diperpendek jadi "+ Ajukan".
