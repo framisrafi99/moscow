@@ -11,6 +11,10 @@
   var KP = 'Kantor Packing';
   var ALASAN = ['Barang rusak', 'Barang hilang', 'Sampel / promosi', 'Salah input', 'Barang ditemukan', 'Retur dari pelanggan', 'Lainnya'];
   var PAKET = { M02D5: { k: 'M02', w: ['RED', 'YELLOW', 'BLUE', 'WHITE', 'BLACK'] }, M03D5: { k: 'M03', w: ['RED', 'YELLOW', 'BLUE', 'WHITE', 'BLACK'] } };
+  // 17 Des 2026: paket 5 warna dikemas sendiri oleh produksi (plastik shrink) dan punya stok sendiri.
+  // Paket yang dikirim SEBELUM kiriman paket pertama dari Gudang Utama ke Kantor Packing (sejak PAKET_SENDIRI_) tetap
+  // memotong 5 botol satuan; sesudahnya memotong stok paket itu sendiri. Peralihan otomatis per kode, tanpa stok paket minus.
+  var PAKET_SENDIRI_ = Date.UTC(2026, 11, 17) - 8 * 3600000;
   var AKTIF_CADANGAN = '2026-10-24 14:36'; // waktu potongan marketplace mulai berlaku (Asia/Jakarta), bila tidak terbaca
 
   function rapi(v, n) { return String(v === null || v === undefined ? '' : v).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n || 200); }
@@ -107,6 +111,10 @@
       var k = rapi(r[2], 30).toUpperCase(), q = Number(r[5]);
       if (k && isFinite(q)) evKirim.push({ k: k, w: warna(r[4]), ms: r[0].getTime(), q: q });
     });
+    var mulaiPaket = {};
+    evKirim.forEach(function (e) {
+      if (PAKET[e.k] && e.q > 0 && e.ms >= PAKET_SENDIRI_ && (!mulaiPaket[e.k] || e.ms < mulaiPaket[e.k])) mulaiPaket[e.k] = e.ms;
+    });
     if (aktif) {
       var pdn = {};
       baca('mp_padanan', 7).forEach(function (r) {
@@ -143,7 +151,7 @@
         if (!(q > 0)) return;
         var m = pdn[(rapi(r[8], 250) + '|' + rapi(r[9], 120)).toUpperCase()];
         if (!m || m.st !== 'Dikonfirmasi' || !m.k || m.k === '-') return;
-        var pk = PAKET[m.k], kk = pk ? pk.k : m.k;
+        var pk = PAKET[m.k] && !(mulaiPaket[m.k] && msWita(kirim) >= mulaiPaket[m.k]) ? PAKET[m.k] : null, kk = pk ? pk.k : m.k;
         var c = batas[kk] || umum;
         if (c && kirim < c) return;
         evJual.push({ k: kk, ms: msWita(kirim), q: pk ? q * pk.w.length : q, w: pk ? pk.w.map(function (w) { return [w, q]; }) : (warna(m.w) ? [[warna(m.w), q]] : []) });

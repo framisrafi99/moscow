@@ -1,0 +1,6 @@
+-- 322 (17 Des 2026) Paket 5 warna dasar diproduksi sendiri (plastik shrink), stok sendiri. Migration paket_5_warna_potong_cat_322.
+-- Kode tetap M02D5 (30ml) dan M03D5 (60ml); listing marketplace tidak berubah.
+-- 1) produk_komponen M02D5/M03D5 = 5 x komponen M02/M03 (botol, stiker body, stiker tutup). Plastik shrink menyusul (ukuran dikonfirmasi produksi).
+-- 2) _warna_potong: produksi 1 paket memotong cat Red, Yellow, Blue, White, Black masing-masing seperti 1 botol M02/M03.
+-- 3) kp.js: penjualan paket memotong 5 botol satuan SAMPAI kiriman paket pertama Gudang Utama -> Kantor Packing (sejak 17 Des);
+--    sesudahnya memotong stok paket sendiri. Peralihan otomatis per kode.
