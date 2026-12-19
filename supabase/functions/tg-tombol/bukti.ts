@@ -20,7 +20,8 @@ type Any = any;
 const AKUN = ['Rekening Belanja', 'ShopeePay', 'Kas Tunai', 'Rekening PT', 'Kas Toko Offline', 'Dana Shopee (belum cair)', 'Dana Tokopedia/TikTok (belum cair)', 'Rekening Danamon'];   // akun baru selalu di AKHIR: tombol memakai nomor urut
 const KATEGORI = ['Pembelian bahan baku', 'Botol, stiker & kemasan', 'Pembelian barang dagang / impor', 'Ongkos kirim & ekspedisi', 'Listrik, air & internet',
   'Gaji & upah', 'Sewa tempat', 'Iklan & promosi', 'Perlengkapan & ATK', 'Transportasi & bensin', 'Pajak & perizinan', 'Pembelian aset / peralatan',
-  'Biaya admin marketplace', 'Bayar pinjaman', 'Biaya lain-lain', 'Perbaikan & pemeliharaan', 'Pembagian laba (dividen)'];   // kategori baru selalu di AKHIR: tombol memakai nomor urut
+  'Biaya admin marketplace', 'Bayar pinjaman', 'Biaya lain-lain', 'Perbaikan & pemeliharaan', 'Pembagian laba (dividen)',
+  'Konsumsi & entertainment', 'Pengembalian dana pembeli'];   // kategori baru selalu di AKHIR: tombol memakai nomor urut
 const BELANJA = ['Pembelian bahan baku', 'Botol, stiker & kemasan', 'Pembelian barang dagang / impor', 'Perlengkapan & ATK'];
 const ANGGOTA = ['Junior', 'Mike', 'Viory', 'Daffa', 'Ronny', 'Iqbal'];
 const MODEL = (Deno.env.get('BB_MODEL') || 'claude-sonnet-5-5').trim();
@@ -133,6 +134,7 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
       '"jenis_bayar":"transfer_bank|shopeepay|tunai|lainnya|", "dokumen":"transfer|invoice|nota|lainnya", "atas_nama":"nama pemilik rekening / akun yang MEMBAYAR (pengirim uang) kalau terlihat, atau \\"\\"", ' +
       '"arah":"keluar|masuk", "tujuan":"Rekening PT|Rekening Belanja|Rekening Danamon|", "pengirim_dana":"nama pengirim uang kalau arah masuk, atau \\"\\"", "yakin":0-1}\n' +
       'arah: masuk = bukti uang MASUK ke rekening Moscow dari pihak luar (pembeli / pelanggan mentransfer ke rekening TOENTOENAN LANGKAH ELOHIM / Moscow, mis. pembayaran order, DP, pelunasan); ' +
+      'Kalau caption menyebut "uang masuk", "dana masuk", DP / pelunasan DARI customer atau pembeli, atau penerima transfer adalah rekening Moscow (TOENTOENAN LANGKAH ELOHIM), arah = masuk walaupun bentuknya bukti transfer. ' +
       'keluar = Moscow membayar ke pihak lain (paling sering). Transfer antar akun Moscow sendiri tetap "pindah" (arah keluar). Untuk arah masuk: tujuan = rekening Moscow penerima, pengirim_dana = nama pengirim, kategori boleh "Biaya lain-lain".\n' +
       'jenis_bayar: transfer_bank = transfer / m-banking / virtual account / QRIS dari rekening bank; shopeepay = pesanan Shopee / saldo ShopeePay (kecuali terlihat dibayar dengan transfer bank / VA); ' +
       'tunai = nota / struk tanpa info pembayaran non-tunai atau tertulis cash; "" kalau tidak jelas. ' +
@@ -151,7 +153,7 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
       'dibayar dari saldo toko / saldo penjual TikTok Shop atau Tokopedia = Dana Tokopedia/TikTok (belum cair); kalau tidak terlihat isi "". ' +
       'Isi saldo / top up iklan (Iklan Shopee, Iklan Eksternal Shopee / Meta, TikTok Ads) = kategori Iklan & promosi dan BUKAN pindah dana; nominal = Total Pembayaran (termasuk PPN). ' +
       'kategori pilih tepat salah satu: ' + KATEGORI.join(' | ') + '. ' +
-      'Contoh: listrik/token PLN/air/wifi = Listrik, air & internet; servis AC/servis mesin/upah tukang/material perbaikan gedung = Perbaikan & pemeliharaan; konsumsi/uang operasional = Biaya lain-lain; botol/stiker/kemasan/plastik = Botol, stiker & kemasan; ' +
+      'Contoh: listrik/token PLN/air/wifi = Listrik, air & internet; servis AC/servis mesin/upah tukang/material perbaikan gedung = Perbaikan & pemeliharaan; konsumsi / makan-minum / traktir / ulang tahun staf / jamuan tamu = Konsumsi & entertainment; refund / pengembalian dana ke pembeli atau customer (pesanan batal, stok habis, retur) = Pengembalian dana pembeli; uang operasional umum yang tidak masuk kategori lain = Biaya lain-lain; botol/stiker/kemasan/plastik = Botol, stiker & kemasan; ' +
       'bahan kimia/cat sablon/lem = Pembelian bahan baku; gaji DW/upah = Gaji & upah; pembagian laba / dividen / bagi laba ke Mike atau Junior = Pembagian laba (dividen) (BUKAN gaji); ongkir/grab/kargo = Ongkos kirim & ekspedisi.\n' +
       'pindah = isi HANYA kalau uang dipindahkan ANTAR akun milik Moscow sendiri (bukan bayar ke orang / toko lain). Akun Moscow: ' +
       'Rekening PT (' + rekPt + ', a.n. TOENTOENAN LANGKAH ELOHIM), Rekening Danamon (Bank Danamon, a.n. TOENTOENAN LANGKAH ELOHIM), Rekening Belanja (' + rekBelanja + '), ShopeePay (top up / isi saldo ShopeePay), ' +
@@ -795,6 +797,8 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
         return;
       }
     }
+    // 19 Des 2026: caption yang jelas menyebut uang masuk tidak boleh tercatat sebagai pengeluaran (kasus DP penjualan 23 Nov).
+    if (r.arah !== 'masuk' && !r.pindah && /\b(uang|dana) masuk\b|\bmasuk dari (customer|cust|pembeli|pelanggan)\b|\b(dp|pelunasan) dari (customer|cust|pembeli|pelanggan)\b/i.test(teks)) r.arah = 'masuk';
     // 25 Nov 2026: bukti UANG MASUK (pembeli transfer ke rekening Moscow): dicocokkan ke order yang masih punya sisa tagihan.
     if (r.arah === 'masuk' && nominal && !pindahValid(r.pindah, pembayar)) {
       const tujuan = ['Rekening PT', 'Rekening Belanja', 'Rekening Danamon'].indexOf(String(r.tujuan)) > -1 ? String(r.tujuan) : 'Rekening PT';
@@ -806,6 +810,7 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
       await tampil(b); return;
     }
     // invoice + bukti transfer dikirim bersamaan (album / berurutan): satu pembayaran, dicatat sekali, keduanya dilampirkan
+    let tungguInv = false;
     if (nominal) {
       const inv = adalahInvoice(r) && !adalahTransfer(r), sib = (inv || adalahTransfer(r)) ? await saudara(id, uid, nominal, inv) : null;
       if (sib) {
@@ -850,19 +855,10 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
         b = await ubah(id, { baca: r, kategori: katInv, keterangan: t(ketGabung(sib.baca, r, nama, nominal, Number(sib.nominal)).replace(/ \[Telegram: [^\]]*\]$/, ''), 150),
           catatan: (b.catatan ? b.catatan + ' ' : '') + '📎 Invoice terlampir (bukti #' + sib.id + ').' });
       } else if (inv) {
-        // 10 Nov 2026: invoice yang datang lebih dulu jangan langsung memunculkan pertanyaan. Tunggu sebentar (maks ±45 detik):
-        // kalau bukti transfernya menyusul, kartu transfer yang mencatat dan invoice ini otomatis jadi lampiran (tidak ditanya).
+        // 10 Nov 2026: invoice yang datang lebih dulu jangan langsung memunculkan pertanyaan: tunggu bukti transfernya (maks ±45 detik).
+        // 19 Des 2026: menunggunya di latar (lihat tungguInv di bawah), supaya foto berikutnya dalam kiriman yang sama langsung dibaca.
         await tampil(b, '📎 <b>Invoice dari ' + esc(nama) + '</b> · ' + rp(nominal) + '\n⏳ Menunggu bukti transfernya, nanti digabung jadi satu catatan.');
-        for (let i = 0; i < 11; i++) {
-          await new Promise((s) => setTimeout(s, 4000));
-          const kini = (await sb.from('bb_bukti').select('status,baca').eq('id', id).single()).data;
-          if (!kini || kini.status === 'sama' || (kini.baca && kini.baca.lampiran_untuk)) return;   // sudah digabung oleh bukti transfer
-        }
-        b = (await sb.from('bb_bukti').select('*').eq('id', id).single()).data || b;
-        if (b.status === 'usul' && !b.akun) {
-          b = await ubah(id, { catatan: '💬 Ini nota / invoice. Kalau bukti transfernya dikirim menyusul, nota otomatis digabung. Kalau dibayar tunai atau tanpa transfer, pilih rekening di bawah.' });
-          await tampil(b);
-        }
+        tungguInv = true;
       }
       if (!sib && !inv && adalahTransfer(r)) {
         const banyak = await notaBanyak(id, uid, nominal, album);
@@ -890,6 +886,8 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
         }
       }
     }
+    // sisa alur (pindah dana, cocokkan accounting, pengajuan). Untuk invoice dijalankan setelah menunggu bukti transfernya.
+    const lanjutkan = async () => {
     // pindah dana antar akun Moscow (PT -> Belanja, Belanja -> ShopeePay / Kas): dicatat sebagai Pindah, bukan pengeluaran
     const pd = pindahValid(r.pindah, pembayar);
     if (pd && nominal) {
@@ -991,6 +989,25 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
       if (rl) { b = await ubah(id, { baca: { ...r, rencana: rl } }); await tampil(b); return; }
     }
     await tampil(b);
+    };
+    if (tungguInv) {
+      const tugas = (async () => {
+        for (let i = 0; i < 11; i++) {
+          await new Promise((s) => setTimeout(s, 4000));
+          const kini = (await sb.from('bb_bukti').select('status,baca').eq('id', id).single()).data;
+          if (!kini || kini.status !== 'usul' || (kini.baca && kini.baca.lampiran_untuk)) return;   // sudah digabung oleh bukti transfer
+        }
+        const kini = (await sb.from('bb_bukti').select('*').eq('id', id).single()).data;
+        if (!kini || kini.status !== 'usul' || (kini.baca && kini.baca.lampiran_untuk)) return;
+        b = kini;
+        if (!b.akun) b = await ubah(id, { catatan: '💬 Ini nota / invoice. Kalau bukti transfernya dikirim menyusul, nota otomatis digabung. Kalau dibayar tunai atau tanpa transfer, pilih rekening di bawah.' });
+        await lanjutkan();
+      })().catch((e) => console.error('bb tunggu invoice', e));
+      const ER = (globalThis as Any).EdgeRuntime;
+      if (ER && typeof ER.waitUntil === 'function') { ER.waitUntil(tugas); return; }
+      await tugas; return;
+    }
+    await lanjutkan();
   }
 
   // ---------- pesan di grup ----------
