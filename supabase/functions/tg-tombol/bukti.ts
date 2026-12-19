@@ -18,11 +18,11 @@ import { buatBantu } from './bantu.ts';
 type Any = any;
 // 16 Nov 2026: Rekening Danamon ditambahkan; sebelumnya transfer dari Danamon ikut tercatat sebagai Rekening PT.
 const AKUN = ['Rekening Belanja', 'ShopeePay', 'Kas Tunai', 'Rekening PT', 'Kas Toko Offline', 'Dana Shopee (belum cair)', 'Dana Tokopedia/TikTok (belum cair)', 'Rekening Danamon'];   // akun baru selalu di AKHIR: tombol memakai nomor urut
-const KATEGORI = ['Pembelian bahan baku', 'Botol, stiker & kemasan', 'Pembelian barang dagang / impor', 'Ongkos kirim & ekspedisi', 'Listrik, air & internet',
+const KATEGORI = ['Pembelian bahan baku', 'Botol, stiker & kemasan', 'Pembelian barang impor', 'Ongkos kirim & ekspedisi', 'Listrik, air & internet',
   'Gaji & upah', 'Sewa tempat', 'Iklan & promosi', 'Perlengkapan & ATK', 'Transportasi & bensin', 'Pajak & perizinan', 'Pembelian aset / peralatan',
   'Biaya admin marketplace', 'Bayar pinjaman', 'Biaya lain-lain', 'Perbaikan & pemeliharaan', 'Pembagian laba (dividen)',
-  'Konsumsi & entertainment', 'Pengembalian dana pembeli'];   // kategori baru selalu di AKHIR: tombol memakai nomor urut
-const BELANJA = ['Pembelian bahan baku', 'Botol, stiker & kemasan', 'Pembelian barang dagang / impor', 'Perlengkapan & ATK'];
+  'Konsumsi & entertainment', 'Pengembalian dana pembeli', 'Pembelian barang dagang lokal'];   // kategori baru selalu di AKHIR: tombol memakai nomor urut
+const BELANJA = ['Pembelian bahan baku', 'Botol, stiker & kemasan', 'Pembelian barang impor', 'Pembelian barang dagang lokal', 'Perlengkapan & ATK'];
 const ANGGOTA = ['Junior', 'Mike', 'Viory', 'Daffa', 'Ronny', 'Iqbal'];
 const MODEL = (Deno.env.get('BB_MODEL') || 'claude-sonnet-5-5').trim();
 const MIKE_TANYA = 10000000;   // bukti Mike >= Rp 10 juta tanpa rekening yang terlihat: robot menanyakan Rekening PT atau Rekening Belanja
@@ -153,6 +153,11 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
       'dibayar dari saldo toko / saldo penjual TikTok Shop atau Tokopedia = Dana Tokopedia/TikTok (belum cair); kalau tidak terlihat isi "". ' +
       'Isi saldo / top up iklan (Iklan Shopee, Iklan Eksternal Shopee / Meta, TikTok Ads) = kategori Iklan & promosi dan BUKAN pindah dana; nominal = Total Pembayaran (termasuk PPN). ' +
       'kategori pilih tepat salah satu: ' + KATEGORI.join(' | ') + '. ' +
+      // 19 Des 2026: impor dan lokal dipisah (dulu satu kategori "barang dagang / impor").
+      'IMPOR vs LOKAL untuk barang jualan (sikat, kuas, benang, insole, alat, aksesori): ' +
+      'Pembelian barang dagang lokal = dibeli di dalam negeri: pesanan Shopee / Tokopedia / TikTok / Lazada, nota toko, transfer ke toko atau supplier Indonesia. ' +
+      'Pembelian barang impor = HANYA barang dari luar negeri: transfer ke supplier / forwarder / jasa procurement impor, proforma atau commercial invoice, bill kedua IMP, pajak & bea masuk, nominal RMB / USD, tertulis China / impor (biasanya dibayar Mike dengan invoice lengkap). ' +
+      'Belanja lewat Shopee atau langsung di toko seperti Sabah Kimia dan Bintang Warna SELALU lokal (bahan kimia / pigmen / binder = Pembelian bahan baku). Kalau ragu impor atau lokal, pilih yang lokal. ' +
       'Contoh: listrik/token PLN/air/wifi = Listrik, air & internet; servis AC/servis mesin/upah tukang/material perbaikan gedung = Perbaikan & pemeliharaan; konsumsi / makan-minum / traktir / ulang tahun staf / jamuan tamu = Konsumsi & entertainment; refund / pengembalian dana ke pembeli atau customer (pesanan batal, stok habis, retur) = Pengembalian dana pembeli; uang operasional umum yang tidak masuk kategori lain = Biaya lain-lain; botol/stiker/kemasan/plastik = Botol, stiker & kemasan; ' +
       'bahan kimia/cat sablon/lem = Pembelian bahan baku; gaji DW/upah = Gaji & upah; pembagian laba / dividen / bagi laba ke Mike atau Junior = Pembagian laba (dividen) (BUKAN gaji); ongkir/grab/kargo = Ongkos kirim & ekspedisi.\n' +
       'pindah = isi HANYA kalau uang dipindahkan ANTAR akun milik Moscow sendiri (bukan bayar ke orang / toko lain). Akun Moscow: ' +
@@ -601,7 +606,7 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
   // 28 Nov 2026 (rev): QRIS / VA / e-wallet / minimarket = CARA BAYAR, bukan asal barang -> tidak dipakai sebagai tanda lokal.
   // Urutan: tanda impor kuat (forwarder, kode IMP, mata uang) -> marketplace/toko lokal -> kata umum impor -> ragu.
   const RE_IMPOR_KUAT = /mitraco|lintas nusa|melani puspa|sinovar|sentral cargo|central cargo|var express|forwarder|\bimp ?\d{3,}|\brmb\b|\bcny\b/i;
-  const RE_LOKAL = /shopee|tokopedia|tiktok ?shop|lazada|blibli|bukalapak|\btoko /i;
+  const RE_LOKAL = /shopee|tokopedia|tiktok ?shop|lazada|blibli|bukalapak|\btoko |sabah kimia|bintang warna/i;
   const RE_IMPOR = /\bimpor|\bimport|china|cina|tiongkok|procurement|\busd\b/i;
   function asalBukti(b: Any, r: Any, kategori: string): string {
     const teks = [r && r.penerima, r && r.ringkasan, r && r.ref, b && b.caption, b && b.keterangan].map((x: Any) => String(x || '')).join(' ');
@@ -780,6 +785,10 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     let akun = akunDariTeks(teks) || (AKUN.indexOf(String(r.sumber)) > -1 ? String(r.sumber) : '');
     if (!akun) akun = pembayar === 'Viory' ? (String(r.jenis_bayar) === 'shopeepay' ? 'ShopeePay' : '') : akunBawaan(pembayar, nominal);
     const ket = t((r.ringkasan || teks || 'Pengeluaran') + (r.penerima && String(r.ringkasan || '').toLowerCase().indexOf(String(r.penerima).toLowerCase()) === -1 ? ' (' + r.penerima + ')' : ''), 150);
+    // 19 Des 2026: kategori barang jualan mengikuti asal (marketplace / toko = lokal; supplier / forwarder impor = impor)
+    const asal0 = asalBukti({ caption: teks, pengirim: nama, keterangan: ket }, r, kategori);
+    if (asal0 === 'lokal' && kategori === 'Pembelian barang impor') kategori = 'Pembelian barang dagang lokal';
+    else if (asal0 === 'impor' && kategori === 'Pembelian barang dagang lokal') kategori = 'Pembelian barang impor';
     let b = await ubah(id, { baca: r, nominal: nominal || null, tanggal, kategori, akun: akun || null, keterangan: ket, status: 'usul',
       catatan: akun ? null : (pembayar === 'Mike' && nominal >= MIKE_TANYA ? '💬 Nominal besar: dari Rekening PT atau Rekening Belanja? Pilih di bawah.'
         : '💬 Dibayar dari rekening mana? Pilih di bawah.') });
@@ -1182,10 +1191,10 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
       // sudah dijawab (mis. lewat aplikasi Mike): jangan ditimpa, cukup segarkan kartunya
       if (!(b.baca && b.baca.tanya_asal)) { await tampil(b); return jawab('Sudah dipilih: ' + (b.baca && b.baca.asal === 'impor' ? '🌏 Impor' : '🏠 Lokal') + '.'); }
       const r0: Any = { ...(b.baca || {}), tanya_asal: false, asal: op === 'J' ? 'impor' : 'lokal' };
-      if (op === 'H') { const baru = await ubah(id, { baca: { ...r0, rencana: null } }); await tampil(baru); return jawab('Lokal. Tekan ✅ Catat.'); }
+      if (op === 'H') { const baru = await ubah(id, { baca: { ...r0, rencana: null }, ...(b.kategori === 'Pembelian barang impor' ? { kategori: 'Pembelian barang dagang lokal' } : {}) }); await tampil(baru); return jawab('Lokal. Tekan ✅ Catat.'); }
       const belum = (await sb.rpc('bb_belum_bayar')).data || {};
       const ri = pilihImpor(r0, belum);
-      const baru = await ubah(id, { baca: { ...r0, rencana: ri }, ...(b.kategori === 'Biaya lain-lain' ? { kategori: 'Pembelian barang dagang / impor' } : {}) });
+      const baru = await ubah(id, { baca: { ...r0, rencana: ri }, ...(b.kategori === 'Biaya lain-lain' || b.kategori === 'Pembelian barang dagang lokal' ? { kategori: 'Pembelian barang impor' } : {}) });
       await tampil(baru);
       return jawab(ri ? 'Impor. Pilih barang yang dibayar, lalu tekan ✅ Sudah dibayar.' : 'Impor. Tekan ✅ Catat.', true);
     }
