@@ -107,9 +107,12 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
   }
 
   // ---------- AI ----------
-  async function baca(isi: { data?: Uint8Array; mime?: string; teks: string; tglPesan: string; daftar?: Any[]; padanan?: Any[]; belum?: Any }): Promise<Any> {
+  async function baca(isi: { data?: Uint8Array; mime?: string; teks: string; tglPesan: string; daftar?: Any[]; padanan?: Any[]; belum?: Any; album?: boolean }): Promise<Any> {
     const kunci = (Deno.env.get('ANTHROPIC_API_KEY') || '').trim();
     if (!kunci) return { galat: 'kunci' };
+    // 19 Des 2026: nomor rekening Moscow dibaca dari bb_atur 'rekening_moscow' (tidak lagi ditulis di kode / repo publik).
+    const rek = (await atur('rekening_moscow')) || {};
+    const rekBelanja = t(rek.belanja || 'rekening BCA atas nama pribadi Junior (Francois Junior Bogaard)', 80), rekPt = t(rek.pt || 'rekening BCA', 60);
     const daftar = (isi.daftar || []).map((x: Any, i: number) => 'B' + (i + 1) + ' = ' + t(x.n, 60) + ' · Rp ' + Math.round(Number(x.v) || 0)).join('\n');
     const bp = ((isi.belum && isi.belum.p) || []).map((x: Any, i: number) => 'P' + (i + 1) + ' = ' + t(x.n, 60) + ' · ' + x.q + ' ' + x.s + (Number(x.h) > 0 ? ' · perkiraan Rp ' + Math.round(Number(x.h)) + '/' + x.s : '')).join('\n');
     const bi = ((isi.belum && isi.belum.i) || []).map((x: Any, i: number) => 'I' + (i + 1) + ' = ' + t(x.n, 60) + ' · ' + x.q + ' ' + x.s + (Number(x.h) > 0 ? ' · perkiraan Rp ' + Math.round(Number(x.h)) + '/' + x.s : '')).join('\n');
@@ -117,6 +120,7 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     const pdn = (isi.padanan || []).map((x: Any) => '"' + t(x.nota, 60) + '" = "' + t(x.sistem, 60) + '"').join('; ');
     const perintah ='Kamu membaca bukti pengeluaran uang perusahaan Moscow Supplies (PT Toentoenan Langkah Elohim, Bali). Hari ini ' + isi.tglPesan +
       ' (WITA); bukti dikirim hari ini, jadi tahun yang tidak tertulis = tahun ini.\n' +
+      (isi.album ? 'Foto ini bagian dari satu kiriman berisi beberapa foto (misalnya beberapa nota + satu bukti transfer). Baca HANYA foto ini: nominal, barang dan dokumen dari foto ini saja; caption berlaku untuk seluruh kiriman.\n' : '') +
       (isi.teks ? 'Caption / pesan pengirim: "' + isi.teks + '"\n' +
         // 15 Des 2026: caption adalah keterangan dari orang yang membayar; dulu sering diabaikan ("Pulsa listrik kantor" tercatat Biaya lain-lain).
         'Caption itu ditulis orang yang membayar dan menjelaskan UNTUK APA uangnya. Kalau caption menyebut tujuan / barang / keperluan, ' +
@@ -141,7 +145,7 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
       'ref = nomor invoice / nomor pesanan / nomor referensi transfer persis seperti tertulis. ' +
       'nominal = total yang benar-benar dibayar (termasuk ongkir & biaya admin), bukan harga satuan; kalau ada beberapa pesanan, jumlahkan semuanya. ' +
       'barang = daftar barang / pesanan yang terlihat (maks 10) dengan total masing-masing; kosongkan [] kalau tidak ada rincian. ' +
-      'sumber: rekening BCA 613-0358401 atau 613-0**-**01 = Rekening Belanja; rekening BCA 770-0875355 atau TOENTOENAN LANGKAH ELOHI di aplikasi BCA = Rekening PT; ' +
+      'sumber: rekening ' + rekBelanja + ' = Rekening Belanja; rekening ' + rekPt + ' atau TOENTOENAN LANGKAH ELOHI di aplikasi BCA = Rekening PT; ' +
       'bukti dari aplikasi Bank Danamon / D-Bank PRO, atau transfer BI-FAST a.n. TOENTOENAN LANGKAH ELOHIM ke rekening BCA (BCA ke BCA tidak memakai BI-FAST) = Rekening Danamon; ' +
       'Saldo ShopeePay / ShopeePay = ShopeePay; Metode Pembayaran "Saldo Penjual" di Shopee Seller Centre (saldo toko Moscow Supplies) = Dana Shopee (belum cair); ' +
       'dibayar dari saldo toko / saldo penjual TikTok Shop atau Tokopedia = Dana Tokopedia/TikTok (belum cair); kalau tidak terlihat isi "". ' +
@@ -150,7 +154,7 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
       'Contoh: listrik/token PLN/air/wifi = Listrik, air & internet; servis AC/servis mesin/upah tukang/material perbaikan gedung = Perbaikan & pemeliharaan; konsumsi/uang operasional = Biaya lain-lain; botol/stiker/kemasan/plastik = Botol, stiker & kemasan; ' +
       'bahan kimia/cat sablon/lem = Pembelian bahan baku; gaji DW/upah = Gaji & upah; pembagian laba / dividen / bagi laba ke Mike atau Junior = Pembagian laba (dividen) (BUKAN gaji); ongkir/grab/kargo = Ongkos kirim & ekspedisi.\n' +
       'pindah = isi HANYA kalau uang dipindahkan ANTAR akun milik Moscow sendiri (bukan bayar ke orang / toko lain). Akun Moscow: ' +
-      'Rekening PT (BCA 770-0875355, a.n. TOENTOENAN LANGKAH ELOHIM), Rekening Danamon (Bank Danamon, a.n. TOENTOENAN LANGKAH ELOHIM), Rekening Belanja (BCA 613-0358401 / 613-0**-**01), ShopeePay (top up / isi saldo ShopeePay), ' +
+      'Rekening PT (' + rekPt + ', a.n. TOENTOENAN LANGKAH ELOHIM), Rekening Danamon (Bank Danamon, a.n. TOENTOENAN LANGKAH ELOHIM), Rekening Belanja (' + rekBelanja + '), ShopeePay (top up / isi saldo ShopeePay), ' +
       'Kas Tunai (kas kantor / tarik tunai), Kas Toko Offline, Dana Shopee (belum cair) (saldo penjual Shopee), Dana Tokopedia/TikTok (belum cair). Penarikan saldo penjual ke rekening = pindah dari akun Dana itu. Contoh: transfer PT -> rekening belanja = {"dari":"Rekening PT","ke":"Rekening Belanja"}; ' +
       'top up ShopeePay dari BCA = {"dari":"Rekening Belanja","ke":"ShopeePay"}; tarik tunai untuk kas kantor = {"dari":"Rekening Belanja","ke":"Kas Tunai"}. ' +
       'Untuk pindah: nominal = jumlah yang dipindahkan TANPA biaya admin, biaya = biaya admin / biaya transfer (0 kalau tidak ada); kalau akun asal tidak terlihat isi "dari":"". Selain itu "pindah":null.' +
@@ -258,9 +262,14 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
       return { text: hq, markup: { inline_keyboard: [[{ text: '🌏 Impor', callback_data: cb('J') }, { text: '🏠 Lokal', callback_data: cb('H') }],
         [{ text: '✏️ Ubah', callback_data: cb('u') }, { text: '❌ Bukan', callback_data: cb('x') }]] } };
     }
-    let h ='🧾 <b>Bukti dari ' + esc(b.pengirim) + '</b>\n💸 <b>' + (b.nominal ? rp(b.nominal) : 'nominal belum terbaca') + '</b> · ' + tglId(b.tanggal) +
+    let h ='🧾 <b>Bukti dari ' + esc(b.pengirim) + '</b> · <i>belum dicatat</i>\n💸 <b>' + (b.nominal ? rp(b.nominal) : 'nominal belum terbaca') + '</b> · ' + tglId(b.tanggal) +
       '\n📝 ' + esc(b.keterangan || '-') + '\n🏷️ ' + esc(b.kategori || '-') + '\n🏦 ' + (b.akun ? esc(b.akun) : '❓ <b>dibayar dari rekening mana?</b> (pilih di bawah)') +
       (r.pembayar && r.pembayar !== b.pengirim ? '\n👤 Dibayar <b>' + esc(r.pembayar) + '</b> (bukti dikirim ' + esc(b.pengirim) + ')' : '');
+    if (Array.isArray(r.gabung) && r.gabung.length) {
+      const tot = r.gabung.reduce((a: number, x: Any) => a + Number(x.v || 0), 0), sel = Number(b.nominal || 0) - tot;
+      h += '\n\n📎 <b>' + r.gabung.length + ' nota digabung ke transfer ini:</b>' + r.gabung.map((x: Any) => '\n• ' + esc(x.k || 'nota') + ' · ' + rp(x.v)).join('') +
+        '\n= ' + rp(tot) + (sel > 0 ? ' + biaya transfer ' + rp(sel) : '') + ' ✅ <i>pas dengan transfer</i>';
+    }
     if (r.belum_bayar) h += '\n\n⚠️ <i>Sepertinya ini tagihan yang belum dibayar. Catat setelah dibayar.</i>';
     if (r.bukti === false) h += '\n\n⚠️ <i>Sepertinya bukan bukti bayar. Kalau benar, tekan ❌ Bukan.</i>';
     if (r.rencana && r.rencana.calon && r.rencana.jenis === 'p') h += '\n\n🛒 <b>Pesanan Purchasing mana yang dibayar?</b>' +
@@ -276,6 +285,10 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
       ' (' + esc(r.kandidat.tr.join(', ')) + ')' + (r.kandidat.beda ? ', selisih ' + rp(Math.abs(r.kandidat.beda)) : '') + '\n<i>Sama? Tekan 📎 Sudah tercatat. Beda? Tekan ✅ Catat.</i>';
     if (b.status === 'tunggu') h += '\n\n⏳ <i>Belanja ini belum cocok dengan pesanan Purchasing. Bukan dari pengajuan? Tekan ✅ Catat.</i>';
     if (b.catatan) h += '\n\n<i>' + esc(b.catatan) + '</i>';
+    // 19 Des 2026: satu langkah yang jelas di akhir kartu (dulu pengirim sering bingung harus menekan apa)
+    if (!r.rencana && !r.kandidat && b.status !== 'tunggu' && !String(b.catatan || '').startsWith('💬'))
+      h += '\n\n👉 <b>' + (b.akun ? 'Cek ringkasan di atas. Sudah benar? Tekan ✅ Catat.' : 'Pilih rekening yang dipakai membayar.') + '</b>' +
+        (b.akun ? '\n<i>Ada yang salah? Tekan ✏️ Ubah, 🏷️ Kategori, atau 🏦 Akun.</i>' : '');
     const id = b.id;
     let rows: Any[];
     const atas = r.kandidat ? [[{ text: '📎 Sudah tercatat', callback_data: 'b|' + id + '|s' }]] : [];
@@ -670,13 +683,45 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     for (const lid of L) await sb.rpc('bb_tempel', { p_id: Number(lid), p_nos: N });
   }
   function noDari(acc: Any): string[] { return String(acc || '').split(',').map((x) => x.trim()).filter(Boolean); }
+  // 19 Des 2026: beberapa nota / invoice dibayar dengan SATU transfer (mis. 2 nota dari toko yang sama, dikirim sekaligus).
+  // Cari kombinasi 2-6 nota yang belum dicatat & belum tergabung (pengirim sama, maks 30 menit) yang jumlahnya pas dengan transfer.
+  // Nota dari album yang sama diutamakan; kalau beberapa kombinasi sama pas, yang selisihnya paling kecil.
+  async function notaBanyak(id: number, uid: string, nominal: number, album: string): Promise<Any[] | null> {
+    const q = await sb.from('bb_bukti').select('*').eq('uid', uid).neq('id', id).gte('waktu', new Date(Date.now() - 30 * 60e3).toISOString())
+      .in('status', ['usul', 'tunggu']).gt('nominal', 0).lt('nominal', nominal).order('id').limit(10);
+    const L = (q.data || []).filter((x: Any) => x.baca && !x.acc_no && !x.baca.lampiran_untuk && !x.baca.pindah && adalahInvoice(x.baca) && !adalahTransfer(x.baca));
+    let best: Any[] | null = null, bestSkor = -1, bestD = Infinity;
+    const pick: Any[] = [];
+    const rec = (i: number, sum: number) => {
+      if (pick.length >= 2 && nominalPas(nominal, sum)) {
+        const skor = album ? pick.filter((x) => x.baca.album === album).length : 0, d = Math.abs(nominal - sum);
+        if (skor > bestSkor || (skor === bestSkor && d < bestD)) { best = pick.slice(); bestSkor = skor; bestD = d; }
+      }
+      if (pick.length === 6) return;
+      for (let k = i; k < L.length; k++) {
+        const v = Number(L[k].nominal);
+        if (sum + v > nominal + 10000) continue;
+        pick.push(L[k]); rec(k + 1, sum + v); pick.pop();
+      }
+    };
+    rec(0, 0);
+    return best;
+  }
 
   // ---------- proses satu bukti ----------
   async function proses(m: Any) {
     const chat = m.chat, dari = m.from || {}, uid = String(dari.id);
     const nama = (await anggota(uid)) || t([dari.first_name, dari.last_name].join(' '), 40) || 'Anggota';
     const terdaftar = !!(await anggota(uid));
-    const teks = t(m.caption || m.text || '', 300);
+    let teks = t(m.caption || m.text || '', 300);
+    // 19 Des 2026: album (beberapa foto sekaligus) -> caption hanya ada di foto pertama; foto berikutnya memakai caption album itu.
+    const album = m.media_group_id ? String(m.media_group_id) : '';
+    let captionAlbum = false;
+    if (album && !teks) {
+      const sa = await sb.from('bb_bukti').select('caption').eq('uid', uid).contains('baca', { album }).not('caption', 'is', null).order('id').limit(1);
+      const c = (sa.data || [])[0];
+      if (c && c.caption) { teks = t(c.caption, 300); captionAlbum = true; }
+    }
     let fileId = '', mime = '', jenis = 'teks';
     if (m.photo && m.photo.length) { fileId = m.photo[m.photo.length - 1].file_id; mime = 'image/jpeg'; jenis = 'foto'; }
     else if (m.document) {
@@ -686,7 +731,8 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
       if (Number(m.document.file_size) > 8 * 1024 * 1024) return api('sendMessage', { chat_id: chat.id, reply_to_message_id: m.message_id, text: '⚠️ File terlalu besar (maks 8 MB). Kirim sebagai foto.' });
     }
     const tglPesan = hariWita(Number(m.date) * 1000);
-    const ins = await sb.from('bb_bukti').insert({ chat: String(chat.id), msg: m.message_id, uid, pengirim: nama, file_id: fileId || null, file_jenis: jenis, caption: teks || null, status: 'baru' }).select('id').single();
+    const ins = await sb.from('bb_bukti').insert({ chat: String(chat.id), msg: m.message_id, uid, pengirim: nama, file_id: fileId || null, file_jenis: jenis,
+      caption: captionAlbum ? null : (teks || null), status: 'baru', baca: album ? { album } : null }).select('id').single();
     if (ins.error) { console.error('bb insert', ins.error); return; }
     const id = ins.data.id;
     const tunggu = await api('sendMessage', { chat_id: chat.id, reply_to_message_id: m.message_id, text: '⏳ Membaca bukti…' + (terdaftar ? '' : '\n<i>Ketik /saya NAMA sekali (Junior / Mike / Viory / Daffa / Ronny / Iqbal) supaya Admin Accounting mengenali kamu.</i>'), parse_mode: 'HTML' });
@@ -711,7 +757,8 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     }
     const items = await barangSistem(tglPesan);
     const belum = (await sb.rpc('bb_belum_bayar')).data || { p: [], o: [] };
-    const r = await baca({ data, mime, teks, tglPesan, daftar: items, padanan: await padananUntuk(items), belum });
+    const r = await baca({ data, mime, teks, tglPesan, daftar: items, padanan: await padananUntuk(items), belum, album: !!album });
+    if (album && r && !r.galat) r.album = album;
     if (r.galat) {
       const p = r.galat === 'kunci' ? '⚠️ Admin Accounting belum bisa membaca bukti: kunci AI belum dipasang di server. Bukti tersimpan, nanti dibaca ulang.' : (m.ulang ? '⚠️ Bukti tetap belum terbaca setelah dibaca ulang. Kirim ulang fotonya (lebih jelas / dipotong), atau tulis nominal + keterangannya sebagai teks.'
         : '⚠️ Bukti belum terbaca (' + esc(r.pesan || 'AI') + '). Admin Accounting akan membaca ulang otomatis dalam 1 jam, atau kirim ulang sekarang.');
@@ -812,6 +859,35 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
           if (!kini || kini.status === 'sama' || (kini.baca && kini.baca.lampiran_untuk)) return;   // sudah digabung oleh bukti transfer
         }
         b = (await sb.from('bb_bukti').select('*').eq('id', id).single()).data || b;
+        if (b.status === 'usul' && !b.akun) {
+          b = await ubah(id, { catatan: '💬 Ini nota / invoice. Kalau bukti transfernya dikirim menyusul, nota otomatis digabung. Kalau dibayar tunai atau tanpa transfer, pilih rekening di bawah.' });
+          await tampil(b);
+        }
+      }
+      if (!sib && !inv && adalahTransfer(r)) {
+        const banyak = await notaBanyak(id, uid, nominal, album);
+        if (banyak) {
+          const invNom = banyak.reduce((a: number, x: Any) => a + Number(x.nominal), 0);
+          for (const x of banyak) {
+            const xb = await ubah(x.id, { status: 'sama', catatan: 'Nota untuk bukti transfer #' + id, baca: { ...x.baca, lampiran_untuk: id } });
+            await tampil(xb, '📎 <b>Nota dari ' + esc(x.pengirim) + '</b> · ' + rp(x.nominal) + (x.baca.penerima ? ' · ' + esc(t(x.baca.penerima, 50)) : '') +
+              '\nDigabung dengan bukti transfer ' + rp(nominal) + ' (' + banyak.length + ' nota). Tidak dicatat terpisah — lanjutkan dari kartu bukti transfer.');
+          }
+          r.lampiran = banyak.map((x: Any) => x.id);
+          r.barang = banyak.flatMap((x: Any) => x.baca.barang || []).slice(0, 20);
+          r.sistem = banyak.flatMap((x: Any) => x.baca.sistem || []);
+          r.gabung = banyak.map((x: Any) => ({ id: x.id, v: Number(x.nominal), k: t(x.baca.ringkasan || x.keterangan || '', 70) }));
+          // kategori dari nota (nilai terbesar), kalau bukti transfer tidak menyebut keperluan
+          const hit: Record<string, number> = {};
+          banyak.forEach((x: Any) => { if (KATEGORI.indexOf(String(x.kategori)) > -1 && x.kategori !== 'Biaya lain-lain') hit[x.kategori] = (hit[x.kategori] || 0) + Number(x.nominal); });
+          const katN = Object.keys(hit).sort((a, c) => hit[c] - hit[a])[0];
+          if (katN && kategori === 'Biaya lain-lain') kategori = katN;
+          const pen = t(banyak[0].baca.penerima || '', 60), penTf = t(r.penerima || '', 60);
+          const ketN = t((pen ? pen + ': ' : '') + banyak.map((x: Any) => t(x.baca.ringkasan || x.keterangan || 'nota', 60) + ' ' + rp(x.nominal)).join(' + ') +
+            (nominal - invNom > 0 ? ' + biaya transfer ' + rp(nominal - invNom) : '') +
+            (penTf && pen.toLowerCase().indexOf(penTf.toLowerCase().split(' ')[0]) === -1 ? ' (transfer ke ' + penTf + ')' : ''), 150);
+          b = await ubah(id, { baca: r, kategori, keterangan: ketN });
+        }
       }
     }
     // pindah dana antar akun Moscow (PT -> Belanja, Belanja -> ShopeePay / Kas): dicatat sebagai Pindah, bukan pengeluaran
@@ -1326,6 +1402,7 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     for (const b of (r.data || []).filter((x: Any) => /kunci AI|membaca ulang otomatis/.test(String(x.catatan || ''))).slice(0, 10)) {
       await sb.from('bb_bukti').delete().eq('id', b.id);
       await proses({ ulang: true, chat: { id: b.chat }, from: { id: b.uid, first_name: b.pengirim }, message_id: b.msg, date: Math.floor(new Date(b.waktu).getTime() / 1000),
+        media_group_id: b.baca && b.baca.album ? b.baca.album : undefined,
         caption: b.caption, text: b.file_id ? '' : b.caption, photo: b.file_jenis === 'foto' && b.file_id ? [{ file_id: b.file_id }] : undefined,
         document: b.file_jenis === 'pdf' && b.file_id ? { file_id: b.file_id, mime_type: 'application/pdf' } : undefined });
       if (b.robot_msg) await api('deleteMessage', { chat_id: b.chat, message_id: b.robot_msg });
