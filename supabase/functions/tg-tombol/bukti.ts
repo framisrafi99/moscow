@@ -715,6 +715,83 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     return best;
   }
 
+  // 21 Des 2026: SATU nota / kuitansi dibayar dengan BEBERAPA transfer (mis. DP lalu pelunasan sewa, kuitansi Rp55 jt = Rp5 jt + Rp50 jt).
+  // Tanpa ini kuitansinya tampil sebagai pembayaran baru dan bisa tercatat dobel.
+  const GELAR: Record<string, string> = { ib: 'ida bagus', ia: 'ida ayu', gst: 'gusti', md: 'made', kt: 'ketut', wy: 'wayan', nym: 'nyoman', gd: 'gede', kd: 'kadek', km: 'komang', ngh: 'nengah' };
+  const RE_BUANG = /^(pt|cv|ud|tb|toko|bpk|bapak|pak|ibu|bu|sdr|sdri|se|sh|st|mm|ip|rek|rekening|bank|bca|bri|bni|mandiri|danamon|bsi|ni|an)$/;
+  // gelar & nama urutan lahir tidak membedakan orang ("Ida Bagus Tirtha" vs "Ida Bagus Putra" = dua orang)
+  const RE_UMUM = /^(ida|bagus|ayu|gusti|made|ketut|wayan|nyoman|gede|kadek|komang|nengah|putu|ngurah|anak|agung|dewa|desak|cokorda|luh|muhammad|mohammad|moh|ahmad|abdul|siti|nur)$/;
+  function tokenNama(v: Any): string[] {
+    const out: string[] = [];
+    String(v || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean)
+      .forEach((w) => (GELAR[w] || w).split(' ').forEach((x) => { if (x.length >= 2 && !RE_BUANG.test(x)) out.push(x); }));
+    return out;
+  }
+  // nama sama walau disingkat (IB = Ida Bagus) atau terpotong oleh bank ("TIRTHA SUB" = "Tirtha Subhana")
+  function namaMirip(a: Any, b: Any): boolean {
+    const A = tokenNama(a).filter((x) => !RE_UMUM.test(x)), B = tokenNama(b).filter((x) => !RE_UMUM.test(x));
+    if (!A.length || !B.length) return false;
+    const pakai: Record<number, boolean> = {}; let n = 0, panjang = 0;
+    A.forEach((x) => {
+      const i = B.findIndex((y, j) => !pakai[j] && (x === y || (Math.min(x.length, y.length) >= 3 && (x.startsWith(y) || y.startsWith(x)))));
+      if (i > -1) { pakai[i] = true; n++; panjang = Math.max(panjang, Math.min(x.length, B[i].length)); }
+    });
+    return n >= 2 || (n === 1 && Math.min(A.length, B.length) === 1 && panjang >= 5);
+  }
+  // Cari 2-4 bukti transfer ke penerima yang sama (45 hari terakhir, sudah dicatat atau belum) yang jumlahnya sama dengan nota ini.
+  async function cicilan(id: number, uid: string, nominal: number, penerima: string): Promise<Any[] | null> {
+    const q = await sb.from('bb_bukti').select('*').neq('id', id).gte('waktu', new Date(Date.now() - 45 * 864e5).toISOString())
+      .in('status', ['usul', 'tunggu', 'dicatat']).gt('nominal', 0).lt('nominal', nominal).order('id', { ascending: false }).limit(80);
+    const baru = Date.now() - 30 * 60e3, adaNama = tokenNama(penerima).length > 0;
+    let L = (q.data || []).filter((x: Any) => x.baca && adalahTransfer(x.baca) && x.baca.arah !== 'masuk' && !x.baca.pindah && !x.baca.pj && !x.baca.lampiran_untuk &&
+      !(Array.isArray(x.baca.lampiran) && x.baca.lampiran.length) &&
+      (x.status === 'dicatat' ? !!x.acc_no && namaMirip(penerima, x.baca.penerima)
+        : namaMirip(penerima, x.baca.penerima) || (!adaNama && String(x.uid) === String(uid) && new Date(x.waktu).getTime() >= baru)));
+    // yang sudah dicatat harus masih aktif di accounting
+    const nos = L.filter((x: Any) => x.status === 'dicatat').flatMap((x: Any) => noDari(x.acc_no));
+    if (nos.length) {
+      const a = await sb.from('acc_log').select('no,status').in('no', nos);
+      const batal: Record<string, boolean> = {};
+      (a.data || []).forEach((y: Any) => { if (String(y.status || 'Aktif') === 'Batal') batal[String(y.no).trim()] = true; });
+      L = L.filter((x: Any) => x.status !== 'dicatat' || !noDari(x.acc_no).some((n) => batal[n]));
+    }
+    L = L.slice(0, 14);
+    let best: Any[] | null = null, bestD = Infinity;
+    const pick: Any[] = [];
+    const rec = (i: number, sum: number) => {
+      if (pick.length >= 2 && Math.abs(sum - nominal) <= 10000 && Math.abs(sum - nominal) < bestD) { best = pick.slice(); bestD = Math.abs(sum - nominal); }
+      if (pick.length === 4) return;
+      for (let k = i; k < L.length; k++) { const v = Number(L[k].nominal); if (sum + v > nominal + 10000) continue; pick.push(L[k]); rec(k + 1, sum + v); pick.pop(); }
+    };
+    rec(0, 0);
+    return best;
+  }
+  // true = nota sudah ditangani (ditanyakan / dijadikan lampiran), alur biasa tidak dilanjutkan
+  async function gabungCicilan(b: Any, r: Any, id: number, uid: string, nominal: number): Promise<boolean> {
+    const tf = await cicilan(id, uid, nominal, String((r && r.penerima) || ''));
+    if (!tf) return false;
+    tf.sort((x: Any, y: Any) => Number(x.id) - Number(y.id));
+    const sudah = tf.filter((x: Any) => x.status === 'dicatat'), belum = tf.filter((x: Any) => x.status !== 'dicatat');
+    const sum = tf.reduce((a: number, x: Any) => a + Number(x.nominal), 0);
+    const garis = (x: Any) => tglId(x.tanggal) + ' · ' + (x.akun || '-') + ' · ' + rp(x.nominal) + ' · ' + (x.acc_no ? x.acc_no : 'belum dicatat');
+    if (!belum.length) {
+      // semua pembayarannya sudah tercatat: tanyakan, jangan tempel sendiri
+      const kd = { acc: true, tr: sudah.flatMap((x: Any) => noDari(x.acc_no)), sum, beda: sum - nominal, pasang: [],
+        alasan: 'gabungan ' + tf.length + ' pembayaran ke penerima yang sama', n: sudah.map(garis) };
+      const nb = await ubah(id, { baca: { ...r, kandidat: kd } });
+      await tampil(nb);
+      return true;
+    }
+    // sebagian / semua transfernya belum dicatat: nota jadi lampiran, yang dicatat tetap bukti transfernya
+    for (const x of belum) await ubah(x.id, { baca: { ...x.baca, lampiran: [...(Array.isArray(x.baca.lampiran) ? x.baca.lampiran : []), id] } });
+    if (sudah.length) await sb.rpc('bb_tempel', { p_id: id, p_nos: sudah.flatMap((x: Any) => noDari(x.acc_no)) });
+    const nb = await ubah(id, { status: sudah.length ? 'cocok' : 'sama', catatan: 'Nota untuk bukti transfer ' + tf.map((x: Any) => '#' + x.id).join(', '),
+      baca: { ...r, lampiran_untuk: belum[0].id, gabung_tf: tf.map((x: Any) => x.id) } });
+    await tampil(nb, '📎 <b>Nota / kuitansi dari ' + esc(b.pengirim) + '</b> · ' + rp(nominal) + '\nSama dengan ' + tf.length + ' pembayaran:' +
+      tf.map((x: Any) => '\n• ' + esc(garis(x))).join('') + '\n= ' + rp(sum) + '\n<i>Nota ini tidak dicatat terpisah, hanya dilampirkan. Catat dari kartu bukti transfernya.</i>');
+    return true;
+  }
+
   // ---------- proses satu bukti ----------
   async function proses(m: Any) {
     const chat = m.chat, dari = m.from || {}, uid = String(dari.id);
@@ -864,6 +941,7 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
         b = await ubah(id, { baca: r, kategori: katInv, keterangan: t(ketGabung(sib.baca, r, nama, nominal, Number(sib.nominal)).replace(/ \[Telegram: [^\]]*\]$/, ''), 150),
           catatan: (b.catatan ? b.catatan + ' ' : '') + '📎 Invoice terlampir (bukti #' + sib.id + ').' });
       } else if (inv) {
+        if (await gabungCicilan(b, r, id, uid, nominal)) return;
         // 10 Nov 2026: invoice yang datang lebih dulu jangan langsung memunculkan pertanyaan: tunggu bukti transfernya (maks ±45 detik).
         // 19 Des 2026: menunggunya di latar (lihat tungguInv di bawah), supaya foto berikutnya dalam kiriman yang sama langsung dibaca.
         await tampil(b, '📎 <b>Invoice dari ' + esc(nama) + '</b> · ' + rp(nominal) + '\n⏳ Menunggu bukti transfernya, nanti digabung jadi satu catatan.');
@@ -1009,6 +1087,7 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
         const kini = (await sb.from('bb_bukti').select('*').eq('id', id).single()).data;
         if (!kini || kini.status !== 'usul' || (kini.baca && kini.baca.lampiran_untuk)) return;
         b = kini;
+        if (await gabungCicilan(b, r, id, uid, nominal)) return;
         if (!b.akun) b = await ubah(id, { catatan: '💬 Ini nota / invoice. Kalau bukti transfernya dikirim menyusul, nota otomatis digabung. Kalau dibayar tunai atau tanpa transfer, pilih rekening di bawah.' });
         await lanjutkan();
       })().catch((e) => console.error('bb tunggu invoice', e));
