@@ -81,6 +81,7 @@
     var rusak = R['Barang rusak'], laba = T.jv - T.jh;
     var cat = [];
     cat.push('Barang keluar dihitung dari pesanan toko Official yang sudah dikirim (tidak termasuk batal), dikurangi jumlah retur di file pesanan.');
+    cat.push('Angka per bulan memakai tanggal barang dikirim. Report konsultan pajak memakai tanggal pesanan, jadi angka per bulannya bisa sedikit berbeda.');
     cat.push('Laba kotor = nilai jual dikurangi HPP. Belum dikurangi potongan marketplace, iklan, ongkir, dan biaya lain.');
     cat.push('HPP memakai angka master per ' + tgl(String(d.hpp_per || '').slice(0, 10)) + ', bukan HPP saat barang terjual.');
     if (T.tq) cat.push(angka(T.tq) + ' pcs terjual senilai ' + rp(T.tv) + ' belum punya HPP atau belum dipadankan ke kode barang, jadi HPP dan laba kotor belum memuatnya.');
@@ -176,12 +177,13 @@
     var q = (S.cari[id] || '').trim().toLowerCase();
     var L = q ? tb.baris.filter(function (r) { return r.join(' ').toLowerCase().indexOf(q) !== -1; }) : tb.baris;
     var tampil = tb.batas && !q && !S.semua[id] ? L.slice(0, tb.batas) : L, tot = totalBaris(tb);
+    if (tot && tampil.length < tb.baris.length) tot = tot.map(function (v) { return v === 'Total' ? 'Total semua ' + angka(tb.baris.length) + ' baris' : v; });
     var h = '<div class="kt"><h3>' + esc(tb.judul) + (tb.lipat || tb.batas ? '<small>' + angka(n) + ' baris</small>' : '') + '</h3>' + (tb.ket ? '<p class="ket">' + esc(tb.ket) + '</p>' : '');
     if (!n) return h + '<p class="ksg2">Tidak ada data pada periode ini.</p></div>';
     if (tb.cari) h += '<input class="cr" data-bkq="' + id + '" placeholder="Cari di tabel ini" value="' + esc(S.cari[id] || '') + '">';
     h += '<div class="gs"><table><tr>' + tb.kol.map(function (k) { return '<th' + (numerik(k[1]) ? ' class="r"' : '') + '>' + esc(k[0]) + '</th>'; }).join('') + '</tr>' +
       tampil.map(function (r) {
-        return '<tr>' + tb.kol.map(function (k, j) { var t = k[1], v = r[j]; return '<td' + (numerik(t) ? ' class="r' + (n0(v) < 0 ? ' min' : '') + '"' : '') + '>' + esc(selTeks(v, t)) + '</td>'; }).join('') + '</tr>';
+        return '<tr>' + tb.kol.map(function (k, j) { var t = k[1], v = r[j]; return '<td' + (numerik(t) ? ' class="r' + (n0(v) < 0 ? ' min' : '') + '"' : (t === 'd' || t === 'b') ? ' style="white-space:nowrap"' : '') + '>' + esc(selTeks(v, t)) + '</td>'; }).join('') + '</tr>';
       }).join('') +
       (tot && !q ? '<tr class="tot">' + tb.kol.map(function (k, j) { return '<td' + (numerik(k[1]) ? ' class="r"' : '') + '>' + (tot[j] == null ? '' : esc(typeof tot[j] === 'string' ? tot[j] : selTeks(tot[j], k[1]))) + '</td>'; }).join('') + '</tr>' : '') +
       '</table></div>';
@@ -319,6 +321,10 @@
       tb.kol.forEach(function (k, j) { if (numerik(k[1])) cs[j] = { halign: 'right' }; });
       var body = tb.baris.map(function (r) { return tb.kol.map(function (k, j) { return selTeks(r[j], k[1]); }); });
       if (tot) body.push(tot.map(function (v, j) { return v == null ? '' : (typeof v === 'string' ? v : selTeks(v, tb.kol[j][1])); }));
+      // kolom angka cukup lebar supaya rupiah tidak terpotong ke baris baru
+      doc.setFontSize(8); doc.setFont('helvetica', 'bold');
+      tb.kol.forEach(function (k, j) { if (!numerik(k[1])) return; var m = 0; body.forEach(function (r) { var w = doc.getTextWidth(String(r[j] || '')); if (w > m) m = w; }); cs[j].minCellWidth = m + 3.6; });
+      doc.setFont('helvetica', 'normal');
       doc.autoTable(Object.assign({}, gaya, { startY: y + 1, head: [tb.kol.map(function (k) { return k[0]; })], body: body, columnStyles: cs,
         didParseCell: function (c) {
           if (c.section === 'head' && numerik(tb.kol[c.column.index][1])) c.cell.styles.halign = 'right';

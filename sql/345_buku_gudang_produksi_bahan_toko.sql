@@ -9,15 +9,15 @@
 create or replace function public._buku_kat(p_alasan text, p_tgl date)
 returns text language sql immutable set search_path to 'public' as $function$
   select case
-    when (p_tgl <= date '2026-10-31' and p_alasan ~* '^\s*so\M') or p_alasan ~* '(stock|stok) awal|september belum terhitung|^\s*october per tgl|stock masuk bulan' then 'Penetapan stok awal'
+    when (p_tgl <= date '2026-10-31' and p_alasan ~* '^\s*so\M') or p_alasan ~* '(stock|stok) awa[lk]|september belum terhitung|^\s*october per tgl|stock masuk bulan' then 'Penetapan stok awal'
     when p_alasan ~* 'rusak' then 'Barang rusak'
     when p_alasan ~* 'hilang' then 'Barang hilang'
     when p_alasan ~* 'sampel|promosi' then 'Sampel / promosi'
     when p_alasan ~* 'retur' then 'Retur dari pelanggan'
-    when p_alasan ~* 'susulan|re-?stock|pembelanjaan|pembelian|barang baru|barang order|salah beli' then 'Barang masuk di luar catatan'
-    when p_alasan ~* 'salah|miss' then 'Salah input / salah hitung'
+    when p_alasan ~* 'susulan|re-?stock|pembelanjaan|pembelian|barang baru|baru datang|barang order|salah beli' then 'Barang masuk di luar catatan'
+    when p_alasan ~* 'salah|miss|err?or' then 'Salah input / salah hitung'
     when p_alasan ~* 'ditemukan|terselip' then 'Barang ditemukan'
-    when p_alasan ~* 'hitung|opname|opnime|sisa stock|sisa stok|selisih|akhir bulan' then 'Selisih hitung stok'
+    when p_alasan ~* 'hitung|opname|opnime|sisa stock|sisa stok|stock sekarang|stok sekarang|selisih|akhir bulan|kalibrasi' then 'Selisih hitung stok'
     else 'Lainnya' end;
 $function$;
 
@@ -391,7 +391,7 @@ begin
           public._buku_kpi_selisih(sum(sh), sum(lh))) from pt),
       'tabel', json_build_array(
         json_build_object('judul', 'Per toko', 'ket', 'Laba kotor = nilai jual dikurangi HPP. Belum dikurangi potongan marketplace dan bagian toko consignment.',
-          'kol', json '[["Toko","t"],["Kiriman (pcs)","N"],["Nilai HPP kiriman","R"],["Terjual (pcs)","N"],["Nilai jual","R"],["HPP terjual","R"],["Laba kotor","R"],["Retur (pcs)","N"],["Selisih kurang hitung stok (pcs)","N"],["Nilai selisih kurang","R"],["Nilai selisih lebih","R"],["Biaya toko","R"]]',
+          'kol', json '[["Toko","t"],["Kiriman (pcs)","N"],["Nilai HPP kiriman","R"],["Terjual (pcs)","N"],["Nilai jual","R"],["HPP terjual","R"],["Laba kotor","R"],["Retur (pcs)","N"],["Selisih kurang (pcs)","N"],["Nilai selisih kurang","R"],["Nilai selisih lebih","R"],["Biaya toko","R"]]',
           'baris', (select json_agg(json_build_array(toko, kq, round(kh), jq, round(jv), round(jh), round(jv - jh), rq, sq, round(sh), round(lh), round(bv)) order by toko) from pt)),
         json_build_object('judul', 'Per bulan per toko',
           'kol', json '[["Bulan","b"],["Toko","t"],["Kiriman (pcs)","N"],["Terjual (pcs)","N"],["Nilai jual","R"],["HPP terjual","R"],["Laba kotor","R"],["Retur (pcs)","N"]]',
