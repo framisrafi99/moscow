@@ -80,13 +80,27 @@ Deno.serve(async (req) => {
     return json({ ok: true, hasil, baris, sisa: tugas });
   }
 
+  // 22 Des 2026: salin + buang salinan lama dalam satu panggilan sudah melewati batas 150 detik (504), jadi dipecah lewat jadwal:
+  // {bagian: 1} dan {bagian: 2} = separuh tabel masing-masing (menurut urutan nama, supaya pembagiannya tetap),
+  // {bagian: 'buang'} = hanya membuang salinan lebih dari 30 hari. Tanpa bagian = semua tabel, tanpa membuang.
+  const bagianKe = (body as { bagian?: unknown }).bagian;
+  if (bagianKe === 'buang') {
+    const m = Date.now();
+    let b: unknown = null, okB = true;
+    try { b = await buangLama(); } catch (e) { okB = false; b = 'gagal: ' + String((e as Error)?.message || e); }
+    const detik = (Date.now() - m) / 1000;
+    await sb.from('robot_log').insert({ jenis: 'cadangan-buang', detik, hasil: { buang: b } });
+    return json({ ok: okB, buang: b, detik }, okB ? 200 : 500);
+  }
+
   // Panggilan induk: 2 pekerja, masing-masing membawa sebagian tabel dan memanggil ulang sampai habis.
   // 24 Nov 2026: dulu 3 pekerja dan berhenti sesudah 4 kali gagal beruntun (server penuh, 546), sehingga tiap malam
   // 8–44 dari 127 tabel tertinggal. Sekarang menunggu makin lama tiap gagal, sampai 10 kali, lalu ada putaran kedua.
   const mulai = Date.now(), hari = hariWita(), BATAS = 140000; // di bawah batas waktu robot (150 detik)
   const d = await sb.rpc('cadang_daftar');
   if (d.error) return json({ ok: false, pesan: d.error.message }, 500);
-  const semua = (d.data as { t: string; n: number }[]).sort((a, b) => b.n - a.n);
+  const semua = (d.data as { t: string; n: number }[]).sort((a, b) => (a.t < b.t ? -1 : 1))
+    .filter((_x, i) => (bagianKe === 1 || bagianKe === 2 ? i % 2 === bagianKe - 1 : true)).sort((a, b) => b.n - a.n);
   const hasil: Record<string, string> = {};
   let baris = 0, coba = 0;
   const tidur = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
@@ -118,10 +132,8 @@ Deno.serve(async (req) => {
   const ulang = Object.keys(hasil).filter((t) => !hasil[t].startsWith('ok')).map((t) => ({ t, dari: 0 }));
   const putaran2 = ulang.length;
   if (ulang.length) await kerja(ulang);
-  let buang: unknown = null;
-  try { buang = await buangLama(); } catch (e) { buang = 'gagal: ' + String((e as Error)?.message || e); }
   const gagal = Object.keys(hasil).filter((t) => !hasil[t].startsWith('ok'));
-  const ringkas = { hari, tabel: Object.keys(hasil).length, baris, gagal: gagal.map((t) => t + ' ' + hasil[t]), putaran2, coba, buang, detik: (Date.now() - mulai) / 1000 };
+  const ringkas = { hari, bagian: bagianKe ?? 'semua', tabel: Object.keys(hasil).length, baris, gagal: gagal.map((t) => t + ' ' + hasil[t]), putaran2, coba, detik: (Date.now() - mulai) / 1000 };
   await sb.from('robot_log').insert({ jenis: 'cadangan', detik: ringkas.detik, hasil: ringkas });
   // Masih ada yang tertinggal: beri tahu grup lewat Admin Accounting supaya tidak diam-diam.
   if (gagal.length) {
