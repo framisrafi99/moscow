@@ -7,10 +7,12 @@
 (function () {
   'use strict';
   var DAFTAR = {
-    stok: ['Hasil hitung fisik (stok opname)', 'Salah input sebelumnya', 'Barang rusak / tumpah / kedaluwarsa',
-      'Dipakai di luar produksi (sampel, kantor)', 'Barang masuk yang belum tercatat'],
-    toko: ['Hasil hitung stok', 'Salah input penjualan sebelumnya', 'Barang rusak', 'Barang hilang',
-      'Barang masuk yang belum tercatat']
+    // 21 Des 2026: "hasil hitung" saja tidak menjelaskan penyebabnya, jadi laporan pembukuan tidak bisa membedakan rusak, hilang,
+    // dan salah catat. Pilihan diperjelas: penyebab yang diketahui dipilih langsung; kalau belum tahu, ditulis terang "belum diketahui".
+    stok: ['Barang rusak / tumpah / kedaluwarsa', 'Barang hilang', 'Salah input sebelumnya', 'Dipakai di luar produksi (sampel, kantor)',
+      'Barang masuk yang belum tercatat', 'Barang keluar yang belum tercatat', 'Hasil hitung fisik: penyebab belum diketahui'],
+    toko: ['Barang rusak', 'Barang hilang', 'Penjualan yang belum dicatat', 'Salah input penjualan sebelumnya',
+      'Barang masuk yang belum tercatat', 'Hasil hitung stok: penyebab belum diketahui']
   };
   var LAIN = 'Lainnya (tulis sendiri)';
 
@@ -42,6 +44,10 @@
     el.type = 'hidden';
     el.parentNode.insertBefore(sel, el);
     el.parentNode.insertBefore(lain, el.nextSibling);
+    var bantu = dok.createElement('div');
+    bantu.style.cssText = 'font-size:12px;color:#6b7380;margin-top:4px;line-height:1.4';
+    bantu.textContent = 'Pilih penyebab yang sebenarnya. Kalau penyebabnya berbeda untuk tiap barang, kirim terpisah per alasan.';
+    el.parentNode.insertBefore(bantu, lain.nextSibling);
     // Kalau kode form mengosongkan kotak (sesudah simpan), pilihan ikut kembali kosong.
     var awas = setInterval(function () {
       if (!dok.contains(el)) { clearInterval(awas); return; }
