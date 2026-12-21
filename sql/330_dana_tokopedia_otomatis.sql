@@ -134,7 +134,7 @@ begin
         when 'baca_dana' then 'Tarik dana cair kembali normal'$a$);
   d := replace(d, $a$when 'baca_retur' then 'Tarik data retur gagal'$a$, $a$when 'baca_retur' then 'Tarik data retur gagal'
       when 'baca_dana' then 'Tarik dana cair gagal'$a$);
-  d := replace(d, $a$when 'baca_retur' then 'Data retur di Beranda tertunda.$a$, $a$when 'baca_dana' then 'Data dana cair Tokopedia tertunda. Sistem akan mencoba lagi sesuai jadwal. Penjualan tidak terpengaruh.'
+  d := replace(d, $a$when 'baca_retur' then 'Data retur di Beranda tertunda.$a$, $a$when 'baca_dana' then 'Data dana cair dari marketplace ini tertunda. Sistem akan mencoba lagi sesuai jadwal. Penjualan tidak terpengaruh.'
       when 'baca_retur' then 'Data retur di Beranda tertunda.$a$);
   if (length(d) - length(replace(d, 'baca_dana', ''))) / length('baca_dana') <> 5 then raise exception 'tambalan _mp_api_log_tg tidak lengkap'; end if;
   execute d;
