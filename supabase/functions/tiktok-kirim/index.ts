@@ -1,4 +1,4 @@
-// tiktok-kirim: BACA keterangan kirim pesanan TikTok Shop (Tokopedia): COD atau bukan, cara bayar, provinsi, kota, ekspedisi.
+// tiktok-kirim: BACA keterangan kirim pesanan TikTok Shop (Tokopedia): COD atau bukan, cara bayar, provinsi, kota, ekspedisi, nomor resi.
 //   ?kirim=<kunci>                                   -> pesanan yang berubah 72 jam terakhir (dipakai jadwal)
 //   ?kirim=<kunci>&dari=YYYY-MM-DD&sampai=YYYY-MM-DD -> pesanan yang dibuat pada rentang itu (WITA)
 // Hanya memanggil orders/search (POST karena aturan TikTok, tidak mengubah apa pun).
@@ -96,6 +96,8 @@ Deno.serve(async (req: Request) => {
           provinsi: lv("L1"), kota: lv("L2"),
           ekspedisi: o.shipping_provider ? String(o.shipping_provider).slice(0, 80) : null,
           layanan: o.delivery_option_name ? String(o.delivery_option_name).slice(0, 80) : null,
+          // 22 Des 2026: nomor resi, untuk scan cek kirim di Kantor Packing.
+          resi: o.tracking_number ? String(o.tracking_number).slice(0, 60) : null,
           ditarik: new Date().toISOString(),
         };
       });
