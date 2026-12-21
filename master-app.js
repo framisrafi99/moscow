@@ -21,7 +21,7 @@
     menu: [
       { k: 'beranda', nm: 'Beranda' }, { k: 'setuju', nm: 'Persetujuan' },
       { k: 'produksi', nm: 'Produksi' }, { k: 'gudang', nm: 'Gudang Utama', pendek: 'Gudang' }, { k: 'purch', nm: 'Purchasing' },
-      { k: 'jual', nm: 'Penjualan' }, { k: 'upload', nm: 'Upload laporan', ik: 'nota' }, { k: 'uang', nm: 'Accounting' }, { k: 'laporan', nm: 'Report konsultan pajak', ik: 'laporan' }, { k: 'buku', nm: 'Pembukuan per form', pendek: 'Pembukuan', ik: 'laporan' }, { k: 'riwayat', nm: 'Riwayat' }, { k: 'jaga', nm: 'Pusat agen', ik: 'laporan' }, { k: 'atur', nm: 'Pengaturan' },
+      { k: 'jual', nm: 'Penjualan' }, { k: 'label', nm: 'Label barcode', ik: 'nota' }, { k: 'upload', nm: 'Upload laporan', ik: 'nota' }, { k: 'uang', nm: 'Accounting' }, { k: 'laporan', nm: 'Report konsultan pajak', ik: 'laporan' }, { k: 'buku', nm: 'Pembukuan per form', pendek: 'Pembukuan', ik: 'laporan' }, { k: 'riwayat', nm: 'Riwayat' }, { k: 'jaga', nm: 'Pusat agen', ik: 'laporan' }, { k: 'atur', nm: 'Pengaturan' },
       // 17 Nov 2026: menu dirapikan. Jalan pintas Produk / Pemasok / Pelanggan dihapus (isinya ada di Pengaturan dan Purchasing),
       // Payroll + Absensi staf digabung, Master Data lama dipindah ke dalam Pengaturan.
       { grup: 'BUKA APLIKASI LAIN' },
@@ -47,7 +47,7 @@
     ],
     bawah: ['beranda', 'setuju', 'gudang', 'uang', 'lain'],
     pindah: function (k, m) { document.documentElement.classList.toggle('m-bx', k === 'beranda');
-      if (k === 'upload') gambarUpload(); if (k === 'buku' && window.Buku) Buku.gambar($('bBuku'), { sb: sb }); if (k === 'laporan' && window.LaporanPajak && !LaporanPajak.dimuat) { LaporanPajak.dimuat = true; LaporanPajak.gambar($('bLaporan'), { sb: sb }); } if ($('lamaJudul')) $('lamaJudul').textContent = m.nm + ' masih di Master Data lama'; if (k === 'jual' && !J.mulai) { J.mulai = true; siapJual(); } if (k === 'riwayat' && !RW.mulai) { RW.mulai = true; siapRiwayat(); } if (k === 'atur' && !AT.mulai) { AT.mulai = true; muatAtur(); } if (k === 'jaga' && window.PenjagaSistem) window.PenjagaSistem.gambar($('bJaga'), { sb: sb }); },
+      if (k === 'upload') gambarUpload(); if (k === 'buku' && window.Buku) Buku.gambar($('bBuku'), { sb: sb }); if (k === 'laporan' && window.LaporanPajak && !LaporanPajak.dimuat) { LaporanPajak.dimuat = true; LaporanPajak.gambar($('bLaporan'), { sb: sb }); } if ($('lamaJudul')) $('lamaJudul').textContent = m.nm + ' masih di Master Data lama'; if (k === 'jual' && !J.mulai) { J.mulai = true; siapJual(); } if (k === 'label' && window.LabelBarcode) LabelBarcode.gambar($('bLabel'), sb); if (k === 'riwayat' && !RW.mulai) { RW.mulai = true; siapRiwayat(); } if (k === 'atur' && !AT.mulai) { AT.mulai = true; muatAtur(); } if (k === 'jaga' && window.PenjagaSistem) window.PenjagaSistem.gambar($('bJaga'), { sb: sb }); },
     siap: function (ctx) {
       // 2 Des 2026 (SQL 258): jumlah permintaan baru dari konsultan pajak di menu "Konsultan pajak".
       var cekSaran = function () { M.sb.rpc('konsultan_saran_daftar').then(function (r) { var d = r && r.data; if (d && d.ok) M.badge('app-konsultan', (d.rows || []).filter(function (x) { return x.status === 'baru'; }).length); }, function () { }); };
@@ -429,7 +429,7 @@
     $('bJual').innerHTML = '<div id="msgJual"></div>' +
       '<div class="chip" role="group" aria-label="Bagian penjualan">' +
       [['toko', 'Toko & consignment', ''], ['omzet', 'Omzet semua', ''], ['order', 'Order reseller', nOrder ? nOrder + ' berjalan' : ''], ['pinjam', 'Pinjaman barang', nPinjam ? nPinjam + ' belum kembali' : ''],
-        ['titip', 'Titipan staf', nAjuanTitip() ? nAjuanTitip() + ' ajuan' : ''], ['mkt', 'Marketplace', ''], ['api', 'Sambungan marketplace', ''], ['stokon', 'Stok jual online', ''], ['label', 'Label barcode', ''], ['cocok', 'Cocokkan upload consignment', ''], ['bh', 'Bagi hasil consignment', ''], ['bonus', 'Bonus pengelola consignment', ''], ['kenka', 'Bagi hasil Kenka', '']].map(function (b) {
+        ['titip', 'Titipan staf', nAjuanTitip() ? nAjuanTitip() + ' ajuan' : ''], ['mkt', 'Marketplace', ''], ['api', 'Sambungan marketplace', ''], ['stokon', 'Stok jual online', ''], ['cocok', 'Cocokkan upload consignment', ''], ['bh', 'Bagi hasil consignment', ''], ['bonus', 'Bonus pengelola consignment', ''], ['kenka', 'Bagi hasil Kenka', '']].map(function (b) {
         return '<button type="button" data-jb="' + b[0] + '" aria-pressed="' + (J.bagian === b[0]) + '"><span>' + b[1] + '</span><b>' + (b[2] || '&nbsp;') + '</b></button>';
       }).join('') + '</div>' +
       '<div class="periode" id="jPeriode"' + (J.bagian === 'toko' || J.bagian === 'omzet' || J.bagian === 'order' ? '' : ' hidden') + '><label>Dari<input class="isian" type="date" id="jDari" value="' + J.dari + '"></label><label>Sampai<input class="isian" type="date" id="jSampai" value="' + J.sampai + '"></label>' +
@@ -456,8 +456,6 @@
     if (J.bagian === 'api') { if (window.MpApi) MpApi.gambar(el, sb); return; }
     // 22 Des 2026: stok jual online (Kantor Packing + Gudang utama) vs target 30 hari & stok marketplace (stokonline.js, sql/336). Hanya baca.
     if (J.bagian === 'stokon') { if (window.StokOnline) StokOnline.gambar(el, sb); return; }
-    // 22 Des 2026: label barcode per barang + warna untuk scanner Kantor Packing (labelbarcode.js, sql/338).
-    if (J.bagian === 'label') { if (window.LabelBarcode) LabelBarcode.gambar(el, sb); return; }
     if (J.bagian === 'bonus') { gambarBonus(el); return; }
     if (J.bagian === 'kenka') { gambarKenka(el); return; }
     if (J.bagian === 'titip' || J.bagian === 'mkt' || J.bagian === 'bh') { gambarPotretJual(el); return; }
