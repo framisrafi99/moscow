@@ -39,6 +39,7 @@
         { k: 'rencana', nm: 'Rencana produksi', ket: 'Daftar produk yang perlu dibuat, yang ditunggu order paling atas.', ik: 'setuju', l: ['#pgsT1', '#tabRPD'] },
         { k: 'botol', nm: 'Botol, stiker & packaging', ket: 'Stok botol, stiker, dan packaging, serta catat barang masuk.', ik: 'stok', l: ['#pgsT1', '#tab5'], pendek: 'Botol & packing' },
         { k: 'kirimkp', nm: 'Kirim ke Kantor Packing', ket: 'Kirim produk jadi ke Kantor Packing (stok online).', ik: 'pemasok', panel: 'pkp', pendek: 'Kirim KP' },
+        { k: 'label', nm: 'Label barcode', ket: 'Cetak label barcode untuk ditempel di produk. Tiap barang dan warna punya nomor sendiri.', ik: 'nota', panel: 'label', pendek: 'Label' },
         { k: 'datang', nm: 'Barang datang', ket: 'Botol, stiker, atau bahan yang sedang ditunggu. Saat barangnya sampai, tekan Diterima supaya stok bertambah, walau belum di-ACC atau belum ada bukti bayar.', ik: 'gudang', l: ['#pgsT2'], ptr: true, pendek: 'Datang' },
         { k: 'ajuan', nm: 'Pengajuan pembelian', ket: 'Ajukan pembelian dan lihat statusnya.', ik: 'purch', l: ['#pgsT2'], pendek: 'Pengajuan' },
         { grup: 'LAINNYA' },
@@ -1404,6 +1405,10 @@
     } else if (mm && mm.panel === 'bbbaru') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.BahanBaru) BahanBaru.gambar(el, M.sb, { nama: C.nama });
+    } else if (mm && mm.panel === 'label') {
+      // 22 Des 2026: cetak label barcode per barang + warna (labelbarcode.js, sql/338).
+      el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
+      if (window.LabelBarcode) LabelBarcode.gambar(el, M.sb);
     } else if (mm && mm.panel === 'pkp') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.ProduksiKP) ProduksiKP.gambar(el, M.sb, k, { nama: C.nama, salin: salinKeSheet });

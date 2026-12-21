@@ -1,5 +1,5 @@
 /* =====================================================================
-   LABEL BARCODE (Master Data › Penjualan › Label barcode) - 22 Des 2026
+   LABEL BARCODE (Master Data › Label barcode, dan aplikasi staf produksi › Label barcode) - 22 Des 2026
    Barang belum punya barcode di kemasan. Tiap kode barang + warna mendapat nomor barcode 6 angka (tabel barang_barcode,
    sql/338) yang tetap dan tidak dipakai ulang. Halaman ini mencetak labelnya di printer termal (Code 128).
    Butuh: jsbarcode128.js. Data: rpc barang_barcode_daftar().
@@ -46,11 +46,14 @@
   }
 
   function gambar() {
+    if (!document.getElementById('lbCss')) { var st = document.createElement('style'); st.id = 'lbCss';
+      st.textContent = '.lb-atur{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.lb-atur label{font-size:12.5px;font-weight:600;display:flex;flex-direction:column;gap:4px}.lb-atur .isian{width:auto;min-width:120px;margin:0}';
+      document.head.appendChild(st); }
     var kat = []; A.data.forEach(function (x) { if (x.kat && kat.indexOf(x.kat) === -1) kat.push(x.kat); });
-    var h = '<div class="cd"><div class="kpl"><h3>Label barcode</h3><span class="sb">' + A.data.length + ' label (per barang dan warna)</span></div>' +
+    var h = '<div id="lbPesan"></div><div class="cd"><div class="kpl"><h3>Label barcode</h3><span class="sb">' + A.data.length + ' label (per barang dan warna)</span></div>' +
       '<p class="sb" style="margin:0 0 10px">Tiap barang dan warna punya nomor barcode sendiri yang tidak berubah. Isi jumlah label yang mau dicetak, lalu tekan Cetak. ' +
       'Di jendela cetak pilih printer termal dan ukuran kertas yang sama dengan ukuran label di bawah, margin "Tidak ada".</p>' +
-      '<div class="periode" style="flex-wrap:wrap"><label>Lebar label (mm)<input class="isian" type="number" id="lbLebar" min="20" max="110" value="' + A.lebar + '" style="width:90px"></label>' +
+      '<div class="lb-atur"><label>Lebar label (mm)<input class="isian" type="number" id="lbLebar" min="20" max="110" value="' + A.lebar + '" style="width:90px"></label>' +
       '<label>Tinggi label (mm)<input class="isian" type="number" id="lbTinggi" min="10" max="110" value="' + A.tinggi + '" style="width:90px"></label>' +
       '<label>Kategori<select class="isian" id="lbKat"><option value="">Semua</option>' + kat.map(function (k) { return '<option' + (k === A.kat ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select></label>' +
       '<label>Cari<input class="isian" type="search" id="lbCari" placeholder="Kode, nama, warna" value="' + esc(A.cari) + '"></label></div>' +
@@ -99,7 +102,7 @@
     if (!w) { alertTeks('Jendela cetak diblokir browser. Izinkan pop-up untuk halaman ini lalu coba lagi.'); return; }
     w.document.open(); w.document.write(halamanCetak()); w.document.close();
   }
-  function alertTeks(t) { var m = document.getElementById('msgJual'); if (m) m.innerHTML = '<div class="msg bad">' + esc(t) + '</div>'; }
+  function alertTeks(t) { var m = document.getElementById('lbPesan'); if (m) m.innerHTML = '<div class="msg bad">' + esc(t) + '</div>'; }
 
   window.LabelBarcode = { gambar: function (el, sb) { A.el = el; A.sb = sb; if (A.data) gambar(); else { el.innerHTML = '<div class="ksg">Memuat daftar barcode…</div>'; muat(); } }, _html: halamanCetak, _A: A };
 })();
