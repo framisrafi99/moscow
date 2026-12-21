@@ -16,6 +16,7 @@
 
   async function hitung(sb) {
     var gagal = [], lokasi = [], stok = {}, info = {};
+    var perW = {}, taruhW = function (k, lok, w, q) { var a = perW[k] || (perW[k] = {}), b = a[lok] || (a[lok] = {}); b[w] = (b[w] || 0) + q; };
     var isi = function (id, data) {
       Object.keys(data || {}).forEach(function (k) {
         var q = Number(data[k]) || 0;
@@ -47,6 +48,8 @@
     try {
       var s = {}, st = G.stok(H.log);
       Object.keys(st).forEach(function (key) { var k = key.split('|')[0]; s[k] = (s[k] || 0) + st[key]; });
+      // 22 Des 2026: simpan juga rincian per warna (tambahan saja; total di atas tidak berubah).
+      try { Object.keys(st).forEach(function (key) { var i = key.indexOf('|'), k = key.slice(0, i), w = key.slice(i + 1); if (w && st[key]) taruhW(k, 'gudang', w, st[key]); }); } catch (e) { }
       lokasi.push({ id: 'gudang', n: 'Gudang utama', ket: 'Barang impor / lokal' }); isi('gudang', s);
     } catch (e) { gagal.push('Gudang utama: ' + e.message); }
     // Kantor Packing
@@ -54,6 +57,8 @@
       if (!h[2] || !h[2].A) throw (h[2] && h[2].galat) || new Error('data Kantor Packing kosong');
       var on = {};
       h[2].A.on.list.forEach(function (x) { on[x.k] = (on[x.k] || 0) + x.q; if (!info[x.k]) info[x.k] = { n: x.n, kat: x.kat, hj: x.hj }; });
+      // 22 Des 2026: rincian per warna Kantor Packing (KPW_rinci_); sisa yang belum jelas warnanya disimpan di kunci ''.
+      try { var R = h[2].A.rinci || {}; Object.keys(R).forEach(function (k) { var c = R[k].c || {}; Object.keys(c).forEach(function (w) { if (c[w]) taruhW(k, 'kp', w, c[w]); }); if (Object.keys(c).length && R[k].r) taruhW(k, 'kp', '', R[k].r); }); } catch (e) { }
       lokasi.push({ id: 'kp', n: 'Kantor Packing', ket: 'Stok online / marketplace' }); isi('kp', on);
     } catch (e) { gagal.push('Kantor Packing: ' + (e.message || e)); }
     // Toko & consignment
@@ -68,7 +73,9 @@
     var barang = Object.keys(stok).map(function (k) {
       var f = info[k] || { n: k + ' (tidak ada di BARANG_ORDER)', kat: 'Lainnya', hj: 0 }, tot = 0;
       Object.keys(stok[k]).forEach(function (id) { tot += stok[k][id]; });
-      return { k: k, n: f.n, kat: f.kat || 'Lainnya', q: stok[k], tot: tot, hpp: hpp[k] || 0, hj: f.hj || 0 };
+      var o = { k: k, n: f.n, kat: f.kat || 'Lainnya', q: stok[k], tot: tot, hpp: hpp[k] || 0, hj: f.hj || 0 };
+      if (perW[k]) o.w = perW[k];
+      return o;
     });
     var urutKat = {}, urutK = {};
     brg.list.forEach(function (b, i) { if (urutKat[b.kat] === undefined) urutKat[b.kat] = i; urutK[b.k] = i; });
