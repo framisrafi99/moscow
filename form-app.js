@@ -1742,6 +1742,10 @@
     if (APP === 'gudang' && (C.peran === 'gudang' || (C.peran === 'manajemen' && C.lihatStaf))) gaya += '<style>.s > button[data-s="po"], .tile[data-ke="po"]{display:none!important}</style>';
     // 12 Nov 2026: blok "Mulai cepat" di Ringkasan dihapus (isinya sama dengan menu Stok / Pengajuan / Penyaluran).
     if (APP === 'gudang') html = html.replace("h += '<div class=\"card\"><h3>Mulai cepat</h3>' +", "if (0) h += '<div class=\"card\"><h3>Mulai cepat</h3>' +");
+    // 21 Des 2026: di "Barang dibayar - tandai diterima", pengajuan yang jumlahnya diubah (saat ACC / saat belanja) diberi keterangan
+    // tepat di atas tombol Diterima: diminta berapa, dibeli berapa, diubah siapa (a.kor dari pengadaan.js).
+    html = html.replace("'<div>Dibeli <b>' + f(a.q) + ' ' + e_(a.s) + '</b></div>' +",
+      "'<div>Dibeli <b>' + f(a.q) + ' ' + e_(a.s) + '</b></div>' + (a.kor ? '<div style=\"margin:6px 0;padding:8px 10px;border:1px solid #f3c98b;background:#fff8ec;color:#5c3b00;border-radius:10px;font-size:13px;line-height:1.4\">&#9888;&#65039; <b>Jumlah diubah.</b> ' + e_(a.kor) + '</div>' : '') +");
     if (APP === 'gudang') {
       // 17 Des 2026: request Toko Offline di-ACC staf Gudang Utama langsung dari Order masuk (order_status, sql/340).
       // Request consignment lain tetap ditampilkan sebagai "menunggu ACC manajemen".

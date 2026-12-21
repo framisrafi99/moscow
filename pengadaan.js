@@ -111,6 +111,7 @@
     // Barang jualan gudang tetap menunggu dibayar, karena penerimaannya lewat PO yang dibuat saat dibayar.
     function ptrDibayar(x) { return x.st === PGD_ST_.PESAN && String(x.ref || '').indexOf(PLX_REF_) === 0 && !terpakai(x); }
     function ptrBelumBayar(x) { return (x.st === PGD_ST_.TUNGGU || x.st === PGD_ST_.SETUJU) && x.kel !== 'Barang jualan' && !x._imp && !x.imp && !terpakai(x); }
+    function angka(n) { return String(Math.round((Number(n) || 0) * 1000) / 1000).replace('.', ','); }
     function ptrData(app) {
       var bagian = BAGIAN[app];
       if (!bagian) return { ok: false, pesan: 'Akses ditolak.' };
@@ -118,7 +119,16 @@
         var q = x.qs !== null && x.qs !== undefined ? x.qs : x.q;
         var p = String(x.ref || '').split(' · '), m = /\b(PO-\d{6}-\d+)\b/.exec(String(x.ref || ''));
         var belum = !ptrDibayar(x);
-        return { no: x.no, n: x.n, kel: x.kel, s: x.s, q: q, wps: x.wps, pg: x.pg, po: m ? m[1] : '', belum: belum,
+        // 21 Des 2026: jumlah yang diminta staf berbeda dengan yang di-ACC / dibeli -> staf diberi tahu sejak diubah, bukan baru saat barang datang.
+        var kor = '';
+        if (x.qs !== null && x.qs !== undefined && x.q > 0 && Math.abs(x.qs - x.q) > 1e-9) {
+          var siapa = t2(String(x.oleh || '').replace(/\s*\((belanja langsung|Telegram)\)/gi, ''), 40);
+          var sebab = t2(String(x.cp || '').replace(/^BELANJA ULANG:\s*/i, ''), 160);
+          kor = 'Diminta ' + angka(x.q) + ' ' + x.s + (x.pg ? ' (' + x.pg + ')' : '') + ', ' + (belum ? 'disetujui ' : 'dibeli ') + angka(x.qs) + ' ' + x.s + '.' +
+            (siapa ? ' Diubah oleh ' + siapa + (sebab ? ': ' + sebab : '.') : '') +
+            (x.qs < x.q ? ' Kalau masih kurang, buat pengajuan baru untuk sisanya.' : '');
+        }
+        return { no: x.no, n: x.n, kel: x.kel, s: x.s, q: q, qa: x.q, kor: kor, wps: x.wps, pg: x.pg, po: m ? m[1] : '', belum: belum,
           toko: belum ? (x.st === PGD_ST_.TUNGGU ? 'belum di-ACC, belum ada bukti bayar' : 'belum ada bukti bayar') : t2(p[p.length - 1], 60) };
       });
       return { ok: true, bagian: bagian, hariIni: fmt(new Date(), 'yyyy-MM-dd'), list: list };
