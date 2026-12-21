@@ -13,15 +13,25 @@
   function jumlahTunggu() { return (D.setuju && D.setuju.menunggu || 0) + (D.request && D.request.n || 0) + (window.KoreksiJual ? window.KoreksiJual.menunggu() : 0) + (KS && KS.ok ? KS.menunggu || 0 : 0); }
   // 5 Des 2026: ajuan penyesuaian saldo Kas tunai Toko Offline (ACC General Manager).
   var KS = null;
+  // 22 Des 2026: isi tiap menu penjualan (kunci menu -> bagian yang tampil sebagai tombol di atas).
+  var KEL_JUAL = { jual: ['toko', 'omzet', 'order', 'pinjam', 'titip', 'cocok'], pasar: ['mkt', 'stokon', 'api'], bagi: ['bh', 'bonus', 'kenka'] };
   async function muatKs() { try { var r = await sb.rpc('toko_kas_sesuai_daftar', { p_toko: null }); KS = r.error ? null : r.data; } catch (e) { KS = null; } }
 
   M.mulai({
     aplikasi: 'MASTER DATA', masukJudul: 'Master Data', masukTeks: 'Pusat kendali manajemen Moscow Supplies. Masuk memakai akun Google yang sudah didaftarkan.',
     izin: function (ctx) { return ctx.peran === 'manajemen' ? true : 'Master Data hanya untuk manajemen Moscow Supplies.'; },
     menu: [
+      // 22 Des 2026: menu dikelompokkan supaya tidak menumpuk. Penjualan dipecah jadi tiga menu yang memakai bagian yang sama
+      // (bagian: 'jual'): Penjualan (toko, reseller), Marketplace, dan Bagi hasil. Lihat KEL_JUAL.
       { k: 'beranda', nm: 'Beranda' }, { k: 'setuju', nm: 'Persetujuan' },
-      { k: 'produksi', nm: 'Produksi' }, { k: 'gudang', nm: 'Gudang Utama', pendek: 'Gudang' }, { k: 'purch', nm: 'Purchasing' },
-      { k: 'jual', nm: 'Penjualan' }, { k: 'label', nm: 'Label barcode', ik: 'nota' }, { k: 'upload', nm: 'Upload laporan', ik: 'nota' }, { k: 'uang', nm: 'Accounting' }, { k: 'laporan', nm: 'Report konsultan pajak', ik: 'laporan' }, { k: 'buku', nm: 'Pembukuan per form', pendek: 'Pembukuan', ik: 'laporan' }, { k: 'riwayat', nm: 'Riwayat' }, { k: 'jaga', nm: 'Pusat agen', ik: 'laporan' }, { k: 'atur', nm: 'Pengaturan' },
+      { grup: 'BARANG' },
+      { k: 'produksi', nm: 'Produksi' }, { k: 'gudang', nm: 'Gudang Utama', pendek: 'Gudang' }, { k: 'purch', nm: 'Purchasing' }, { k: 'label', nm: 'Label barcode', ik: 'nota' },
+      { grup: 'PENJUALAN' },
+      { k: 'jual', nm: 'Toko & reseller', ik: 'toko' }, { k: 'pasar', nm: 'Marketplace', ik: 'kasir', bagian: 'jual' }, { k: 'bagi', nm: 'Bagi hasil', ik: 'harga', bagian: 'jual' },
+      { grup: 'KEUANGAN' },
+      { k: 'uang', nm: 'Accounting' }, { k: 'upload', nm: 'Upload laporan', ik: 'nota' }, { k: 'buku', nm: 'Pembukuan per form', pendek: 'Pembukuan', ik: 'laporan' }, { k: 'laporan', nm: 'Report konsultan pajak', ik: 'laporan' },
+      { grup: 'SISTEM' },
+      { k: 'riwayat', nm: 'Riwayat' }, { k: 'jaga', nm: 'Pusat agen', ik: 'laporan' }, { k: 'atur', nm: 'Pengaturan' },
       // 17 Nov 2026: menu dirapikan. Jalan pintas Produk / Pemasok / Pelanggan dihapus (isinya ada di Pengaturan dan Purchasing),
       // Payroll + Absensi staf digabung, Master Data lama dipindah ke dalam Pengaturan.
       { grup: 'BUKA APLIKASI LAIN' },
@@ -47,7 +57,7 @@
     ],
     bawah: ['beranda', 'setuju', 'gudang', 'uang', 'lain'],
     pindah: function (k, m) { document.documentElement.classList.toggle('m-bx', k === 'beranda');
-      if (k === 'upload') gambarUpload(); if (k === 'buku' && window.Buku) Buku.gambar($('bBuku'), { sb: sb }); if (k === 'laporan' && window.LaporanPajak && !LaporanPajak.dimuat) { LaporanPajak.dimuat = true; LaporanPajak.gambar($('bLaporan'), { sb: sb }); } if ($('lamaJudul')) $('lamaJudul').textContent = m.nm + ' masih di Master Data lama'; if (k === 'jual' && !J.mulai) { J.mulai = true; siapJual(); } if (k === 'label' && window.LabelBarcode) LabelBarcode.gambar($('bLabel'), sb); if (k === 'riwayat' && !RW.mulai) { RW.mulai = true; siapRiwayat(); } if (k === 'atur' && !AT.mulai) { AT.mulai = true; muatAtur(); } if (k === 'jaga' && window.PenjagaSistem) window.PenjagaSistem.gambar($('bJaga'), { sb: sb }); },
+      if (k === 'upload') gambarUpload(); if (k === 'buku' && window.Buku) Buku.gambar($('bBuku'), { sb: sb }); if (k === 'laporan' && window.LaporanPajak && !LaporanPajak.dimuat) { LaporanPajak.dimuat = true; LaporanPajak.gambar($('bLaporan'), { sb: sb }); } if ($('lamaJudul')) $('lamaJudul').textContent = m.nm + ' masih di Master Data lama'; if (KEL_JUAL[k]) { J.kel = k; if (KEL_JUAL[k].indexOf(J.bagian) === -1) J.bagian = KEL_JUAL[k][0]; if (!J.mulai) { J.mulai = true; siapJual(); } else { gambarJual(); gambarJualIsi(); } } if (k === 'label' && window.LabelBarcode) LabelBarcode.gambar($('bLabel'), sb); if (k === 'riwayat' && !RW.mulai) { RW.mulai = true; siapRiwayat(); } if (k === 'atur' && !AT.mulai) { AT.mulai = true; muatAtur(); } if (k === 'jaga' && window.PenjagaSistem) window.PenjagaSistem.gambar($('bJaga'), { sb: sb }); },
     siap: function (ctx) {
       // 2 Des 2026 (SQL 258): jumlah permintaan baru dari konsultan pajak di menu "Konsultan pajak".
       var cekSaran = function () { M.sb.rpc('konsultan_saran_daftar').then(function (r) { var d = r && r.data; if (d && d.ok) M.badge('app-konsultan', (d.rows || []).filter(function (x) { return x.status === 'baru'; }).length); }, function () { }); };
@@ -323,7 +333,7 @@
 
   // ======================= PENJUALAN =======================
   // Dihitung langsung dari tabel yang disinkron (rumus sama dengan laporanToko_ / omzetKotor / TP_kelompok_ lama).
-  var J = { mulai: false, bagian: 'toko', toko: null, data: null };
+  var J = { mulai: false, bagian: 'toko', kel: 'jual', toko: null, data: null };
   function hariIniMks() { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date()); } catch (e) { return new Date().toISOString().slice(0, 10); } }
   async function ambilSemua(buat) {
     var out = [], dari = 0;
@@ -429,7 +439,7 @@
     $('bJual').innerHTML = '<div id="msgJual"></div>' +
       '<div class="chip" role="group" aria-label="Bagian penjualan">' +
       [['toko', 'Toko & consignment', ''], ['omzet', 'Omzet semua', ''], ['order', 'Order reseller', nOrder ? nOrder + ' berjalan' : ''], ['pinjam', 'Pinjaman barang', nPinjam ? nPinjam + ' belum kembali' : ''],
-        ['titip', 'Titipan staf', nAjuanTitip() ? nAjuanTitip() + ' ajuan' : ''], ['mkt', 'Marketplace', ''], ['api', 'Sambungan marketplace', ''], ['stokon', 'Stok jual online', ''], ['cocok', 'Cocokkan upload consignment', ''], ['bh', 'Bagi hasil consignment', ''], ['bonus', 'Bonus pengelola consignment', ''], ['kenka', 'Bagi hasil Kenka', '']].map(function (b) {
+        ['titip', 'Titipan staf', nAjuanTitip() ? nAjuanTitip() + ' ajuan' : ''], ['cocok', 'Cocokkan upload consignment', ''], ['mkt', 'Penjualan marketplace', ''], ['stokon', 'Stok jual online', ''], ['api', 'Sambungan marketplace', ''], ['bh', 'Bagi hasil consignment', ''], ['bonus', 'Bonus pengelola consignment', ''], ['kenka', 'Bagi hasil Kenka', '']].filter(function (b) { return (KEL_JUAL[J.kel] || KEL_JUAL.jual).indexOf(b[0]) > -1; }).map(function (b) {
         return '<button type="button" data-jb="' + b[0] + '" aria-pressed="' + (J.bagian === b[0]) + '"><span>' + b[1] + '</span><b>' + (b[2] || '&nbsp;') + '</b></button>';
       }).join('') + '</div>' +
       '<div class="periode" id="jPeriode"' + (J.bagian === 'toko' || J.bagian === 'omzet' || J.bagian === 'order' ? '' : ' hidden') + '><label>Dari<input class="isian" type="date" id="jDari" value="' + J.dari + '"></label><label>Sampai<input class="isian" type="date" id="jSampai" value="' + J.sampai + '"></label>' +
