@@ -360,7 +360,13 @@ begin
     ses as (
       select (s.waktu_ajuan at time zone 'Asia/Makassar')::date t, btrim(s.toko) toko, upper(btrim(s.kode)) k, btrim(s.nama_barang) n, upper(btrim(coalesce(s.warna, ''))) w,
              coalesce(s.selisih, 0) sel, left(btrim(regexp_replace(coalesce(s.alasan, ''), '\s+', ' ', 'g')), 160) al,
-             public._buku_kat(s.alasan, (s.waktu_ajuan at time zone 'Asia/Makassar')::date) kat,
+             -- Toko yang stok awalnya di sistem hanya perkiraan sementara (toko_stok_awal: "sementara ... menunggu hitung"):
+             -- hitung stok pertamanya adalah penetapan stok awal yang sebenarnya, bukan selisih.
+             case when exists (select 1 from toko_stok_awal a where btrim(a.toko) = btrim(s.toko) and a.keterangan ~* 'sementara|menunggu hit')
+                   and (s.waktu_ajuan at time zone 'Asia/Makassar')::date = (select min((z.waktu_ajuan at time zone 'Asia/Makassar')::date) from toko_sesuai_log z
+                                                                              where btrim(z.toko) = btrim(s.toko) and btrim(z.status) = 'Disetujui' and z.waktu_keputusan is not null)
+                  then 'Penetapan stok awal'
+                  else public._buku_kat(s.alasan, (s.waktu_ajuan at time zone 'Asia/Makassar')::date) end kat,
              coalesce(nullif(h ->> upper(btrim(s.kode)), '')::numeric, 0) hp
         from toko_sesuai_log s
        where btrim(s.toko) = any (tk) and btrim(s.status) = 'Disetujui' and s.waktu_keputusan is not null and coalesce(s.selisih, 0) <> 0
@@ -431,8 +437,8 @@ begin
           select 'HPP memakai angka master per ' || to_char(hw at time zone 'Asia/Makassar', 'DD/MM/YYYY') || ', bukan HPP saat barang terjual.' c
           union all select 'Laba kotor belum dikurangi potongan marketplace dan bagian toko consignment. Angka setoran resmi tetap dari invoice bagi hasil.'
           union all select public._gd_fmt((select sum(tq) from pt)) || ' pcs terjual belum punya HPP di master, jadi HPP dan laba kotornya belum memuatnya.' where (select sum(tq) from pt) > 0
-          union all select 'Selisih hitung stok bukan otomatis kerugian. Hitung stok pertama setelah sistem dipakai (Sidoarjo 2 Nov, Renon 23 Nov) bisa berasal dari stok awal yang kurang tepat atau penjualan yang belum tercatat. Periksa rinciannya sebelum disimpulkan sebagai barang hilang.' where exists (select 1 from sx where sel < 0 and public._buku_tinjau(kat))
-          union all select public._gd_fmt((select count(*) from ses where kat = 'Penetapan stok awal')) || ' baris penetapan stok awal tidak dihitung sebagai selisih.' where exists (select 1 from ses where kat = 'Penetapan stok awal')) z)));
+          union all select 'Selisih hitung stok bukan otomatis kerugian: bisa berasal dari stok awal yang kurang tepat, penjualan yang belum tercatat, atau salah hitung. Periksa rinciannya sebelum disimpulkan sebagai barang hilang.' where exists (select 1 from sx where sel < 0 and public._buku_tinjau(kat))
+          union all select public._gd_fmt((select count(*) from ses where kat = 'Penetapan stok awal')) || ' baris penetapan stok awal tidak dihitung sebagai selisih. Termasuk hitung stok pertama toko yang stok awalnya di sistem hanya perkiraan sementara (Sidoarjo, 2 Nov 2026: stok awal diisi 20 pcs per warna sambil menunggu hitung fisik).' where exists (select 1 from ses where kat = 'Penetapan stok awal')) z)));
 end $function$;
 
 revoke all on function public._buku_kpi_selisih(numeric, numeric) from public, anon;
