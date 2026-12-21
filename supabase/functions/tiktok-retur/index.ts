@@ -44,11 +44,16 @@ async function cari(appKey: string, secret: string, tokenToko: string, path: str
   const u = new URL(HOST_API + path);
   for (const [k, v] of Object.entries(p)) u.searchParams.set(k, v);
   u.searchParams.set("sign", sign);
-  let j: Record<string, unknown>;
-  try { j = await (await fetch(u, { method: "POST", headers: { "x-tts-access-token": tokenToko, "content-type": "application/json" }, body: isi })).json(); }
-  catch (_) { return { ok: false, alasan: "tidak bisa menghubungi TikTok" }; }
-  if (j?.code !== 0) return { ok: false, alasan: `kode=${j?.code} pesan=${j?.message} permintaan=${j?.request_id}` };
-  return { ok: true, data: (j.data ?? {}) as Record<string, unknown> };
+  // 22 Des 2026: API sibuk (36009002 = terlalu banyak permintaan) dicoba ulang 2x dengan jeda 3 & 6 detik, seperti tiktok-dana.
+  for (let coba = 0; coba < 3; coba++) {
+    let j: Record<string, unknown>;
+    try { j = await (await fetch(u, { method: "POST", headers: { "x-tts-access-token": tokenToko, "content-type": "application/json" }, body: isi })).json(); }
+    catch (_) { if (coba < 2) { await new Promise((r) => setTimeout(r, 3000 * (coba + 1))); continue; } return { ok: false, alasan: "tidak bisa menghubungi TikTok" }; }
+    if (j?.code === 36009002 && coba < 2) { await new Promise((r) => setTimeout(r, 3000 * (coba + 1))); continue; }
+    if (j?.code !== 0) return { ok: false, alasan: `kode=${j?.code} pesan=${j?.message} permintaan=${j?.request_id}` };
+    return { ok: true, data: (j.data ?? {}) as Record<string, unknown> };
+  }
+  return { ok: false, alasan: "terlalu banyak permintaan" };
 }
 
 Deno.serve(async (req: Request) => {
