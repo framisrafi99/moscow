@@ -64,7 +64,7 @@
     if (S.memuat && !S.d) h += '<div class="sb">Memuat…</div>';
     else if (!tampil.length) h += '<div class="sb">' + (q ? 'Tidak ada produk yang cocok.' : 'Belum ada produk di kategori ini.') + '</div>';
     else h += '<div>' + tampil.map(function (x) {
-      return '<div class="brg"><div class="k">' + esc(x.k) + '</div><div class="n">' + esc(x.n) + (x.w ? '<small>Warna: ' + esc(x.w) + '</small>' : '') + '</div>' +
+      return '<div class="brg"><div class="k">' + esc(x.k) + '</div><div class="n">' + esc(x.n) + (x.w ? '<small>Warna: ' + esc(x.w.split(',').map(function (v) { return v.trim(); }).filter(function (v) { return v && (',' + String(x.wn || '').toUpperCase().replace(/\s*,\s*/g, ',') + ',').indexOf(',' + v.toUpperCase() + ',') === -1; }).join(', ')) + (x.wn ? ' · nonaktif: ' + esc(x.wn) : '') + '</small>' : '') + '</div>' +
         '<div class="r">' + rp(x.h) + '<small>stok GU ' + f(x.stok) + '</small></div></div>';
     }).join('') + '</div>';
     el.innerHTML = h + '</div>';

@@ -22,6 +22,8 @@
         { k: 'riwayat', nm: 'Riwayat', ket: 'Semua catatan barang masuk dan keluar Gudang Utama.', ik: 'riwayat', l: ['Riwayat@.m'] },
         // 27 Nov 2026: daftar produk per kategori (Kuas, Sikat, Retail, Moscow, Kenka, ...) + tambah produk baru (produk-gu.js).
         { k: 'produk', nm: 'Daftar produk', ket: 'Daftar produk per kategori beserta harga jual dan stok. Tambah produk baru di kategorinya; kode dibuat otomatis.', ik: 'produk', panel: 'produk', pendek: 'Produk' },
+        // 21 Des 2026: tambah warna baru / nonaktifkan warna lama untuk beberapa produk sekaligus (varian-gu.js, sql/347).
+        { k: 'varian', nm: 'Ubah varian produk', ket: 'Tambah warna baru, atau nonaktifkan warna yang diganti (tidak dihapus, sisa stoknya tetap bisa dijual). Bisa beberapa produk sekaligus.', ik: 'produk', panel: 'varian', pendek: 'Varian' },
         { k: 'hpp', nm: 'Usul HPP & harga', ket: 'Lihat modal (HPP) dan harga jual, dan usulkan perubahan kalau harga beli naik.', ik: 'harga', l: [], modal: '#mmhBtn', kotak: 'mmhBox', pendek: 'HPP' }
       ],
       bawah: ['order', 'salur', 'datang', 'stok', 'lain']
@@ -1384,6 +1386,9 @@
     } else if (mm && mm.panel === 'produk') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.ProdukGU) ProdukGU.gambar(el, M.sb, { nama: C.nama });
+    } else if (mm && mm.panel === 'varian') {
+      el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
+      if (window.VarianGU) VarianGU.gambar(el, M.sb, { nama: C.nama });
     } else if (mm && mm.panel === 'kgaji') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.KendaliImpor) KendaliImpor.gaji(el, M.sb, { diPayroll: APP === 'payroll' });
