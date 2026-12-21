@@ -1337,10 +1337,13 @@
   // Form produksi: menu "Botol, stiker & packaging" punya dua bagian. Botol & stiker = form lama (bingkai), Packaging = stok packing (packing.js).
   function subBotol(k) {
     var bar = $('subBotol'), sec = document.querySelector('#mIsi > section[data-bagian="isi"]'); if (!bar || !sec) return;
-    var ada = APP === 'produksi' && k === 'botol', pk = ada && C.sub === 'packing';
+    // 21 Des 2026: bagian ketiga "Tambah botol / stiker" (botol-baru.js) memakai wadah yang sama dengan Packaging.
+    var ada = APP === 'produksi' && k === 'botol', baru = ada && C.sub === 'baru', pk = ada && (C.sub === 'packing' || baru);
     bar.hidden = !ada; sec.classList.toggle('pk-mode', pk); $('packing').hidden = !pk;
     bar.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-sub') === (C.sub || 'botol'))); });
-    if (pk) { document.documentElement.classList.remove('berbingkai'); if (window.StokPacking) StokPacking.gambar($('packing'), M.sb); }
+    if (pk) document.documentElement.classList.remove('berbingkai');
+    if (baru) { if (window.BotolBaru) BotolBaru.gambar($('packing'), M.sb, { nama: C.nama }); }
+    else if (pk) { if (window.StokPacking) StokPacking.gambar($('packing'), M.sb); }
   }
   // Payroll › Hitung absensi (absen.js) dan Absensi staf (absen-kelola.js): tampilan sendiri, bukan form lama di bingkai.
   function panelAbsen(k) {

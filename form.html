@@ -21,7 +21,7 @@
   #muatan { padding:28px 20px; color:var(--abu); }
   #muatan.bad { color:var(--merah); }
   #muatan .ulang { margin-top:14px; }
-  .sub-botol { display:flex; gap:8px; padding:12px 20px; background:#fff; border-bottom:1px solid var(--garis); }
+  .sub-botol { display:flex; flex-wrap:wrap; gap:8px; padding:12px 20px; background:#fff; border-bottom:1px solid var(--garis); }
   .sub-botol button { height:40px; padding:0 18px; border:1px solid var(--garis); border-radius:999px; background:#fff; font-weight:700; font-size:14px; color:var(--teks2); cursor:pointer; }
   .sub-botol button[aria-pressed="true"] { background:var(--navy); border-color:var(--navy); color:#fff; }
   section.pk-mode #bingkai, section.pk-mode #muatan { display:none !important; }
@@ -33,7 +33,7 @@
 <body>
 <main id="mIsi">
   <section data-bagian="isi">
-    <div id="subBotol" class="sub-botol" role="group" aria-label="Bagian botol, stiker & packaging" hidden><button type="button" data-sub="botol" aria-pressed="true">Botol &amp; stiker</button><button type="button" data-sub="packing" aria-pressed="false">Packaging</button></div>
+    <div id="subBotol" class="sub-botol" role="group" aria-label="Bagian botol, stiker & packaging" hidden><button type="button" data-sub="botol" aria-pressed="true">Botol &amp; stiker</button><button type="button" data-sub="packing" aria-pressed="false">Packaging</button><button type="button" data-sub="baru" aria-pressed="false">Tambah botol / stiker</button></div>
     <div id="packing" hidden></div>
     <div id="absen" hidden></div>
     <div id="absenKelola" hidden></div>
@@ -82,8 +82,9 @@
 <script src="kendali-impor.js?v=22"></script>
 <script src="profit.js?v=4"></script>
 <script src="bahan-baru.js?v=1"></script>
+<script src="botol-baru.js?v=1"></script>
 <script src="beranda2.js?v=13"></script>
 <script src="gudang-rekap.js?v=2"></script>
-<script src="form-app.js?v=123"></script>
+<script src="form-app.js?v=124"></script>
 </body>
 </html>
