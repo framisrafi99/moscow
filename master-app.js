@@ -1450,6 +1450,17 @@
     if (cat.length) h += '<div class="msg w">' + cat.map(esc).join('<br>') + '</div>';
     if (x.salur && x.salur.baris && x.salur.baris.length) h += '<div class="cd"><div class="kpl"><h3>Potongan per saluran</h3>' + (x.salur.pctTot != null ? '<span class="sb">rata-rata ' + String(x.salur.pctTot).replace('.', ',') + '%</span>' : '') + '</div><table class="tabel"><thead><tr><th>Saluran</th><th class="r">Penjualan</th><th class="r">Dana diterima</th></tr></thead><tbody>' + x.salur.baris.map(function (s) {
       return '<tr><td>' + esc(s.l) + '<small>' + fmt(s.q) + ' pcs</small></td><td class="r angka">' + rp(s.jual) + '</td><td class="r angka">' + (s.dana == null ? '–' : rp(s.dana)) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    // 21 Des 2026: kontrol potongan (rumus vs biaya di laporan dana marketplace). Hanya pembanding.
+    var bd = x.banding;
+    if (bd) {
+      var pc = function (v) { return v == null ? '' : ' (' + String(v).replace('.', ',') + '%)'; };
+      h += '<div class="cd"><div class="kpl"><h3>Kontrol potongan</h3>' + (bd.lengkap ? '<span class="label ' + (bd.cek ? 'no' : 'ok') + '">' + (bd.cek ? 'Perlu dicek' : 'Wajar') + '</span>' : '') + '</div>';
+      if (!bd.lengkap) h += '<div class="ksg">Pembanding muncul setelah laporan dana ' + esc((bd.kurang || []).join(' dan ')) + ' diunggah.</div>';
+      else h += '<div class="rk">' + baris('Potongan menurut rumus' + pc(bd.rumusPct), bd.rumus) + baris('Biaya di laporan marketplace' + pc(bd.lapPct), bd.lap) + gs + baris('Selisih', bd.selisih, bd.cek ? 'mn' : '') + '</div>' +
+        '<p class="sb">' + (bd.selisih > 0 ? 'Rumus lebih besar: ada penjualan tercatat yang dananya belum cair, hilang, atau salah catat.' : (bd.selisih < 0 ? 'Rumus lebih kecil: marketplace mencairkan dana untuk penjualan yang tidak tercatat bulan ini (biasanya penjualan bulan lalu).' : 'Rumus sama dengan laporan.')) +
+        ' Ini hanya pembanding, uang yang dibagi tidak berubah.' + (bd.cek ? ' Selisih ' + String(bd.selisihPct).replace('.', ',') + '% dari penjualan: tanyakan ke toko sebelum bulan dikunci.' : '') + '</p>';
+      h += '</div>';
+    }
     var it = x.items || [];
     h += '<div class="dua"><div class="cd"><div class="kpl"><h3>Barang</h3><span class="sb">' + it.length + ' jenis</span></div>' + (it.length ? '<div class="gulir"><table class="tabel"><thead><tr><th>Barang</th><th class="r">Pcs</th><th class="r">Penjualan</th><th class="r">HPP</th></tr></thead><tbody>' + it.map(function (b) {
       return '<tr><td>' + esc(b.n) + '<small>' + esc(b.k) + (b.rq ? ' · retur ' + fmt(b.rq) + ' pcs' : '') + (b.ada ? '' : ' · <span class="label no">tanpa HPP</span>') + '</small></td><td class="r angka">' + fmt(b.q) + '</td><td class="r angka">' + rp(b.omzet) + '</td><td class="r angka">' + rp(b.hppTot) + '<small>@ ' + rp(b.hpp) + '</small></td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="ksg">Belum ada penjualan.</div>') + '</div>';

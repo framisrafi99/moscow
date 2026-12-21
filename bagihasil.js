@@ -377,6 +377,25 @@
         d.rn = { toko: toko, bulan: bulan, lap: lap, lengkap: lengkap, omzet: lengkap ? lap.tunai + lap.transfer : null };
       } catch (e) { d.rn = { toko: toko, galat: e.message }; }
     }
+    // 21 Des 2026: kontrol potongan. Potongan menurut rumus (penjualan tercatat - dana diterima) dibandingkan dengan
+    // biaya yang tertulis di laporan dana marketplace (pendapatan - dana cair). Hanya pembanding: uang yang dibagi tidak berubah.
+    try {
+      var pasarK = SAL_pasar_(toko), infoK = (d.dc && d.dc.info) || {};
+      if (pasarK.length) {
+        var adaSemua = pasarK.every(function (pf) { return infoK[pf]; });
+        if (!adaSemua) d.banding = { lengkap: false, kurang: pasarK.filter(function (pf) { return !infoK[pf]; }).map(function (pf) { return SAL_LABEL_[pf] || pf; }) };
+        else {
+          var pend = 0, cair = 0;
+          pasarK.forEach(function (pf) { pend += Number(infoK[pf].pendapatan) || 0; cair += Number(infoK[pf].cair) || 0; });
+          var jualK = (Number(d.penjualan) || 0) + (d.titipan ? Number(d.titipan.omzet) || 0 : 0);
+          var potK = Math.round((Number(d.potongan) || 0) + (d.titipan ? Number(d.titipan.pot) || 0 : 0)), biayaK = Math.round(pend - cair), selK = potK - biayaK;
+          var pctSel = jualK > 0 ? Math.abs(selK) / jualK * 100 : 0;
+          d.banding = { lengkap: true, rumus: potK, rumusPct: jualK > 0 ? Math.round(potK / jualK * 1000) / 10 : null,
+            lap: biayaK, lapPct: pend > 0 ? Math.round(biayaK / pend * 1000) / 10 : null,
+            selisih: selK, selisihPct: Math.round(pctSel * 10) / 10, cek: pctSel >= 3 };
+        }
+      }
+    } catch (e) { }
     d.daftar = daftar(D);
     d.ok = true;
     return d;
