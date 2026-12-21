@@ -390,7 +390,8 @@
           var jualK = (Number(d.penjualan) || 0) + (d.titipan ? Number(d.titipan.omzet) || 0 : 0);
           var potK = Math.round((Number(d.potongan) || 0) + (d.titipan ? Number(d.titipan.pot) || 0 : 0)), biayaK = Math.round(pend - cair), selK = potK - biayaK;
           var pctSel = jualK > 0 ? Math.abs(selK) / jualK * 100 : 0;
-          d.banding = { lengkap: true, rumus: potK, rumusPct: jualK > 0 ? Math.round(potK / jualK * 1000) / 10 : null,
+          var jualMPK = jualK - ((d.tunai && d.tunai.pakai && d.tunai.isi) ? Number(d.tunai.isi.v) || 0 : 0);   // persen rumus dihitung dari penjualan marketplace saja
+          d.banding = { lengkap: true, rumus: potK, rumusPct: jualMPK > 0 ? Math.round(potK / jualMPK * 1000) / 10 : null,
             lap: biayaK, lapPct: pend > 0 ? Math.round(biayaK / pend * 1000) / 10 : null,
             selisih: selK, selisihPct: Math.round(pctSel * 10) / 10, cek: pctSel >= 3 };
         }
