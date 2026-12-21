@@ -81,7 +81,7 @@
     var rusak = R['Barang rusak'], laba = T.jv - T.jh;
     var cat = [];
     cat.push('Barang keluar dihitung dari pesanan toko Official yang sudah dikirim (tidak termasuk batal), dikurangi jumlah retur di file pesanan.');
-    cat.push('Angka per bulan memakai tanggal barang dikirim. Report konsultan pajak memakai tanggal pesanan, jadi angka per bulannya bisa sedikit berbeda.');
+    cat.push('Angka per bulan memakai tanggal barang dikirim. Laporan konsultan pajak memakai tanggal pesanan, jadi angka per bulannya bisa sedikit berbeda.');
     cat.push('Laba kotor = nilai jual dikurangi HPP. Belum dikurangi potongan marketplace, iklan, ongkir, dan biaya lain.');
     cat.push('HPP memakai angka master per ' + tgl(String(d.hpp_per || '').slice(0, 10)) + ', bukan HPP saat barang terjual.');
     if (T.tq) cat.push(angka(T.tq) + ' pcs terjual senilai ' + rp(T.tv) + ' belum punya HPP atau belum dipadankan ke kode barang, jadi HPP dan laba kotor belum memuatnya.');

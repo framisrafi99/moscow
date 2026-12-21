@@ -27,11 +27,11 @@
       { grup: 'BARANG' },
       { k: 'produksi', nm: 'Produksi' }, { k: 'gudang', nm: 'Gudang Utama', pendek: 'Gudang' }, { k: 'purch', nm: 'Purchasing' }, { k: 'label', nm: 'Label barcode', ik: 'nota' },
       { grup: 'PENJUALAN' },
-      { k: 'jual', nm: 'Toko & reseller', ik: 'toko' }, { k: 'pasar', nm: 'Marketplace', ik: 'kasir', bagian: 'jual' }, { k: 'bagi', nm: 'Bagi hasil', ik: 'harga', bagian: 'jual' },
+      { k: 'jual', nm: 'Toko & reseller', ik: 'toko' }, { k: 'riwayat', nm: 'Riwayat laporan toko', pendek: 'Riwayat' }, { k: 'pasar', nm: 'Marketplace', ik: 'kasir', bagian: 'jual' }, { k: 'upload', nm: 'Upload marketplace', pendek: 'Upload', ik: 'nota' }, { k: 'bagi', nm: 'Bagi hasil', ik: 'harga', bagian: 'jual' },
       { grup: 'KEUANGAN' },
-      { k: 'uang', nm: 'Accounting' }, { k: 'upload', nm: 'Upload laporan', ik: 'nota' }, { k: 'buku', nm: 'Pembukuan per form', pendek: 'Pembukuan', ik: 'laporan' }, { k: 'laporan', nm: 'Report konsultan pajak', ik: 'laporan' },
+      { k: 'uang', nm: 'Accounting' }, { k: 'buku', nm: 'Pembukuan per form', pendek: 'Pembukuan', ik: 'laporan' }, { k: 'laporan', nm: 'Laporan konsultan pajak', ik: 'laporan' },
       { grup: 'SISTEM' },
-      { k: 'riwayat', nm: 'Riwayat' }, { k: 'jaga', nm: 'Pusat agen', ik: 'laporan' }, { k: 'atur', nm: 'Pengaturan' },
+      { k: 'jaga', nm: 'Pusat agen', ik: 'laporan' }, { k: 'atur', nm: 'Pengaturan' },
       // 17 Nov 2026: menu dirapikan. Jalan pintas Produk / Pemasok / Pelanggan dihapus (isinya ada di Pengaturan dan Purchasing),
       // Payroll + Absensi staf digabung, Master Data lama dipindah ke dalam Pengaturan.
       { grup: 'BUKA APLIKASI LAIN' },
@@ -268,7 +268,7 @@
       },
       ekor: ekor, kpi: (BR.kpi || {})[k], pengguna: { nama: D.namaTim || D.nama, email: D.email },
       menuAkun: [{ nm: 'Refresh aplikasi', klik: function () { M.segarkan(); } }, { nm: 'Hitung ulang semua angka', klik: function () { hitungUlang(null); } },
-        { nm: 'Upload penjualan harian', k: 'upload' }, { nm: 'Upload dana cair', k: 'upload' }, { nm: 'Report konsultan pajak', k: 'laporan' },
+        { nm: 'Upload penjualan harian', k: 'upload' }, { nm: 'Upload dana cair', k: 'upload' }, { nm: 'Laporan konsultan pajak', k: 'laporan' },
         { nm: 'Keluar / ganti akun', klik: function () { sb.auth.signOut({ scope: 'local' }).then(function () { location.href = 'index.html'; }); } }],
       aksi: [{ nm: 'Upload penjualan harian', k: 'upload' }, { nm: 'Upload dana cair', k: 'upload' }]
     });
@@ -970,7 +970,7 @@
     var top = d.top || [], pf = d.pf || [];
     h += '<div class="cd"><div class="kpl"><h3>Barang terlaris</h3><span class="sb">' + top.length + ' teratas menurut omzet</span></div>' + (top.length ? '<div class="gulir"><table class="tabel"><thead><tr><th>Barang</th>' + pf.map(function (p) { return '<th class="r">' + esc(p) + '</th>'; }).join('') + '<th class="r">Omzet</th></tr></thead><tbody>' + top.map(function (b) {
       return '<tr><td>' + esc(b.n) + '<small>' + esc(b.k) + ' · ' + fmt(b.pcs) + ' pcs · laba ' + rp(b.omzet - b.hpp) + '</small></td>' + pf.map(function (p) { return '<td class="r angka">' + (b.q[p] ? fmt(b.q[p]) : '–') + '</td>'; }).join('') + '<td class="r angka">' + rp(b.omzet) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="ksg">Belum ada penjualan.</div>') + '</div>';
-    return h + '<p class="sb">Angka mengikuti laporan pesanan yang terakhir diunggah. Unggah file pesanan lewat menu Upload laporan, dana cair lewat menu Upload laporan. Omzet di sini belum dipotong biaya admin marketplace.</p>';
+    return h + '<p class="sb">Angka mengikuti laporan pesanan yang terakhir diunggah. Unggah file pesanan lewat menu Upload marketplace, dana cair lewat menu Upload marketplace. Omzet di sini belum dipotong biaya admin marketplace.</p>';
   }
 
   // Bonus pengelola consignment: rangkuman invoice bagi hasil Medan, Sidoarjo, Renon per bulan, dan bonus 10% dari
@@ -2347,7 +2347,7 @@
     if (!d) { el.innerHTML = '<div class="msg w">Data gudang utama belum tersedia. Buka menu akun lalu tekan "Hitung ulang semua angka".</div>'; return; }
     var O = d.online || {}, nKirim = (d.masukProd || []).length;
     var h = '<p class="tl">Diperbarui ' + waktuPotret('gudang') + ' · perubahan dari staf gudang masuk paling lambat 30 menit</p>';
-    h += '<div class="chip" role="group" aria-label="Bagian gudang">' + [['stok', 'Stok gudang utama', fmt(d.stok.reduce(function (a, x) { return a + x.q; }, 0)) + ' pcs'], ['online', 'Stok online Kantor Packing', O.tot ? fmt(O.tot.pcs) + ' pcs' : ''], ['riwayat', 'Masuk & keluar', nKirim ? nKirim + ' kiriman menunggu' : (d.riwayat || []).length + ' catatan']].map(function (b) {
+    h += '<div class="chip" role="group" aria-label="Bagian gudang">' + [['stok', 'Stok gudang utama', fmt(d.stok.reduce(function (a, x) { return a + x.q; }, 0)) + ' pcs'], ['online', 'Stok Kantor Packing', O.tot ? fmt(O.tot.pcs) + ' pcs' : ''], ['riwayat', 'Masuk & keluar', nKirim ? nKirim + ' kiriman menunggu' : (d.riwayat || []).length + ' catatan']].map(function (b) {
       return '<button type="button" data-gb="' + b[0] + '" aria-pressed="' + (G.bagian === b[0]) + '"><span>' + b[1] + '</span><b>' + (b[2] || '&nbsp;') + '</b></button>'; }).join('') + '</div>';
     h += '<div id="gIsi">' + (G.bagian === 'stok' ? isiStokGudang(d) : G.bagian === 'online' ? isiOnline(d) : isiRiwayatGudang(d)) + '</div>';
     el.innerHTML = h;
@@ -2478,7 +2478,7 @@
   function chipPurch() {
     var d = D.gudang, g = D.pengadaan, nT = nTindakPo(), nA = nAjuanTunggu(), nR = g ? (g.ring.Kritis || 0) + (g.ring['Saatnya pesan'] || 0) : 0;
     var nC = g ? g.ajuan.filter(function (a) { return a.st === 'Disetujui' || a.st === 'Dipesan'; }).length : 0;
-    return '<div class="chip" role="group" aria-label="Bagian purchasing">' + [['tindak', 'PO perlu tindakan', d ? (nT ? nT + ' PO' : 'Beres') : ''], ['ajuan', 'Pengajuan staf', nA ? nA + ' menunggu' : 'Beres'], ['acc', 'Sudah di-ACC', g ? (nC ? nC + ' belum diterima' : 'Beres') : ''], ['rencana', 'Rencana belanja', nR ? nR + ' perlu dibeli' : ''], ['po', 'Semua PO', d ? d.po.length + ' PO' : ''], ['beli', 'Laporan pembelian', ''], ['hpp', 'HPP barang', d ? d.hpp.akhir.length + ' barang' : '']].map(function (b) {
+    return '<div class="chip" role="group" aria-label="Bagian purchasing">' + [['tindak', 'PO perlu tindakan', d ? (nT ? nT + ' PO' : 'Beres') : ''], ['ajuan', 'Pengajuan staf', nA ? nA + ' menunggu' : 'Beres'], ['acc', 'Pengajuan disetujui', g ? (nC ? nC + ' belum diterima' : 'Beres') : ''], ['rencana', 'Rencana belanja', nR ? nR + ' perlu dibeli' : ''], ['po', 'Semua PO', d ? d.po.length + ' PO' : ''], ['beli', 'Laporan pembelian', ''], ['hpp', 'HPP barang', d ? d.hpp.akhir.length + ' barang' : '']].map(function (b) {
       return '<button type="button" data-pb="' + b[0] + '" aria-pressed="' + (P.bagian === b[0]) + '"><span>' + b[1] + '</span><b>' + (b[2] || '&nbsp;') + '</b></button>'; }).join('') + '</div>';
   }
   function kartuPo(o, d, perlu) {
