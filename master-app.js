@@ -1664,9 +1664,11 @@
   var U = { bagian: 'lap', b: 'ini', arah: '', q: '', qh: '', qn: '' };
   function gambarUang() {
     var el = $('bUang'); if (!el) return;
+    // 22 Des 2026: Harga bahan & kemasan dan Kenaikan harga pindah ke Purchasing.
+    if (U.bagian === 'hbb' || U.bagian === 'naik') U.bagian = 'lap';
     var t = D.tpb, nCek = t && t.cek ? t.cek.filter(function (c) { return !c.ok; }).length : 0;
     var h = '<p class="tl">Laporan bulan ini diperbarui sekitar 2 jam sekali; harga dan tutup buku jam 07, 13, 19 · ' + waktuPotret('acc') + '</p>';
-    h += '<div class="chip" role="group" aria-label="Bagian accounting">' + [['lap', 'Laporan bulanan', D.acc ? 'laba ' + jt(D.acc.lr.bersih) : ''], ['laba', 'Laba bersih', 'Jan–Okt 2026'], ['alur', 'Alur kas', D.beranda ? 'keluar ' + jt(D.beranda.keluar) : ''], ['trx', 'Transaksi', D.acc ? D.acc.rinci.length + ' catatan' : ''], ['mutasi', 'Cocok mutasi bank', 'upload PDF'], ['hbb', 'Harga bahan & kemasan', ''], ['naik', 'Kenaikan harga', D.hrgnaik ? D.hrgnaik.list.length + ' catatan' : ''], ['tpb', 'Tutup buku', t ? (nCek ? nCek + ' perlu dibereskan' : 'siap') : ''], ['gaji', 'Gaji', U.gaji && U.gaji.lalu ? (U.gaji.lalu.status === 'Menunggu' ? 'perlu disetujui' : U.gaji.lalu.nama) : '']].map(function (b) {
+    h += '<div class="chip" role="group" aria-label="Bagian accounting">' + [['lap', 'Laporan bulanan', D.acc ? 'laba ' + jt(D.acc.lr.bersih) : ''], ['laba', 'Laba bersih', 'Jan–Okt 2026'], ['alur', 'Alur kas', D.beranda ? 'keluar ' + jt(D.beranda.keluar) : ''], ['trx', 'Transaksi', D.acc ? D.acc.rinci.length + ' catatan' : ''], ['mutasi', 'Cocok mutasi bank', 'upload PDF'], ['tpb', 'Tutup buku', t ? (nCek ? nCek + ' perlu dibereskan' : 'siap') : ''], ['gaji', 'Gaji', U.gaji && U.gaji.lalu ? (U.gaji.lalu.status === 'Menunggu' ? 'perlu disetujui' : U.gaji.lalu.nama) : '']].map(function (b) {
       return '<button type="button" data-ub="' + b[0] + '" aria-pressed="' + (U.bagian === b[0]) + '"><span>' + b[1] + '</span><b>' + (b[2] || '&nbsp;') + '</b></button>'; }).join('') + '</div>';
     if (U.bagian === 'gaji' && !U.gaji && !U.gajiMuat) muatGaji();
     try { h += U.bagian === 'lap' ? isiLapUang() : U.bagian === 'alur' ? isiAlur() : U.bagian === 'trx' ? isiTrx() : U.bagian === 'mutasi' ? '<div id="bMutasi"></div>' : U.bagian === 'laba' ? '<div id="bLaba"><div class="ksg">Memuat laporan laba…</div></div>' : U.bagian === 'hbb' ? isiHbb() : U.bagian === 'naik' ? isiNaik() : U.bagian === 'gaji' ? isiGaji() : isiTpb(); }
@@ -2463,22 +2465,24 @@
     var el = $('bPurch'), d = D.gudang;
     M.badge('purch', nTindakPo() + nAjuanTunggu());
     if (P.bagian === 'ajuan' || P.bagian === 'acc' || P.bagian === 'rencana') { gambarPengadaan(el); return; }
-    if (!d) { el.innerHTML = '<div class="msg w">Data purchasing belum tersedia. Buka menu akun lalu tekan "Hitung ulang semua angka".</div>'; return; }
+    var hrg = P.bagian === 'hbb' || P.bagian === 'naik';   // 22 Des 2026: pindahan dari Accounting, datanya sendiri (D.hbb, D.hrgnaik)
+    if (!d && !hrg) { el.innerHTML = '<div class="msg w">Data purchasing belum tersedia. Buka menu akun lalu tekan "Hitung ulang semua angka".</div>'; return; }
     var nT = nTindakPo();
     var h = '<div id="msgPurch"></div><p class="tl">Diperbarui ' + waktuPotret('gudang') + '</p>';
     h += chipPurch();
-    h += '<div id="pIsi">' + (P.bagian === 'tindak' ? isiTindakPo(d) : P.bagian === 'po' ? isiSemuaPo(d) : P.bagian === 'beli' ? isiBeli(d) : isiHpp(d)) + '</div>';
+    h += '<div id="pIsi">' + (P.bagian === 'hbb' ? isiHbb() : P.bagian === 'naik' ? isiNaik() : P.bagian === 'tindak' ? isiTindakPo(d) : P.bagian === 'po' ? isiSemuaPo(d) : P.bagian === 'beli' ? isiBeli(d) : isiHpp(d)) + '</div>';
     el.innerHTML = h;
     el.querySelectorAll('[data-pb]').forEach(function (b) { b.onclick = function () { P.bagian = b.getAttribute('data-pb'); gambarPurch(); }; });
     el.querySelectorAll('[data-bl]').forEach(function (b) { b.onclick = function () { P.beliB = b.getAttribute('data-bl'); gambarPurch(); }; });
     el.querySelectorAll('[data-po-a]').forEach(function (b) { b.onclick = function () { aksiPo(b); }; });
     var c = $('pCari'); if (c) c.oninput = function () { var pos = c.selectionStart; P.cari = c.value; gambarPurch(); var c2 = $('pCari'); c2.focus(); try { c2.setSelectionRange(pos, pos); } catch (e) { } };
     var f = $('pFilter'); if (f) f.onchange = function () { P.filter = f.value; gambarPurch(); };
+    ['uQh', 'uQn'].forEach(function (id) { var q = $(id); if (q) q.oninput = function () { var pos = q.selectionStart; U[id === 'uQh' ? 'qh' : 'qn'] = q.value; gambarPurch(); var q2 = $(id); q2.focus(); try { q2.setSelectionRange(pos, pos); } catch (e) { } }; });
   }
   function chipPurch() {
     var d = D.gudang, g = D.pengadaan, nT = nTindakPo(), nA = nAjuanTunggu(), nR = g ? (g.ring.Kritis || 0) + (g.ring['Saatnya pesan'] || 0) : 0;
     var nC = g ? g.ajuan.filter(function (a) { return a.st === 'Disetujui' || a.st === 'Dipesan'; }).length : 0;
-    return '<div class="chip" role="group" aria-label="Bagian purchasing">' + [['tindak', 'PO perlu tindakan', d ? (nT ? nT + ' PO' : 'Beres') : ''], ['ajuan', 'Pengajuan staf', nA ? nA + ' menunggu' : 'Beres'], ['acc', 'Pengajuan disetujui', g ? (nC ? nC + ' belum diterima' : 'Beres') : ''], ['rencana', 'Rencana belanja', nR ? nR + ' perlu dibeli' : ''], ['po', 'Semua PO', d ? d.po.length + ' PO' : ''], ['beli', 'Laporan pembelian', ''], ['hpp', 'HPP barang', d ? d.hpp.akhir.length + ' barang' : '']].map(function (b) {
+    return '<div class="chip" role="group" aria-label="Bagian purchasing">' + [['tindak', 'PO perlu tindakan', d ? (nT ? nT + ' PO' : 'Beres') : ''], ['ajuan', 'Pengajuan staf', nA ? nA + ' menunggu' : 'Beres'], ['acc', 'Pengajuan disetujui', g ? (nC ? nC + ' belum diterima' : 'Beres') : ''], ['rencana', 'Rencana belanja', nR ? nR + ' perlu dibeli' : ''], ['po', 'Semua PO', d ? d.po.length + ' PO' : ''], ['beli', 'Laporan pembelian', ''], ['hpp', 'HPP barang', d ? d.hpp.akhir.length + ' barang' : ''], ['hbb', 'Harga bahan & kemasan', ''], ['naik', 'Kenaikan harga', D.hrgnaik ? D.hrgnaik.list.length + ' catatan' : '']].map(function (b) {
       return '<button type="button" data-pb="' + b[0] + '" aria-pressed="' + (P.bagian === b[0]) + '"><span>' + b[1] + '</span><b>' + (b[2] || '&nbsp;') + '</b></button>'; }).join('') + '</div>';
   }
   function kartuPo(o, d, perlu) {
