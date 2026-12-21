@@ -21,10 +21,28 @@ returns text language sql immutable set search_path to 'public' as $function$
     else 'Lainnya' end;
 $function$;
 
--- Selisih kurang yang dihitung sebagai kerugian barang.
+-- Penyesuaian yang dihitung sebagai kerugian barang: hanya yang alasannya rusak atau hilang.
 create or replace function public._buku_rugi(p_kat text)
 returns boolean language sql immutable as $function$
-  select p_kat in ('Barang rusak', 'Barang hilang', 'Selisih hitung stok', 'Lainnya');
+  select p_kat in ('Barang rusak', 'Barang hilang');
+$function$;
+
+-- Selisih hitung stok: bukan otomatis kerugian, ditampilkan terpisah untuk ditinjau.
+create or replace function public._buku_tinjau(p_kat text)
+returns boolean language sql immutable as $function$
+  select p_kat in ('Selisih hitung stok', 'Lainnya');
+$function$;
+
+create or replace function public._buku_perlakuan(p_kat text)
+returns text language sql immutable as $function$
+  select case when p_kat in ('Barang rusak', 'Barang hilang') then 'Kerugian'
+              when p_kat in ('Selisih hitung stok', 'Lainnya') then 'Selisih hitung, perlu ditinjau' else 'Bukan kerugian' end;
+$function$;
+
+create or replace function public._buku_kpi_selisih(p_kurang numeric, p_lebih numeric)
+returns json language sql immutable as $function$
+  select json_build_object('l', 'Selisih kurang hitung stok (perlu ditinjau)', 'v', round(abs(coalesce(p_kurang, 0))), 't', 'r', 'tinjau', true,
+                           'sl', 'Selisih lebih', 'sv', round(coalesce(p_lebih, 0)), 'st', 'r');
 $function$;
 
 -- ============================ GUDANG UTAMA ============================
@@ -63,7 +81,7 @@ begin
              coalesce(sum(q) filter (where j = 'kl'), 0) klq, coalesce(sum(q * hp) filter (where j = 'kl'), 0) klh,
              coalesce(sum(rs), 0) rsq, coalesce(sum(rs * hp), 0) rsh,
              coalesce(sum(q) filter (where hp = 0 and j is not null), 0) tq from g),
-    rg as (select coalesce(sum(sel) filter (where sel < 0 and public._buku_rugi(kat)), 0) q, coalesce(sum(sel * hp) filter (where sel < 0 and public._buku_rugi(kat)), 0) v from sx),
+    rg as (select coalesce(sum(sel) filter (where sel < 0 and public._buku_rugi(kat)), 0) q, coalesce(sum(sel * hp) filter (where sel < 0 and public._buku_rugi(kat)), 0) v, coalesce(sum(sel * hp) filter (where sel < 0 and public._buku_tinjau(kat)), 0) tk, coalesce(sum(sel * hp) filter (where sel > 0 and public._buku_tinjau(kat)), 0) tl from sx),
     brg as (
       select u.k, coalesce(bo.n, (select max(n) from g where g.k = u.k), (select max(n) from sx where sx.k = u.k), u.k) n, coalesce(bo.hj, 0) hj,
              coalesce(nullif(h ->> u.k, '')::numeric, 0) hp,
@@ -76,11 +94,12 @@ begin
           json_build_object('l', 'Diterima dari produksi', 'v', mpq, 't', 'n', 'sl', 'Nilai HPP', 'sv', round(mph), 'st', 'r'),
           json_build_object('l', 'Diterima dari supplier', 'v', msq, 't', 'n', 'sl', 'Nilai HPP', 'sv', round(msh), 'st', 'r'),
           json_build_object('l', 'Dikirim keluar', 'v', klq, 't', 'n', 'sl', 'Nilai HPP', 'sv', round(klh), 'st', 'r'),
-          json_build_object('l', 'Kerugian barang (nilai HPP)', 'v', round(rsh + abs((select v from rg))), 't', 'r', 'rugi', true,
-                            'sl', 'Rusak saat diterima ' || public._gd_fmt(rsq) || ' pcs, selisih kurang ' || public._gd_fmt(abs((select q from rg))) || ' pcs', 'sv', null, 'st', 't')) from tot),
+          json_build_object('l', 'Kerugian tercatat (nilai HPP)', 'v', round(rsh + abs((select v from rg))), 't', 'r', 'rugi', true,
+                            'sl', 'Rusak/kurang saat diterima ' || public._gd_fmt(rsq) || ' pcs, penyesuaian rusak/hilang ' || public._gd_fmt(abs((select q from rg))) || ' pcs', 'sv', null, 'st', 't'),
+          public._buku_kpi_selisih((select tk from rg), (select tl from rg))) from tot),
       'tabel', json_build_array(
         json_build_object('judul', 'Per bulan', 'ket', 'Jumlah dalam pcs. Nilai memakai HPP master saat ini.',
-          'kol', json '[["Bulan","b"],["Dari produksi","N"],["Nilai HPP","R"],["Dari supplier","N"],["Nilai HPP","R"],["Rusak saat diterima","N"],["Dikirim keluar","N"],["Nilai HPP","R"]]',
+          'kol', json '[["Bulan","b"],["Dari produksi","N"],["Nilai HPP","R"],["Dari supplier","N"],["Nilai HPP","R"],["Rusak/kurang saat diterima","N"],["Dikirim keluar","N"],["Nilai HPP","R"]]',
           'baris', coalesce((select json_agg(json_build_array(b, mpq, round(mph), msq, round(msh), rsq, klq, round(klh)) order by b) from (
               select b, coalesce(sum(q) filter (where j = 'mp'), 0) mpq, coalesce(sum(q * hp) filter (where j = 'mp'), 0) mph,
                      coalesce(sum(q) filter (where j = 'ms'), 0) msq, coalesce(sum(q * hp) filter (where j = 'ms'), 0) msh, coalesce(sum(rs), 0) rsq,
@@ -90,14 +109,14 @@ begin
           'baris', coalesce((select json_agg(json_build_array(st, n, q, round(v), round(vj)) order by q desc) from (
               select g.st, count(distinct g.t) n, sum(g.q) q, sum(g.q * g.hp) v, sum(g.q * coalesce(bo.hj, 0)) vj from g left join bo on bo.k = g.k where g.j = 'kl' group by g.st) z), '[]'::json)),
         json_build_object('judul', 'Per barang', 'cari', true, 'batas', 25,
-          'kol', json '[["Kode","t"],["Nama barang","t"],["Harga jual","r"],["HPP","r"],["Dari produksi","N"],["Dari supplier","N"],["Rusak saat diterima","N"],["Dikirim keluar","N"],["Nilai HPP keluar","R"],["Selisih lebih","N"],["Selisih kurang","N"]]',
+          'kol', json '[["Kode","t"],["Nama barang","t"],["Harga jual","r"],["HPP","r"],["Dari produksi","N"],["Dari supplier","N"],["Rusak/kurang saat diterima","N"],["Dikirim keluar","N"],["Nilai HPP keluar","R"],["Selisih lebih","N"],["Selisih kurang","N"]]',
           'baris', coalesce((select json_agg(json_build_array(k, n, hj, hp, mp, ms, rs, kl, round(kl * hp), sp, sm) order by kl desc, k) from brg), '[]'::json)),
-        json_build_object('judul', 'Barang rusak saat diterima dari supplier', 'ket', 'Tidak masuk stok. Dinilai dengan HPP.',
-          'kol', json '[["Tanggal","d"],["Kode","t"],["Nama barang","t"],["Dari","t"],["Rusak (pcs)","N"],["Nilai HPP","R"],["Catatan","t"]]',
+        json_build_object('judul', 'Barang rusak atau kurang saat diterima dari supplier', 'ket', 'Tidak masuk stok. Dinilai dengan HPP.',
+          'kol', json '[["Tanggal","d"],["Kode","t"],["Nama barang","t"],["Dari","t"],["Rusak/kurang (pcs)","N"],["Nilai HPP","R"],["Catatan","t"]]',
           'baris', coalesce((select json_agg(json_build_array(t, k, n, st, rs, round(rs * hp), cat) order by t) from g where rs > 0), '[]'::json)),
-        json_build_object('judul', 'Penyesuaian stok per alasan', 'ket', 'Penyesuaian yang sudah disetujui. Selisih kurang pada alasan rusak, hilang, selisih hitung stok, dan lainnya dihitung sebagai kerugian.',
-          'kol', json '[["Kelompok alasan","t"],["Baris","N"],["Lebih (pcs)","N"],["Nilai lebih","R"],["Kurang (pcs)","N"],["Nilai kurang","R"],["Dihitung rugi","t"]]',
-          'baris', coalesce((select json_agg(json_build_array(kat, n, pq, round(ph), mq, round(mh), case when public._buku_rugi(kat) then 'Ya' else 'Tidak' end) order by kat) from (
+        json_build_object('judul', 'Penyesuaian stok per alasan', 'ket', 'Penyesuaian yang sudah disetujui. Hanya alasan rusak atau hilang yang dihitung kerugian. Selisih hitung stok ditampilkan terpisah karena bisa berasal dari salah hitung atau stok awal yang kurang tepat.',
+          'kol', json '[["Kelompok alasan","t"],["Baris","N"],["Lebih (pcs)","N"],["Nilai lebih","R"],["Kurang (pcs)","N"],["Nilai kurang","R"],["Perlakuan","t"]]',
+          'baris', coalesce((select json_agg(json_build_array(kat, n, pq, round(ph), mq, round(mh), public._buku_perlakuan(kat)) order by kat) from (
               select kat, count(*) n, coalesce(sum(sel) filter (where sel > 0), 0) pq, coalesce(sum(sel * hp) filter (where sel > 0), 0) ph,
                      coalesce(sum(sel) filter (where sel < 0), 0) mq, coalesce(sum(sel * hp) filter (where sel < 0), 0) mh from sx group by kat) z), '[]'::json)),
         json_build_object('judul', 'Rincian penyesuaian stok', 'lipat', true,
@@ -107,6 +126,7 @@ begin
           select 'HPP memakai angka master per ' || to_char(hw at time zone 'Asia/Makassar', 'DD/MM/YYYY') || ', bukan HPP saat barang bergerak.' c
           union all select public._gd_fmt((select tq from tot)) || ' pcs bergerak tanpa HPP di master, jadi nilainya terhitung Rp 0.' where (select tq from tot) > 0
           union all select public._gd_fmt((select count(*) from ses where kat = 'Penetapan stok awal')) || ' baris penetapan stok awal bulan Oktober 2026 tidak dihitung sebagai selisih.' where exists (select 1 from ses where kat = 'Penetapan stok awal')
+          union all select 'Selisih hitung stok bukan otomatis kerugian: bisa karena salah hitung, salah catat, atau stok awal yang kurang tepat.' where exists (select 1 from sx where public._buku_tinjau(kat))
           union all select 'Stok awal dan stok akhir per barang ada di aplikasi Gudang Utama, menu Riwayat, tombol unduh rekap.') z)));
 end $function$;
 
@@ -136,7 +156,12 @@ begin
         select lower(btrim(nama)) nm, sum(harga_total) / nullif(sum(qty), 0) v from bahan_masuk where coalesce(harga_total, 0) > 0 and coalesce(qty, 0) > 0 group by 1
         union all
         select lower(btrim(e ->> 'n')), nullif(e ->> 'hp', '')::numeric from jsonb_array_elements(hb) e
-         where not exists (select 1 from bahan_masuk m where lower(btrim(m.nama)) = lower(btrim(e ->> 'n')) and coalesce(m.harga_total, 0) > 0 and coalesce(m.qty, 0) > 0)) z
+         where not exists (select 1 from bahan_masuk m where lower(btrim(m.nama)) = lower(btrim(e ->> 'n')) and coalesce(m.harga_total, 0) > 0 and coalesce(m.qty, 0) > 0)
+        union all
+        select lower(btrim(x.nama)), sum(x.total) / nullif(sum(x.qty), 0) from harga_beli_log x
+         where btrim(x.kelompok) = 'Botol & stiker' and coalesce(x.total, 0) > 0 and coalesce(x.qty, 0) > 0
+           and not exists (select 1 from bahan_masuk m where lower(btrim(m.nama)) = lower(btrim(x.nama)) and coalesce(m.harga_total, 0) > 0 and coalesce(m.qty, 0) > 0)
+         group by 1) z
        where v > 0 group by nm),
     km as (select m.tanggal t, to_char(m.tanggal, 'YYYY-MM') b, btrim(m.jenis) j, btrim(m.nama) n, coalesce(m.qty, 0) q, coalesce(m.harga_total, 0) v
              from bahan_masuk m where m.tanggal >= p_dari and m.tanggal <= p_sampai),
@@ -156,7 +181,7 @@ begin
        where btrim(s.bagian) in ('Produksi', 'Botol', 'Stiker') and btrim(s.status) = 'Disetujui' and s.waktu_keputusan is not null and coalesce(s.selisih, 0) <> 0
          and s.waktu_ajuan >= w1 and s.waktu_ajuan < w2),
     sx as (select * from ses where kat <> 'Penetapan stok awal'),
-    rg as (select coalesce(sum(sel) filter (where sel < 0 and public._buku_rugi(kat)), 0) q, coalesce(sum(sel * hp) filter (where sel < 0 and public._buku_rugi(kat)), 0) v from sx),
+    rg as (select coalesce(sum(sel) filter (where sel < 0 and public._buku_rugi(kat)), 0) q, coalesce(sum(sel * hp) filter (where sel < 0 and public._buku_rugi(kat)), 0) v, coalesce(sum(sel * hp) filter (where sel < 0 and public._buku_tinjau(kat)), 0) tk, coalesce(sum(sel * hp) filter (where sel > 0 and public._buku_tinjau(kat)), 0) tl from sx),
     tp as (select coalesce(sum(q), 0) q, coalesce(sum(q * hp), 0) vh, coalesce(sum(q * coalesce(bo.hj, 0)), 0) vj, coalesce(sum(q) filter (where hp = 0), 0) tq from pl left join bo on bo.k = pl.k),
     kem as (
       select u.j, u.n, coalesce((select v from hk where hk.nm = lower(u.n)), 0) hp,
@@ -169,8 +194,9 @@ begin
           json_build_object('l', 'Nilai hasil produksi di harga jual', 'v', (select round(vj) from tp), 't', 'r', 'sl', 'Harga jual master dikali jumlah', 'sv', null, 'st', 't'),
           json_build_object('l', 'Botol & stiker dibeli', 'v', (select coalesce(round(sum(v)), 0) from km), 't', 'r', 'sl', 'Jumlah masuk', 'sv', (select coalesce(sum(q), 0) from km), 'st', 'n'),
           json_build_object('l', 'Botol & stiker terpakai', 'v', (select coalesce(round(sum(q * hp)), 0) from kp), 't', 'r', 'sl', 'Jumlah terpakai', 'sv', (select coalesce(sum(q), 0) from kp), 'st', 'n'),
-          json_build_object('l', 'Kerugian barang', 'v', (select coalesce(round(sum(q * hp)), 0) from kr) + abs((select round(v) from rg)), 't', 'r', 'rugi', true,
-                            'sl', 'Botol/stiker rusak ' || public._gd_fmt((select coalesce(sum(q), 0) from kr)) || ' pcs, selisih kurang ' || public._gd_fmt(abs((select q from rg))), 'sv', null, 'st', 't')),
+          json_build_object('l', 'Kerugian tercatat', 'v', (select coalesce(round(sum(q * hp)), 0) from kr) + abs((select round(v) from rg)), 't', 'r', 'rugi', true,
+                            'sl', 'Botol/stiker rusak ' || public._gd_fmt((select coalesce(sum(q), 0) from kr)) || ' pcs, penyesuaian rusak/hilang ' || public._gd_fmt(abs((select q from rg))) || ' pcs', 'sv', null, 'st', 't'),
+          public._buku_kpi_selisih((select tk from rg), (select tl from rg))),
       'tabel', json_build_array(
         json_build_object('judul', 'Per bulan',
           'kol', json '[["Bulan","b"],["Hasil produksi (pcs)","N"],["Nilai HPP","R"],["Nilai di harga jual","R"],["Botol & stiker dibeli","R"],["Botol & stiker terpakai","R"],["Botol & stiker rusak","R"]]',
@@ -190,9 +216,9 @@ begin
         json_build_object('judul', 'Botol & stiker rusak', 'lipat', true,
           'kol', json '[["Tanggal","d"],["Jenis","t"],["Nama","t"],["Rusak","N"],["Nilai","R"],["Catatan","t"]]',
           'baris', coalesce((select json_agg(json_build_array(t, j, n, q, round(q * hp), cat) order by t, n) from kr), '[]'::json)),
-        json_build_object('judul', 'Penyesuaian stok per alasan', 'ket', 'Stok produksi, botol, dan stiker. Selisih kurang pada alasan rusak, hilang, selisih hitung stok, dan lainnya dihitung sebagai kerugian.',
-          'kol', json '[["Bagian","t"],["Kelompok alasan","t"],["Baris","N"],["Lebih","N"],["Nilai lebih","R"],["Kurang","N"],["Nilai kurang","R"],["Dihitung rugi","t"]]',
-          'baris', coalesce((select json_agg(json_build_array(bg, kat, n, pq, round(ph), mq, round(mh), case when public._buku_rugi(kat) then 'Ya' else 'Tidak' end) order by bg, kat) from (
+        json_build_object('judul', 'Penyesuaian stok per alasan', 'ket', 'Stok produksi, botol, dan stiker. Hanya alasan rusak atau hilang yang dihitung kerugian. Selisih hitung stok ditampilkan terpisah karena bisa berasal dari salah hitung atau stok awal yang kurang tepat.',
+          'kol', json '[["Bagian","t"],["Kelompok alasan","t"],["Baris","N"],["Lebih","N"],["Nilai lebih","R"],["Kurang","N"],["Nilai kurang","R"],["Perlakuan","t"]]',
+          'baris', coalesce((select json_agg(json_build_array(bg, kat, n, pq, round(ph), mq, round(mh), public._buku_perlakuan(kat)) order by bg, kat) from (
               select bg, kat, count(*) n, coalesce(sum(sel) filter (where sel > 0), 0) pq, coalesce(sum(sel * hp) filter (where sel > 0), 0) ph,
                      coalesce(sum(sel) filter (where sel < 0), 0) mq, coalesce(sum(sel * hp) filter (where sel < 0), 0) mh from sx group by bg, kat) z), '[]'::json)),
         json_build_object('judul', 'Rincian penyesuaian stok', 'lipat', true,
@@ -201,7 +227,8 @@ begin
       'catatan', (select json_agg(c) from (
           select 'HPP barang jadi memakai angka master per ' || to_char(hw at time zone 'Asia/Makassar', 'DD/MM/YYYY') || '.' c
           union all select public._gd_fmt((select tq from tp)) || ' pcs hasil produksi belum punya HPP di master, jadi nilainya terhitung Rp 0.' where (select tq from tp) > 0
-          union all select public._gd_fmt((select count(*) from kem where hp = 0 and (pq > 0 or rq > 0))) || ' jenis botol/stiker belum punya harga beli, jadi nilai terpakai dan rusaknya terhitung Rp 0.' where exists (select 1 from kem where hp = 0 and (pq > 0 or rq > 0))
+          union all select public._gd_fmt((select count(*) from kem where hp = 0 and (pq > 0 or rq > 0))) || ' jenis botol/stiker (' || public._gd_fmt((select sum(pq + rq) from kem where hp = 0)) || ' pcs terpakai atau rusak) belum punya harga beli di sistem, jadi nilainya terhitung Rp 0. Nilai terpakai yang sebenarnya lebih besar dari angka di atas.' where exists (select 1 from kem where hp = 0 and (pq > 0 or rq > 0))
+          union all select 'Selisih hitung stok bukan otomatis kerugian: bisa karena salah hitung, salah catat, atau stok awal yang kurang tepat.' where exists (select 1 from sx where public._buku_tinjau(kat))
           union all select public._gd_fmt((select count(*) from ses where kat = 'Penetapan stok awal')) || ' baris penetapan stok awal tidak dihitung sebagai selisih.' where exists (select 1 from ses where kat = 'Penetapan stok awal')) z)));
 end $function$;
 
@@ -224,7 +251,12 @@ begin
          where btrim(status) = 'Sampai' and coalesce(harga_total, 0) > 0 and coalesce(qty_diterima, 0) > 0 group by 1
         union all
         select upper(btrim(e ->> 'k')), nullif(e ->> 'hp', '')::numeric from jsonb_array_elements(hb) e
-         where not exists (select 1 from bahan_baku_beli x where upper(btrim(x.kode)) = upper(btrim(e ->> 'k')) and btrim(x.status) = 'Sampai' and coalesce(x.harga_total, 0) > 0 and coalesce(x.qty_diterima, 0) > 0)) z
+         where not exists (select 1 from bahan_baku_beli x where upper(btrim(x.kode)) = upper(btrim(e ->> 'k')) and btrim(x.status) = 'Sampai' and coalesce(x.harga_total, 0) > 0 and coalesce(x.qty_diterima, 0) > 0)
+        union all
+        select upper(btrim(y.kode)), sum(y.total) / nullif(sum(y.qty), 0) from harga_beli_log y
+         where btrim(y.kelompok) = 'Bahan baku' and coalesce(y.total, 0) > 0 and coalesce(y.qty, 0) > 0 and coalesce(btrim(y.kode), '') <> ''
+           and not exists (select 1 from bahan_baku_beli x where upper(btrim(x.kode)) = upper(btrim(y.kode)) and btrim(x.status) = 'Sampai' and coalesce(x.harga_total, 0) > 0 and coalesce(x.qty_diterima, 0) > 0)
+         group by 1) z
        where v > 0 and coalesce(k, '') <> '' group by k),
     bl as (select x.tanggal_sampai t, to_char(x.tanggal_sampai, 'YYYY-MM') b, upper(btrim(x.kode)) k, btrim(x.nama_bahan) n, coalesce(x.qty_diterima, 0) q, coalesce(x.harga_total, 0) v,
                   btrim(coalesce(x.supplier, '')) sup, x.no
@@ -244,7 +276,7 @@ begin
        where btrim(s.bagian) = 'Bahan Baku' and btrim(s.status) = 'Disetujui' and s.waktu_keputusan is not null and coalesce(s.selisih, 0) <> 0
          and s.waktu_ajuan >= w1 and s.waktu_ajuan < w2),
     sx as (select * from ses where kat <> 'Penetapan stok awal'),
-    rg as (select coalesce(sum(sel * hp) filter (where sel < 0 and public._buku_rugi(kat)), 0) v, count(*) filter (where sel < 0 and public._buku_rugi(kat)) n from sx),
+    rg as (select coalesce(sum(sel * hp) filter (where sel < 0 and public._buku_rugi(kat)), 0) v, count(*) filter (where sel < 0 and public._buku_rugi(kat)) n, coalesce(sum(sel * hp) filter (where sel < 0 and public._buku_tinjau(kat)), 0) tk, coalesce(sum(sel * hp) filter (where sel > 0 and public._buku_tinjau(kat)), 0) tl from sx),
     brg as (
       select u.k, coalesce(bb.n, (select max(n) from lg where lg.k = u.k), (select max(n) from bl where bl.k = u.k), u.k) n, coalesce(bb.s, '') s, coalesce(bb.kel, '') kel,
              coalesce((select v from hg where hg.k = u.k), 0) hp,
@@ -257,12 +289,13 @@ begin
       'kpi', json_build_array(
           json_build_object('l', 'Pembelian bahan baku (sudah sampai)', 'v', (select coalesce(round(sum(v)), 0) from bl), 't', 'r', 'sl', 'Jumlah pembelian', 'sv', (select count(*) from bl), 'st', 'n'),
           json_build_object('l', 'Nilai bahan terpakai', 'v', (select coalesce(round(sum(q * hp)), 0) from lg where j = 'Terpakai'), 't', 'r', 'sl', 'Jumlah dikali harga beli rata-rata', 'sv', null, 'st', 't'),
-          json_build_object('l', 'Bahan jadi dibuat', 'v', (select coalesce(sum(q), 0) from bj), 't', 'n', 'sl', 'Kali produksi', 'sv', (select coalesce(sum(kali), 0) from bj), 'st', 'n'),
-          json_build_object('l', 'Kerugian bahan', 'v', (select coalesce(round(sum(q * hp)), 0) from lg where j = 'Rusak') + abs((select round(v) from rg)), 't', 'r', 'rugi', true,
-                            'sl', 'Rusak/tumpah ' || public._gd_fmt((select count(*) from lg where j = 'Rusak')) || ' catatan, selisih kurang ' || public._gd_fmt((select n from rg)) || ' baris', 'sv', null, 'st', 't')),
+          json_build_object('l', 'Bahan jadi dibuat (kg/liter)', 'v', (select coalesce(round(sum(q)), 0) from bj), 't', 'n', 'satuan', '', 'sl', 'Kali produksi', 'sv', (select coalesce(sum(kali), 0) from bj), 'st', 'n'),
+          json_build_object('l', 'Kerugian tercatat', 'v', (select coalesce(round(sum(q * hp)), 0) from lg where j = 'Rusak') + abs((select round(v) from rg)), 't', 'r', 'rugi', true,
+                            'sl', 'Rusak/tumpah ' || public._gd_fmt((select count(*) from lg where j = 'Rusak')) || ' catatan, penyesuaian rusak/hilang ' || public._gd_fmt((select n from rg)) || ' baris', 'sv', null, 'st', 't'),
+          public._buku_kpi_selisih((select tk from rg), (select tl from rg))),
       'tabel', json_build_array(
         json_build_object('judul', 'Per bulan', 'ket', 'Bahan jadi dalam satuan aslinya (kg atau liter) dijumlah apa adanya.',
-          'kol', json '[["Bulan","b"],["Pembelian (sampai)","R"],["Nilai terpakai","R"],["Nilai rusak","R"],["Bahan jadi dibuat","N"],["Kali produksi","N"]]',
+          'kol', json '[["Bulan","b"],["Pembelian (sampai)","R"],["Nilai terpakai","R"],["Nilai rusak","R"],["Bahan jadi dibuat (kg/liter)","N"],["Kali produksi","N"]]',
           'baris', coalesce((select json_agg(json_build_array(b.b,
                 coalesce((select round(sum(v)) from bl where bl.b = b.b), 0), coalesce((select round(sum(q * hp)) from lg where lg.b = b.b and j = 'Terpakai'), 0),
                 coalesce((select round(sum(q * hp)) from lg where lg.b = b.b and j = 'Rusak'), 0),
@@ -281,16 +314,17 @@ begin
         json_build_object('judul', 'Bahan rusak atau tumpah',
           'kol', json '[["Tanggal","d"],["Kode","t"],["Nama bahan","t"],["Jumlah","N"],["Satuan","t"],["Nilai","R"],["Catatan","t"]]',
           'baris', coalesce((select json_agg(json_build_array(t, k, n, q, s, round(q * hp), cat) order by t, k) from lg where j = 'Rusak'), '[]'::json)),
-        json_build_object('judul', 'Penyesuaian stok per alasan', 'ket', 'Selisih kurang pada alasan rusak, hilang, selisih hitung stok, dan lainnya dihitung sebagai kerugian.',
-          'kol', json '[["Kelompok alasan","t"],["Baris","N"],["Nilai lebih","R"],["Nilai kurang","R"],["Dihitung rugi","t"]]',
-          'baris', coalesce((select json_agg(json_build_array(kat, n, round(ph), round(mh), case when public._buku_rugi(kat) then 'Ya' else 'Tidak' end) order by kat) from (
+        json_build_object('judul', 'Penyesuaian stok per alasan', 'ket', 'Hanya alasan rusak atau hilang yang dihitung kerugian. Selisih hitung stok ditampilkan terpisah karena bisa berasal dari salah hitung atau stok awal yang kurang tepat.',
+          'kol', json '[["Kelompok alasan","t"],["Baris","N"],["Nilai lebih","R"],["Nilai kurang","R"],["Perlakuan","t"]]',
+          'baris', coalesce((select json_agg(json_build_array(kat, n, round(ph), round(mh), public._buku_perlakuan(kat)) order by kat) from (
               select kat, count(*) n, coalesce(sum(sel * hp) filter (where sel > 0), 0) ph, coalesce(sum(sel * hp) filter (where sel < 0), 0) mh from sx group by kat) z), '[]'::json)),
         json_build_object('judul', 'Rincian penyesuaian stok', 'lipat', true,
           'kol', json '[["Tanggal","d"],["Kode","t"],["Nama bahan","t"],["Kelompok","t"],["Alasan","t"],["Selisih","N"],["Nilai","R"]]',
           'baris', coalesce((select json_agg(json_build_array(t, k, n, kat, al, sel, round(sel * hp)) order by t, k) from sx), '[]'::json))),
       'catatan', (select json_agg(c) from (
           select 'Nilai terpakai, rusak, dan selisih memakai harga beli rata-rata, bukan harga saat bahan dipakai.' c
-          union all select public._gd_fmt((select count(*) from brg where hp = 0 and (pq > 0 or rq > 0))) || ' bahan yang terpakai atau rusak belum punya harga beli, jadi nilainya terhitung Rp 0.' where exists (select 1 from brg where hp = 0 and (pq > 0 or rq > 0))
+          union all select public._gd_fmt((select count(*) from brg where hp = 0 and (pq > 0 or rq > 0))) || ' dari ' || public._gd_fmt((select count(*) from brg where pq > 0 or rq > 0)) || ' bahan yang terpakai atau rusak belum punya harga beli di sistem (belum pernah dibeli sejak sistem dipakai, atau dibuat sendiri), jadi nilainya terhitung Rp 0. Nilai terpakai yang sebenarnya lebih besar dari angka di atas.' where exists (select 1 from brg where hp = 0 and (pq > 0 or rq > 0))
+          union all select 'Selisih hitung stok bukan otomatis kerugian: bisa karena salah hitung, salah catat, atau stok awal yang kurang tepat.' where exists (select 1 from sx where public._buku_tinjau(kat))
           union all select public._gd_fmt((select count(*) from bl where v = 0)) || ' pembelian yang sudah sampai belum diisi harganya.' where exists (select 1 from bl where v = 0)
           union all select public._gd_fmt((select count(*) from ses where kat = 'Penetapan stok awal')) || ' baris penetapan stok awal tidak dihitung sebagai selisih.' where exists (select 1 from ses where kat = 'Penetapan stok awal')) z)));
 end $function$;
@@ -339,8 +373,11 @@ begin
              coalesce((select sum(q * hp) from jl where jl.toko = t.toko), 0) jh, coalesce((select sum(q) from jl where jl.toko = t.toko and hp = 0), 0) tq,
              coalesce((select sum(q) from rt where rt.toko = t.toko), 0) rq, coalesce((select sum(v) from rt where rt.toko = t.toko), 0) rv,
              coalesce((select sum(q * hp) from rt where rt.toko = t.toko and kon !~* 'layak'), 0) rrh,
-             coalesce((select sum(sel) from sx where sx.toko = t.toko and sel < 0 and public._buku_rugi(kat)), 0) sq,
-             coalesce((select sum(sel * hp) from sx where sx.toko = t.toko and sel < 0 and public._buku_rugi(kat)), 0) sh,
+             coalesce((select sum(sel) from sx where sx.toko = t.toko and sel < 0 and public._buku_rugi(kat)), 0) gq,
+             coalesce((select sum(sel * hp) from sx where sx.toko = t.toko and sel < 0 and public._buku_rugi(kat)), 0) gh,
+             coalesce((select sum(sel) from sx where sx.toko = t.toko and sel < 0 and public._buku_tinjau(kat)), 0) sq,
+             coalesce((select sum(sel * hp) from sx where sx.toko = t.toko and sel < 0 and public._buku_tinjau(kat)), 0) sh,
+             coalesce((select sum(sel * hp) from sx where sx.toko = t.toko and sel > 0 and public._buku_tinjau(kat)), 0) lh,
              coalesce((select sum(v) from bya where bya.toko = t.toko), 0) bv
         from unnest(tk) t(toko))
     select json_build_object('ok', true, 'dari', p_dari, 'sampai', p_sampai, 'hpp_per', hw, 'data_mulai', (select min(tanggal) from toko_jual_log where btrim(toko) = any (tk)),
@@ -349,12 +386,13 @@ begin
           json_build_object('l', 'Terjual', 'v', sum(jq), 't', 'n', 'sl', 'Nilai jual', 'sv', round(sum(jv)), 'st', 'r'),
           json_build_object('l', 'HPP barang terjual', 'v', round(sum(jh)), 't', 'r', 'sl', 'Laba kotor', 'sv', round(sum(jv) - sum(jh)), 'st', 'r'),
           json_build_object('l', 'Retur', 'v', sum(rq), 't', 'n', 'sl', 'Nilai', 'sv', round(sum(rv)), 'st', 'r'),
-          json_build_object('l', 'Kerugian barang (nilai HPP)', 'v', round(abs(sum(sh)) + sum(rrh)), 't', 'r', 'rugi', true,
-                            'sl', 'Selisih kurang ' || public._gd_fmt(abs(sum(sq))) || ' pcs saat hitung stok', 'sv', null, 'st', 't')) from pt),
+          json_build_object('l', 'Kerugian tercatat (nilai HPP)', 'v', round(abs(sum(gh)) + sum(rrh)), 't', 'r', 'rugi', true,
+                            'sl', 'Retur tidak layak jual dan penyesuaian rusak/hilang ' || public._gd_fmt(abs(sum(gq))) || ' pcs', 'sv', null, 'st', 't'),
+          public._buku_kpi_selisih(sum(sh), sum(lh))) from pt),
       'tabel', json_build_array(
         json_build_object('judul', 'Per toko', 'ket', 'Laba kotor = nilai jual dikurangi HPP. Belum dikurangi potongan marketplace dan bagian toko consignment.',
-          'kol', json '[["Toko","t"],["Kiriman (pcs)","N"],["Nilai HPP kiriman","R"],["Terjual (pcs)","N"],["Nilai jual","R"],["HPP terjual","R"],["Laba kotor","R"],["Retur (pcs)","N"],["Selisih kurang (pcs)","N"],["Nilai selisih kurang","R"],["Biaya toko","R"]]',
-          'baris', (select json_agg(json_build_array(toko, kq, round(kh), jq, round(jv), round(jh), round(jv - jh), rq, sq, round(sh), round(bv)) order by toko) from pt)),
+          'kol', json '[["Toko","t"],["Kiriman (pcs)","N"],["Nilai HPP kiriman","R"],["Terjual (pcs)","N"],["Nilai jual","R"],["HPP terjual","R"],["Laba kotor","R"],["Retur (pcs)","N"],["Selisih kurang hitung stok (pcs)","N"],["Nilai selisih kurang","R"],["Nilai selisih lebih","R"],["Biaya toko","R"]]',
+          'baris', (select json_agg(json_build_array(toko, kq, round(kh), jq, round(jv), round(jh), round(jv - jh), rq, sq, round(sh), round(lh), round(bv)) order by toko) from pt)),
         json_build_object('judul', 'Per bulan per toko',
           'kol', json '[["Bulan","b"],["Toko","t"],["Kiriman (pcs)","N"],["Terjual (pcs)","N"],["Nilai jual","R"],["HPP terjual","R"],["Laba kotor","R"],["Retur (pcs)","N"]]',
           'baris', coalesce((select json_agg(json_build_array(u.b, u.toko,
@@ -378,9 +416,9 @@ begin
         json_build_object('judul', 'Retur', 'ket', 'Retur yang dicatat staf toko beserta kondisi barangnya.',
           'kol', json '[["Tanggal","d"],["Toko","t"],["Kode","t"],["Nama barang","t"],["Kondisi","t"],["Jumlah","N"],["Nilai jual","R"],["Nilai HPP","R"],["Catatan","t"]]',
           'baris', coalesce((select json_agg(json_build_array(t, toko, k, n, kon, q, round(v), round(q * hp), cat) order by t, toko) from rt), '[]'::json)),
-        json_build_object('judul', 'Penyesuaian stok per alasan', 'ket', 'Selisih kurang pada alasan rusak, hilang, selisih hitung stok, dan lainnya dihitung sebagai kerugian.',
-          'kol', json '[["Toko","t"],["Kelompok alasan","t"],["Baris","N"],["Lebih (pcs)","N"],["Nilai lebih","R"],["Kurang (pcs)","N"],["Nilai kurang","R"],["Dihitung rugi","t"]]',
-          'baris', coalesce((select json_agg(json_build_array(toko, kat, n, pq, round(ph), mq, round(mh), case when public._buku_rugi(kat) then 'Ya' else 'Tidak' end) order by toko, kat) from (
+        json_build_object('judul', 'Penyesuaian stok per alasan', 'ket', 'Hanya alasan rusak atau hilang yang dihitung kerugian. Selisih hitung stok ditampilkan terpisah karena bisa berasal dari salah hitung atau stok awal yang kurang tepat.',
+          'kol', json '[["Toko","t"],["Kelompok alasan","t"],["Baris","N"],["Lebih (pcs)","N"],["Nilai lebih","R"],["Kurang (pcs)","N"],["Nilai kurang","R"],["Perlakuan","t"]]',
+          'baris', coalesce((select json_agg(json_build_array(toko, kat, n, pq, round(ph), mq, round(mh), public._buku_perlakuan(kat)) order by toko, kat) from (
               select toko, kat, count(*) n, coalesce(sum(sel) filter (where sel > 0), 0) pq, coalesce(sum(sel * hp) filter (where sel > 0), 0) ph,
                      coalesce(sum(sel) filter (where sel < 0), 0) mq, coalesce(sum(sel * hp) filter (where sel < 0), 0) mh from sx group by toko, kat) z), '[]'::json)),
         json_build_object('judul', 'Rincian penyesuaian stok', 'lipat', true,
@@ -393,9 +431,10 @@ begin
           select 'HPP memakai angka master per ' || to_char(hw at time zone 'Asia/Makassar', 'DD/MM/YYYY') || ', bukan HPP saat barang terjual.' c
           union all select 'Laba kotor belum dikurangi potongan marketplace dan bagian toko consignment. Angka setoran resmi tetap dari invoice bagi hasil.'
           union all select public._gd_fmt((select sum(tq) from pt)) || ' pcs terjual belum punya HPP di master, jadi HPP dan laba kotornya belum memuatnya.' where (select sum(tq) from pt) > 0
-          union all select 'Selisih kurang pada hitung stok pertama setelah sistem dipakai bisa berasal dari stok awal yang kurang tepat, bukan barang hilang. Periksa rinciannya sebelum disimpulkan sebagai kerugian.' where exists (select 1 from sx where sel < 0)
+          union all select 'Selisih hitung stok bukan otomatis kerugian. Hitung stok pertama setelah sistem dipakai (Sidoarjo 2 Nov, Renon 23 Nov) bisa berasal dari stok awal yang kurang tepat atau penjualan yang belum tercatat. Periksa rinciannya sebelum disimpulkan sebagai barang hilang.' where exists (select 1 from sx where sel < 0 and public._buku_tinjau(kat))
           union all select public._gd_fmt((select count(*) from ses where kat = 'Penetapan stok awal')) || ' baris penetapan stok awal tidak dihitung sebagai selisih.' where exists (select 1 from ses where kat = 'Penetapan stok awal')) z)));
 end $function$;
 
+revoke all on function public._buku_kpi_selisih(numeric, numeric) from public, anon;
 revoke all on function public.buku_gudang(date, date), public.buku_produksi(date, date), public.buku_bahan(date, date), public.buku_toko(date, date) from public, anon;
 grant execute on function public.buku_gudang(date, date), public.buku_produksi(date, date), public.buku_bahan(date, date), public.buku_toko(date, date) to authenticated;
