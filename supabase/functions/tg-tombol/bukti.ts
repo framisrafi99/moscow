@@ -884,6 +884,27 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
         return;
       }
     }
+    // 21 Des 2026: dokumen susulan (faktur pajak, invoice, surat jalan) yang caption-nya menyebut nomor transaksi + kata lampiran / faktur pajak
+    // -> langsung dilampirkan ke transaksi itu. Tidak ditanya rekening, tidak ada tombol Catat (mencegah pembelian tercatat dobel).
+    {
+      const noLamp = Array.from(new Set((String(teks).toUpperCase().match(/\bTR-\d{6}-\d{3}\b/g) || [])));
+      if (noLamp.length && /lampir|faktur\s*pajak|susulan/i.test(teks)) {
+        const ada = await sb.from('acc_log').select('no,nominal,status').in('no', noLamp);
+        const sah = (ada.data || []).filter((x: Any) => String(x.status || '') !== 'Batal');
+        if (sah.length) {
+          const nos = sah.map((x: Any) => String(x.no));
+          const tp = await sb.rpc('bb_tempel', { p_id: id, p_nos: nos });
+          if (!tp.error) {
+            const fp = /faktur\s*pajak/i.test(teks + ' ' + String(r.ringkasan || ''));
+            b = await ubah(id, { catatan: (fp ? 'Faktur pajak' : 'Dokumen') + ', lampiran ' + nos.join(', ') + '. Bukan pengeluaran baru.', baca: { ...r, lampiran_tr: nos } });
+            await tampil(b, '📎 <b>' + (fp ? 'Faktur pajak' : 'Dokumen') + ' sudah dilampirkan</b>\n' + (r.penerima ? esc(t(r.penerima, 60)) + '\n' : '') +
+              'Lampiran untuk <b>' + esc(nos.join(', ')) + '</b>' + (sah.length === 1 && Number(sah[0].nominal) ? ' (' + rp(Number(sah[0].nominal)) + ', sudah dicatat)' : '') +
+              '.\n\nIni bukan pengeluaran baru, jadi tidak ada yang perlu ditekan.');
+            return;
+          }
+        }
+      }
+    }
     // 19 Des 2026: caption yang jelas menyebut uang masuk tidak boleh tercatat sebagai pengeluaran (kasus DP penjualan 23 Nov).
     if (r.arah !== 'masuk' && !r.pindah && /\b(uang|dana) masuk\b|\bmasuk dari (customer|cust|pembeli|pelanggan)\b|\b(dp|pelunasan) dari (customer|cust|pembeli|pelanggan)\b/i.test(teks)) r.arah = 'masuk';
     // 25 Nov 2026: bukti UANG MASUK (pembeli transfer ke rekening Moscow): dicocokkan ke order yang masih punya sisa tagihan.
