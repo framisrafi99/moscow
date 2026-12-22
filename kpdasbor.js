@@ -1,7 +1,7 @@
 /* =====================================================================
    DASBOR PESANAN KANTOR PACKING - 23 Des 2026
    Naik turunnya pesanan MASUK: hari ke hari, minggu ke minggu, bulan ke bulan, atau rentang pilihan.
-   Data: rpc kp_pesanan_dasbor() (sql/362), sejak 1 Okt 2026. Hanya baca. Semua hitungan rentang dilakukan di sini, jadi ganti tanggal tidak menunggu server.
+   Data: rpc kp_pesanan_dasbor() (sql/362), sejak 1 Okt 2026. Pekerjaan sekarang: rpc kp_kerja_kini() (sql/363). Hanya baca. Semua hitungan rentang dilakukan di sini, jadi ganti tanggal tidak menunggu server.
    Hari yang belum selesai selalu dibandingkan sampai JAM YANG SAMA (kolom s), supaya pagi hari tidak terlihat turun.
    ===================================================================== */
 (function () {
@@ -11,12 +11,13 @@
   var CSS = '.kd-u{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 16px}' +
     '.kd-u button{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;background:#fff;border:1px solid var(--garis);border-radius:16px;padding:14px 16px;font:inherit;color:inherit;cursor:pointer;min-width:0}.kd-u button:hover{border-color:var(--biru)}' +
     '.kd-u button[aria-pressed=true]{border-color:var(--biru);box-shadow:0 0 0 1px var(--biru)}.kd-u b{display:block;font-size:26px;font-weight:800;line-height:1.2;margin:2px 0 4px}.kd-u .n{font-size:13px;font-weight:700;color:var(--teks2)}.kd-u small{display:block;font-size:12px;color:var(--abu);margin-top:4px}' +
+    '.kd-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 0}.kd-k button{display:flex;align-items:center;gap:14px;text-align:left;background:#fff;border:1px solid var(--garis);border-radius:16px;padding:12px 16px;font:inherit;color:inherit;cursor:pointer;min-width:0}.kd-k button:hover{border-color:var(--biru)}.kd-k .a{font-size:26px;font-weight:800;line-height:1.1;min-width:34px}.kd-k .nol .a{color:var(--abu)}.kd-k .t{flex:1;min-width:0;font-size:14px;font-weight:700}.kd-k small{display:block;font-size:12px;font-weight:500;color:var(--abu);margin-top:2px}.kd-k small.o{color:#9A5B00;font-weight:700}.kd-k small.m{color:var(--merah);font-weight:700}.kd-k .p{color:var(--abu);font-size:20px}' +
     '.kd-s{font-size:13.5px;font-weight:700;white-space:nowrap}.kd-s.naik{color:var(--hijau)}.kd-s.turun{color:var(--merah)}.kd-s.tetap{color:var(--abu)}' +
     '.kd-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.kd-f .isian{width:auto;margin:0;height:40px;padding-top:0;padding-bottom:0;font-size:14px}.kd-f label{font-size:13px;color:var(--abu);display:inline-flex;align-items:center;gap:6px}' +
     '.kd-f .tbl[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}' +
     '.kd-g{position:relative}.kd-g svg{display:block;width:100%;touch-action:pan-y}.kd-t{position:absolute;top:0;pointer-events:none;background:#fff;border:1px solid var(--garis);border-radius:10px;box-shadow:0 6px 18px rgba(15,27,42,.12);padding:8px 10px;font-size:12.5px;line-height:1.5;white-space:nowrap;z-index:2}' +
     '.kd-l{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--teks2)}.kd-l i{display:inline-block;width:20px;height:0;border-top:3px solid var(--biru);margin-right:7px;vertical-align:4px}.kd-l i.b{border-top:2px dashed #7B8794}' +
-    '.kd-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.kd-2>.cd{margin-bottom:16px}@media (max-width:560px){.kd-h td:nth-child(4),.kd-h th:nth-child(4){display:none}.kd-h td,.kd-h th{padding-left:4px!important;padding-right:4px!important;font-size:12.5px}}@media (max-width:900px){.kd-2{grid-template-columns:1fr;gap:0}.kd-u{grid-template-columns:1fr 1fr}.kd-u b{font-size:22px}.kd-u button{padding:12px}}';
+    '.kd-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.kd-2>.cd{margin-bottom:16px}@media (max-width:560px){.kd-h td:nth-child(4),.kd-h th:nth-child(4){display:none}.kd-h td,.kd-h th{padding-left:4px!important;padding-right:4px!important;font-size:12.5px}}@media (max-width:700px){.kd-k{grid-template-columns:1fr;gap:8px}.kd-k button{padding:10px 14px}}@media (max-width:900px){.kd-2{grid-template-columns:1fr;gap:0}.kd-u{grid-template-columns:1fr 1fr}.kd-u b{font-size:22px}.kd-u button{padding:12px}}';
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n) { return Math.round(Number(n) || 0).toLocaleString('id-ID'); }
   function $(i) { return document.getElementById(i); }
@@ -29,7 +30,7 @@
   function rentang(a, z) { return a === z ? hari(a) + ', ' + pdk(a) : a.slice(0, 7) === z.slice(0, 7) ? +a.slice(8) + '–' + pdk(z) : pdk(a) + ' – ' + pdk(z); }
   function jamBatas() { return new Date(Date.parse(A.d.batas) + 8 * 36e5).toISOString().slice(11, 16).replace(':', '.'); }
 
-  var A = { el: null, sb: null, d: null, M: null, toko: '', mode: 'bulan', dari: '', sampai: '', banding: 'bulan', galat: '', ambil: 0, sibuk: false };
+  var A = { el: null, sb: null, d: null, M: null, toko: '', mode: 'bulan', dari: '', sampai: '', banding: 'bulan', galat: '', ambil: 0, sibuk: false, k: null, kGalat: false, buka: null };
 
   // ---------- Hitungan ----------
   function nilai(d, k, p) { var x = d && A.M[d], n = 0; if (!x) return 0; TOKO.forEach(function (t) { if ((!p || p === t[0]) && x[t[0]]) n += +x[t[0]][k] || 0; }); return n; }
@@ -95,6 +96,25 @@
     sv.onpointerleave = tutup; sv.onblur = tutup; sv.onkeydown = function (e) { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); tampil(Math.max(0, Math.min(n - 1, k + (e.key === 'ArrowRight' ? 1 : -1)))); } else if (e.key === 'Escape') tutup(); };
   }
 
+  // ---------- Pekerjaan sekarang ----------
+  function kerja() {
+    if (!A.k) return A.kGalat ? '<div class="msg w" style="margin:14px 0 0">Jumlah pekerjaan sekarang belum terbaca. Dicoba lagi sebentar lagi.</div>' : '';
+    var jml = function (f) { return A.k.reduce(function (n, x) { return n + (+x[f] || 0); }, 0); };
+    var rinci = function (f) { return TOKO.map(function (t) { var x = A.k.filter(function (y) { return y.p === t[0]; })[0]; return x && +x[f] ? t[1] + ' ' + fmt(x[f]) : ''; }).filter(Boolean).join(' · '); };
+    return '<div class="kd-k" role="group" aria-label="Pekerjaan sekarang">' + [['atur', 'baru', 'Pesanan baru', 'semua sudah diatur', 'baruIns'], ['belum', 'cetak', 'Resi siap cetak', 'tidak ada resi yang menunggu', ''], ['kemas', 'kemas', 'Belum dikemas', 'tidak ada paket beresi yang menunggu', 'kemasIns']].map(function (b) {
+      var n = jml(b[1]), i = b[4] ? jml(b[4]) : 0, l = b[0] === 'kemas' ? jml('lewat') : 0;
+      return '<button type="button" data-kdk="' + b[0] + '" class="' + (n || i ? '' : 'nol') + '"><span class="a">' + fmt(n) + '</span><span class="t">' + b[2] + '<small>' + (rinci(b[1]) || (i ? '' : b[3])) + '</small>' + (i ? '<small class="o">' + (b[0] === 'atur' ? 'ditambah ' : 'termasuk ') + fmt(i) + ' instan</small>' : '') + (l ? '<small class="m">' + fmt(l) + ' dari hari sebelumnya</small>' : '') + '</span><span class="p" aria-hidden="true">›</span></button>'; }).join('') + '</div>';
+  }
+  function gambarKerja() {
+    var el = $('kdKerja'); if (!el) return; var h = kerja(), f = document.activeElement && document.activeElement.getAttribute('data-kdk'); if (el._h === h) return; el.innerHTML = h; el._h = h;
+    el.querySelectorAll('[data-kdk]').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-kdk'), c = k === 'atur' ? 'baru' : 'cetak', L = A.k.slice().sort(function (x, y) { return y[c] - x[c]; }); if (A.buka) A.buka(k, k !== 'kemas' && L[0] && +L[0][c] ? L[0].p : ''); }; });
+    if (f) { var g = el.querySelector('[data-kdk="' + f + '"]'); if (g) g.focus(); }
+  }
+  async function muatKerja() {
+    var z; try { z = await A.sb.rpc('kp_kerja_kini'); } catch (e) { z = { error: e }; }
+    A.kAmbil = Date.now(); if (z.error || !Array.isArray(z.data)) { A.k = null; A.kGalat = true; } else { A.k = z.data; A.kGalat = false; } gambarKerja();
+  }
+
   // ---------- Tampilan ----------
   function kartu(j, isi, ket) { return '<div class="cd"><div class="kpl"><h3>' + j + '</h3>' + (ket ? '<span class="sb">' + ket + '</span>' : '') + '</div>' + isi + '</div>'; }
   function bulatan(t) { return '<span aria-hidden="true" style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:' + t[2] + '"></span>'; }
@@ -121,10 +141,12 @@
       return '<tr><td style="white-space:nowrap">' + hari(d) + ', ' + pdk(d) + (ini ? '<small style="display:block;color:var(--abu)">sampai ' + jamBatas() + '</small>' : '') + '</td>' + TOKO.map(function (t) { return '<td class="r">' + fmt(nilai(d, k, t[0])) + '</td>'; }).join('') + '<td class="r"><b>' + fmt(n) + '</b></td><td class="r">' + tanda(n, nilai(c, k, ''), c >= A.d.awal, true) + '</td></tr>'; }).join('') + '</tbody></table></div>', 'dibanding hari sebelumnya');
   }
   function gambar() {
-    if (!A.d) { A.el.innerHTML = A.galat ? '<div class="msg bad">Dasbor gagal dimuat: ' + esc(A.galat) + '</div><button type="button" class="tbl" id="kdUlang">Coba lagi</button>' : '<div class="ksg">Memuat jumlah pesanan…</div>'; if ($('kdUlang')) $('kdUlang').onclick = muat; return; }
+    if (!$('kdIsi')) { A.el.innerHTML = '<div id="kdKerja"></div><div id="kdIsi"></div>'; gambarKerja(); }
+    var isi = $('kdIsi');
+    if (!A.d) { isi.innerHTML = A.galat ? '<div class="msg bad">Dasbor gagal dimuat: ' + esc(A.galat) + '</div><button type="button" class="tbl" id="kdUlang">Coba lagi</button>' : '<div class="ksg">Memuat jumlah pesanan…</div>'; if ($('kdUlang')) $('kdUlang').onclick = muat; return; }
     var C = caraBoleh(); if (!C.some(function (x) { return x[0] === A.banding; })) A.banding = 'sebelum';
     var P = pasangan(A.dari, A.sampai, A.banding), R = hitung(P, A.toko), pc = P.map(function (x) { return x[1]; }).filter(Boolean), tua = Date.now() - Date.parse(A.d.batas) > 2 * 36e5;
-    A.el.innerHTML = (tua ? '<div class="msg w">Data pesanan terakhir masuk ' + pdk(A.d.hari) + ' jam ' + jamBatas() + ', jadi pesanan setelah itu belum terhitung.</div>' : '') +
+    isi.innerHTML = (tua ? '<div class="msg w">Data pesanan terakhir masuk ' + pdk(A.d.hari) + ' jam ' + jamBatas() + ', jadi pesanan setelah itu belum terhitung.</div>' : '') +
       '<div class="kd-u">' + ['hari', 'kemarin', 'tujuh', 'bulan'].map(function (k) { var r = siapkan(k), z = hitung(pasangan(r[0], r[1], r[2]), A.toko); return '<button type="button" data-kd="' + k + '" aria-pressed="' + (A.mode === k) + '"><span class="n">' + r[3] + '</span><b>' + fmt(z.n) + '</b>' + tanda(z.n, z.c, z.ada) + '<small>' + r[4] + '</small></button>'; }).join('') + '</div>' +
       '<div class="cd"><div class="kpl"><h3>Pesanan masuk ' + esc(rentang(A.dari, A.sampai)) + '</h3><span>' + (R.ada ? '<b>' + fmt(R.n) + '</b> dari ' + fmt(R.c) + ' &nbsp;' : '<b>' + fmt(R.n) + '</b> &nbsp;') + tanda(R.n, R.c, R.ada) + '</span></div>' +
       '<div class="kd-f"><button type="button" class="tbl" data-kd="lalu" aria-pressed="' + (A.mode === 'lalu') + '">Bulan lalu</button><label>Dari <input class="isian" type="date" id="kdDari" min="' + A.d.awal + '" max="' + A.d.hari + '" value="' + A.dari + '"></label><label>sampai <input class="isian" type="date" id="kdSampai" min="' + A.d.awal + '" max="' + A.d.hari + '" value="' + A.sampai + '"></label>' +
@@ -148,7 +170,7 @@
   }
   function tampak() { return A.el && A.el.offsetParent !== null && !document.hidden; }
   var ukur; window.addEventListener('resize', function () { clearTimeout(ukur); ukur = setTimeout(function () { if (A.d && tampak()) grafik(pasangan(A.dari, A.sampai, A.banding)); }, 150); });
-  setInterval(function () { if (A.sb && tampak() && Date.now() - A.ambil > 5 * 6e4) muat(); }, 3e4);
+  setInterval(function () { if (!A.sb || !tampak()) return; if (Date.now() - (A.kAmbil || 0) > 55e3) muatKerja(); if (Date.now() - A.ambil > 5 * 6e4) muat(); }, 3e4);
 
-  window.KpDasbor = { gambar: function (el, sb) { if (!$('kdCss')) { var s = document.createElement('style'); s.id = 'kdCss'; s.textContent = CSS; document.head.appendChild(s); } A.el = el; A.sb = sb; gambar(); muat(); }, _A: A };
+  window.KpDasbor = { gambar: function (el, sb, buka) { if (!$('kdCss')) { var s = document.createElement('style'); s.id = 'kdCss'; s.textContent = CSS; document.head.appendChild(s); } A.el = el; A.sb = sb; A.buka = buka; gambar(); muatKerja(); muat(); }, _A: A };
 })();

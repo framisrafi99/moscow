@@ -218,7 +218,9 @@
   }
 
   function segarkan() { if (A.el && A.el.offsetParent !== null && !document.hidden && !A.jalan && !A.hasil && !A.atur && !A.el.querySelector('[data-yakin]')) muat(); }
-  window.CetakResi = { segarkan: segarkan, ambil: ambil, gambar: function (el, sb) {
+  // Dibuka dari Dasbor pesanan: langsung ke tab dan toko yang masih ada pekerjaannya. Tidak mengganggu cetak yang sedang berjalan.
+  function tuju(tab, toko) { if (A.jalan || A.hasil || A.atur) return; if (toko) A.toko = toko; A.tab = tab; A.tabPilih = true; A.aturPilih = {}; A.pesan = null; }
+  window.CetakResi = { segarkan: segarkan, ambil: ambil, tuju: tuju, gambar: function (el, sb) {
     A.el = el; A.sb = sb; gambar(); muat();
     // Data disegarkan tiap menit selama halaman terbuka, dan langsung saat ada paket instan baru (kpinstan.js).
     if (!A.detak) A.detak = setInterval(segarkan, 60000);
