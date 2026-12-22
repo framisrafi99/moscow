@@ -53,12 +53,14 @@
     return (h.pesanan || []).map(function (p) {
       var kls = p.hasil === 'ok' ? 'ck-ok' : p.hasil === 'sudah' ? 'ck-sudah' : 'ck-batal';
       var jdl = p.hasil === 'ok' ? 'Tercatat: sudah dikemas' : p.hasil === 'sudah' ? 'Sudah pernah discan (' + tglJam(p.waktu) + (p.oleh ? ', ' + esc(p.oleh) : '') + ')' : 'PESANAN DIBATALKAN, jangan dikirim';
-      return '<div class="ck-h ' + kls + '"><h4>' + jdl + '</h4><p>' + esc(NP[p.platform] || p.platform) + ' · pesanan ' + esc(p.no) + (p.resi ? ' · resi ' + esc(p.resi) : '') + (p.ekspedisi ? ' · ' + esc(p.ekspedisi) : '') + '</p>' + barang(p.barang) + '</div>';
+      return '<div class="ck-h ' + kls + '"><h4>' + jdl + '</h4><p>' + KpSisa.titik(p.platform) + '<b>' + esc(NP[p.platform] || p.platform) + '</b> · pesanan ' + esc(p.no) + (p.resi ? ' · resi ' + esc(p.resi) : '') + (p.ekspedisi ? ' · ' + esc(p.ekspedisi) : '') + '</p>' + barang(p.barang) + '</div>';
     }).join('');
   }
 
   function isiTab() {
     var D = A.data, t = A.tab, L = D[t] || [];
+    if (t === 'belum' && L.length) return KpSisa.daftar(D);
+    if (KpSisa.S.toko && t !== 'tunda') L = L.filter(function (x) { return x.p === KpSisa.S.toko; });
     if (!L.length) return '<div class="ksg">' + ({ belum: 'Semua paket yang sudah punya resi sudah discan.', scan: 'Belum ada yang discan hari ini.', tarik: 'Tidak ada paket yang perlu ditarik kembali.', tunda: 'Tidak ada kode yang belum dikenali.' })[t] + '</div>';
     if (t === 'tunda') return '<div class="ck-gulir"><table class="tabel ck-t"><tbody>' + L.map(function (x) {
       return '<tr><td><b>' + esc(x.kode) + '</b><small>discan ' + tglJam(x.w) + ' · menunggu data marketplace</small></td><td class="r"><button type="button" class="tbl" data-ck-hapus="' + esc(x.kode) + '">Hapus</button></td></tr>'; }).join('') + '</tbody></table></div>';
@@ -73,13 +75,9 @@
   function bawah() {
     var D = A.data, R = D.ringkas || {}, T = D.ditarik || {};
     var n = { belum: R.belum, scan: R.hariIni, tarik: R.tarik, tunda: R.tunda };
-    var h = '<div class="kp" style="margin:14px 0 4px">' +
-      '<div class="kt"><span class="l">Belum discan</span><span class="v angka' + (R.belum ? ' mn' : '') + '">' + fmt(R.belum) + '</span><span class="k">sudah punya resi, belum dikemas</span></div>' +
-      '<div class="kt"><span class="l">Discan hari ini</span><span class="v angka">' + fmt(R.hariIni) + '</span><span class="k">paket sudah dikemas</span></div>' +
-      '<div class="kt"><span class="l">Perlu ditarik kembali</span><span class="v angka' + (R.tarik ? ' mn' : '') + '">' + fmt(R.tarik) + '</span><span class="k">sudah discan, lalu dibatalkan</span></div>' +
-      '<div class="kt"><span class="l">Belum diatur pengirimannya</span><span class="v angka">' + fmt(R.belumDiatur) + '</span><span class="k">belum ada resi (atur di Master Online)</span></div></div>' +
+    var h = KpSisa.kotak(D) +
       '<p class="sb" style="margin:0 0 12px">Data pesanan terakhir ditarik: ' + ['shopee', 'tiktok', 'lazada'].filter(function (p) { return T[p]; }).map(function (p) { return NP[p] + ' ' + jam(T[p]); }).join(', ') +
-      '. Resi ditarik otomatis tiap 10–15 menit.' + (R.tanpaResi ? ' ' + fmt(R.tanpaResi) + ' pesanan siap kirim belum terbaca resinya.' : '') + '</p>';
+      '. ' + (R.belumDiatur ? fmt(R.belumDiatur) + ' pesanan belum diatur pengirimannya di Master Online, jadi belum punya resi.' : '') + (R.tanpaResi ? ' ' + fmt(R.tanpaResi) + ' pesanan siap kirim belum terbaca resinya.' : '') + '</p>';
     h += '<div class="cd"><div role="group" aria-label="Pilih daftar" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px">' + TAB.map(function (t) {
       return '<button type="button" class="tbl" data-ck-tab="' + t[0] + '" aria-pressed="' + (A.tab === t[0]) + '"' + (A.tab === t[0] ? ' style="background:var(--navy,#172434);color:#fff;border-color:var(--navy,#172434)"' : '') + '>' + t[1] + ' (' + fmt(n[t[0]]) + ')</button>'; }).join('') + '</div>' + isiTab() + '</div>';
     return h;
@@ -89,6 +87,7 @@
     b.innerHTML = bawah(); pasangBawah();
   }
   function pasangBawah() {
+    KpSisa.pasang(A.el, function () { gambarBawah(); fokus(); });
     A.el.querySelectorAll('[data-ck-tab]').forEach(function (b) { b.onclick = function () { A.tab = b.getAttribute('data-ck-tab'); gambarBawah(); fokus(); }; });
     A.el.querySelectorAll('[data-ck-urung]').forEach(function (b) { b.onclick = async function () {
       if (b.disabled) return; b.disabled = true; var p = b.getAttribute('data-ck-urung').split('|');
