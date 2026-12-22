@@ -535,6 +535,8 @@
     doc.text('Order ' + o.no + ' · ' + tglId(o.t), L + W, 28.5, { align: 'right' });
     doc.setFontSize(8); doc.setTextColor.apply(doc, abu); doc.text('Tanggal invoice ' + tgl, L + W, 33, { align: 'right' });
     doc.setDrawColor.apply(doc, tosca); doc.setLineWidth(0.8); doc.line(L, 40, L + W, 40);
+    // 23 Des 2026: barcode nomor order; discan di menu Kemas order untuk mencocokkan barang sebelum dikirim (kemasorder.js).
+    try { var kvB = document.createElement('canvas'); window.JsBarcode(kvB, o.no, { format: 'CODE128', displayValue: true, fontSize: 26, margin: 0, width: 4, height: 80 }); doc.addImage(kvB.toDataURL('image/png'), 'PNG', L + W - 52, 43, 52, 13); } catch (e) { }
     y = 47; doc.setFontSize(8); doc.text('KEPADA', L, y); doc.text('STATUS ORDER', L + W / 2 + 6, y);
     y += 5.5; doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor.apply(doc, tinta);
     doc.text(o.pl, L, y); doc.text(o.st, L + W / 2 + 6, y);

@@ -13,6 +13,7 @@
         // 1 Des 2026: dirapikan. "Barang datang" jadi menu sendiri (dulu tersembunyi di bawah daftar pengajuan, sehingga banyak barang
         // yang sudah dibayar tidak pernah ditandai diterima dan stoknya tidak bertambah).
         { k: 'order', nm: 'Order toko & reseller', ket: 'Order dari toko consignment, Toko Offline, dan reseller. Proses lalu kirim barangnya dari sini.', ik: 'nota', l: ['Order Masuk@.m'], pendek: 'Order' },
+        { k: 'kemasorder', nm: 'Kemas order', ket: 'Kemas order consignment dan reseller. Scan barcode order, lalu scan tiap barang. Salah barang, salah varian, kurang, atau lebih langsung ketahuan sebelum dikirim.', ik: 'setuju', panel: 'kemasorder', pendek: 'Kemas order' },
         { k: 'cekkirim', nm: 'Cek paket keluar', ket: 'Terakhir, saat paket ditumpuk untuk kurir: scan resi tiap paket. Jumlah paket keluar harus sama dengan jumlah resi, jadi yang belum dikemas atau tertinggal langsung ketahuan.', ik: 'setuju', panel: 'cekkirim', pendek: 'Cek keluar' },
         { k: 'label', nm: 'Label barcode', ket: 'Cetak label barcode untuk ditempel di barang. Tiap barang dan warna punya nomor sendiri.', ik: 'nota', panel: 'label', pendek: 'Label' },
         { k: 'salur', nm: 'Kirim ke saluran', ket: 'Kirim barang dari Gudang Utama ke Kantor Packing, toko, atau consignment.', ik: 'pemasok', l: ['Penyaluran@.m'], pendek: 'Kirim' },
@@ -1411,6 +1412,9 @@
     } else if (mm && mm.panel === 'bbbaru') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.BahanBaru) BahanBaru.gambar(el, M.sb, { nama: C.nama });
+    } else if (mm && mm.panel === 'kemasorder') {
+      el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
+      if (window.KemasOrder) KemasOrder.gambar(el, M.sb);
     } else if (mm && mm.panel === 'cekkirim') {
       // 22 Des 2026: Cek kirim Kantor Packing - scan resi paket yang sudah dikemas (cekkirim.js, sql/339).
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
