@@ -44,8 +44,22 @@
     gambar();
   }
 
+  // Aturan 22 Des 2026: resi belum dikenali -> langsung dicari ke marketplace, paket terbuka sendiri begitu ketemu (paling lama 45 detik).
+  function tunggu(ms) { return new Promise(function (x) { setTimeout(x, ms); }); }
+  async function cariLangsung(kode, r) {
+    A.batal = false; var mulai = Date.now(), minta = 0, lama = 0;
+    while (lama < 45 && !A.batal) {
+      info('', 'Resi baru, sedang dicari ke marketplace… ' + lama + ' detik', kode + ' · paket terbuka sendiri begitu ketemu, tidak perlu scan ulang.'); A.cari = true; gambar();
+      if (lama >= minta) { rpc('kp_resi_cari'); minta = lama + 17; }
+      await tunggu(3000);
+      var z = await rpc('kp_isi_buka', { p_kode: kode }); if (!z.error) { r = z; if (z.data.hasil !== 'tidak_ada') break; }
+      lama = Math.round((Date.now() - mulai) / 1000);
+    }
+    A.cari = false; return r;
+  }
   async function bukaResi(kode) {
     var r = await rpc('kp_isi_buka', { p_kode: kode });
+    if (!r.error && r.data.hasil === 'tidak_ada') r = await cariLangsung(kode, r);
     if (r.error) { info('bad', 'Resi gagal dibuka, scan ulang', r.error.message); return bunyi('salah'); }
     var d = r.data, p = (d.pesanan || [])[0] || {};
     if (d.hasil === 'ok') {
@@ -54,7 +68,7 @@
     }
     if (d.hasil === 'batal') info('bad', 'PESANAN DIBATALKAN, jangan dikirim', (NP[p.platform] || '') + ' · pesanan ' + p.no);
     else if (d.hasil === 'sudah') info('', 'Isi paket ini sudah pernah dicek', 'Pukul ' + jam(p.cek) + (p.cek_oleh ? ' oleh ' + p.cek_oleh : '') + '. Kalau perlu dicek ulang, batalkan dulu di Cek kirim.');
-    else if (d.hasil === 'tidak_ada') info('bad', 'Resi belum dikenali', d.kode + ' belum ada di data toko Official. Pesanan baru biasanya masuk dalam 25 menit; sesudah itu scan lagi.');
+    else if (d.hasil === 'tidak_ada') info('bad', 'Resi tidak ditemukan', d.kode + (A.batal ? ' belum selesai dicari.' : ' sudah dicari langsung ke Shopee, Tokopedia, dan Lazada toko Official, tapi tidak ada. Kemungkinan paket lama atau dari toko lain.'));
     else info('bad', 'Kode tidak dikenali', kode + ' bukan resi atau nomor pesanan.');
     bunyi('salah');
   }
@@ -133,7 +147,8 @@
       $('ipKode').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); kirim(); } }; $('ipCatat').onclick = kirim;
     }
     $('ipKode').placeholder = A.paket ? 'Scan label barang' : 'Scan resi paket';
-    $('ipInfo').innerHTML = A.info ? '<div class="ip-h ' + A.info.j + '"><h4>' + esc(A.info.h) + '</h4><p>' + esc(A.info.t) + '</p></div>' : '';
+    $('ipInfo').innerHTML = A.info ? '<div class="ip-h ' + A.info.j + '"><h4>' + esc(A.info.h) + '</h4><p>' + esc(A.info.t) + '</p>' + (A.cari ? '<button type="button" class="tbl" id="ipBatalCari" style="margin-top:8px">Berhenti mencari</button>' : '') + '</div>' : '';
+    if ($('ipBatalCari')) $('ipBatalCari').onclick = function () { A.batal = true; this.disabled = true; fokus(); };
     $('ipPaket').innerHTML = isiPaket(); $('ipHari').innerHTML = ringkas();
     var tanpa = function (id, semua) { return async function () {
       if (A.sibuk || !A.paket) return; A.sibuk = true;
