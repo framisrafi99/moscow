@@ -1,5 +1,6 @@
 // tiktok-kirim: BACA keterangan kirim pesanan TikTok Shop (Tokopedia): COD atau bukan, cara bayar, provinsi, kota, ekspedisi, nomor resi.
 //   ?kirim=<kunci>                                   -> pesanan yang berubah 72 jam terakhir (dipakai jadwal)
+//   ?kirim=<kunci>&jam=3                             -> hanya yang berubah 3 jam terakhir (dipakai pencarian resi langsung dari Kantor Packing)
 //   ?kirim=<kunci>&dari=YYYY-MM-DD&sampai=YYYY-MM-DD -> pesanan yang dibuat pada rentang itu (WITA)
 // Hanya memanggil orders/search (POST karena aturan TikTok, tidak mengubah apa pun).
 // Nama, telepon, dan alamat lengkap pembeli tidak disimpan; hanya provinsi dan kota.
@@ -71,7 +72,10 @@ Deno.serve(async (req: Request) => {
       if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) return json({ pesan: "Tanggal tidak dikenali. Pakai YYYY-MM-DD." }, 400);
       badan.create_time_ge = Math.floor(a / 1000); badan.create_time_lt = Math.floor(b / 1000) + 86400;
       urut = "create_time"; ket = `dibuat ${d} s.d. ${sp}`;
-    } else { badan.update_time_ge = Math.floor(Date.now() / 1000) - 72 * 3600; ket = "berubah 72 jam terakhir"; }
+    } else {
+      const jam = Math.max(1, Math.min(72, Math.floor(Number(q.get("jam"))) || 72));
+      badan.update_time_ge = Math.floor(Date.now() / 1000) - jam * 3600; ket = `berubah ${jam} jam terakhir`;
+    }
 
     let token = "", n = 0, halaman = 0, kolom: string[] = [], tingkat: string[] = [];
     const mulai = Date.now();

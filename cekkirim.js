@@ -49,7 +49,7 @@
   function kotakHasil() {
     var h = A.hasil; if (!h) return '';
     if (h.galat) return '<div class="ck-h ck-batal"><h4>Gagal mencatat</h4><p>' + esc(h.galat) + '</p></div>';
-    if (h.hasil === 'tunda' || h.hasil === 'salah') return '<div class="ck-h ck-tunda"><h4>' + (h.hasil === 'salah' ? 'Kode tidak dikenali' : 'Belum dikenali, kode disimpan') + '</h4><p>' + esc(h.kode) + ' · ' + esc(h.pesan || '') + '</p></div>';
+    if (h.hasil === 'tunda' || h.hasil === 'salah') return '<div class="ck-h ck-tunda"><h4>' + (h.hasil === 'salah' ? 'Kode tidak dikenali' : 'Belum dikenali, sedang dicari ke marketplace') + '</h4><p>' + esc(h.kode) + ' · ' + esc(h.pesan || '') + '</p></div>';
     return (h.pesanan || []).map(function (p) {
       var kls = p.hasil === 'ok' ? 'ck-ok' : p.hasil === 'sudah' ? 'ck-sudah' : 'ck-batal';
       var jdl = p.hasil === 'ok' ? 'Tercatat: sudah dikemas' : p.hasil === 'sudah' ? 'Sudah pernah discan (' + tglJam(p.waktu) + (p.oleh ? ', ' + esc(p.oleh) : '') + ')' : 'PESANAN DIBATALKAN, jangan dikirim';
@@ -125,6 +125,27 @@
     A.sibuk = false;
     if (gagal.length) pesan('Belum tercatat, scan ulang: ' + gagal.join(', '), true);
     if (berhasil) muat(true);
+    if (A.hasil && A.hasil.hasil === 'tunda') cariLangsung();
+  }
+  // Aturan 22 Des 2026: resi belum dikenali -> langsung dicari ke marketplace. Kodenya sudah disimpan, jadi scan paket lain boleh jalan terus;
+  // begitu pesanannya ketemu, kode dicocokkan sendiri (kp_cek_daftar) dan kotak hasil berubah hijau.
+  async function cariLangsung() {
+    if (A.mencari) { A.mencari = 3; return; }
+    A.mencari = 3;
+    while (A.mencari-- > 0) {
+      try { await A.sb.rpc('kp_resi_cari'); } catch (e) { }
+      await new Promise(function (x) { setTimeout(x, 8000); }); await muat(true); await new Promise(function (x) { setTimeout(x, 8000); }); await muat(true);
+      var h = A.hasil, T = (A.data && A.data.tunda) || [];
+      if (h && h.hasil === 'tunda' && !T.some(function (x) { return x.kode === h.kode; })) {
+        var r = await A.sb.rpc('kp_cek_scan', { p_kode: h.kode });
+        if (!r.error && A.hasil === h) {
+          (r.data.pesanan || []).forEach(function (p) { if (p.hasil === 'sudah') p.hasil = 'ok'; });
+          A.hasil = r.data; var e2 = document.getElementById('ckHasil'); if (e2) e2.innerHTML = kotakHasil(); bunyi((r.data.pesanan || []).every(function (p) { return p.hasil === 'ok'; }));
+        }
+      }
+      if (!T.length) break;
+    }
+    A.mencari = 0;
   }
 
   function gambar() {
