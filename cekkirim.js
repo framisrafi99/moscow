@@ -115,6 +115,7 @@
     var gagal = [], berhasil = false;
     while (A.antre.length) {
       var k = A.antre.shift(), r;
+      if (/^\d{4}$/.test(k)) { A.hasil = { hasil: 'salah', kode: k, pesan: 'Ini label barang, bukan resi. Scan barcode resi di paketnya.' }; bunyi(false); var h4 = document.getElementById('ckHasil'); if (h4) h4.innerHTML = kotakHasil(); continue; }
       try { r = await A.sb.rpc('kp_cek_scan', { p_kode: k }); } catch (e) { r = { error: { message: 'internet terputus' } }; }
       if (r.error) gagal.push(k); else berhasil = true;
       A.hasil = r.error ? { galat: k + ' belum tercatat: ' + r.error.message } : r.data;
