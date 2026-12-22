@@ -10,8 +10,8 @@
   function ambil(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
 
   var A = { el: null, sb: null, data: null, cari: '', kat: '', pilih: {}, lebar: Number(ambil('lbLebar', 20)) || 20, tinggi: Number(ambil('lbTinggi', 10)) || 10,
-    kolom: Number(ambil('lbKolom', 4)) || 4, jarak: Number(ambil('lbJarak', 2)), tepi: Number(ambil('lbTepi', 1)) };
-  if (!isFinite(A.jarak)) A.jarak = 2; if (!isFinite(A.tepi)) A.tepi = 1;
+    kolom: Number(ambil('lbKolom', 4)) || 4, jarak: Number(ambil('lbJarak', 2)), tepi: Number(ambil('lbTepi2', 0)) };
+  if (!isFinite(A.jarak)) A.jarak = 2; if (!isFinite(A.tepi)) A.tepi = 0;
 
   async function muat() {
     var r = await A.sb.rpc('barang_barcode_daftar');
@@ -54,7 +54,7 @@
     var kat = []; A.data.forEach(function (x) { if (x.kat && kat.indexOf(x.kat) === -1) kat.push(x.kat); });
     var h = '<div id="lbPesan"></div><div class="cd"><div class="kpl"><h3>Label barcode</h3><span class="sb">' + A.data.length + ' label (per barang dan warna)</span></div>' +
       '<p class="sb" style="margin:0 0 10px">Tiap barang dan warna punya nomor barcode sendiri yang tidak berubah. Isi jumlah label yang mau dicetak, lalu tekan Cetak. ' +
-      'Di jendela cetak pilih printer termal, ukuran kertas sesuai "Ukuran kertas" di bawah, margin "Tidak ada", skala 100%.</p>' +
+      'Di jendela cetak: Layout "Portrait", Paper size = ukuran label yang dibuat di driver printer (sama dengan "Ukuran kertas" di bawah), Margins "None", Scale 100, Headers and footers tidak dicentang.</p>' +
       '<div class="lb-atur"><label>Lebar label (mm)<input class="isian" type="number" id="lbLebar" min="15" max="110" step="0.5" value="' + A.lebar + '" style="width:90px"></label>' +
       '<label>Tinggi label (mm)<input class="isian" type="number" id="lbTinggi" min="8" max="110" step="0.5" value="' + A.tinggi + '" style="width:90px"></label>' +
       '<label>Label per baris<input class="isian" type="number" id="lbKolom" min="1" max="6" value="' + A.kolom + '" style="width:90px"></label>' +
@@ -72,9 +72,9 @@
     document.getElementById('lbCari').oninput = function () { A.cari = this.value; ulang(); };
     document.getElementById('lbKat').onchange = function () { A.kat = this.value; ulang(); };
     var atur = function (id, kunci, min, max, awal, bulat) {
-      document.getElementById(id).onchange = function () { var v = Number(this.value); if (!isFinite(v) || this.value === '') v = awal; v = Math.max(min, Math.min(max, bulat ? Math.round(v) : v)); A[kunci] = v; this.value = v; simpan(id, v); ukuranKertas(); };
+      document.getElementById(id).onchange = function () { var v = Number(this.value); if (!isFinite(v) || this.value === '') v = awal; v = Math.max(min, Math.min(max, bulat ? Math.round(v) : v)); A[kunci] = v; this.value = v; simpan(id === 'lbTepi' ? 'lbTepi2' : id, v); ukuranKertas(); };
     };
-    atur('lbLebar', 'lebar', 15, 110, 20); atur('lbTinggi', 'tinggi', 8, 110, 10); atur('lbKolom', 'kolom', 1, 6, 4, true); atur('lbJarak', 'jarak', 0, 10, 2); atur('lbTepi', 'tepi', 0, 10, 1);
+    atur('lbLebar', 'lebar', 15, 110, 20); atur('lbTinggi', 'tinggi', 8, 110, 10); atur('lbKolom', 'kolom', 1, 6, 4, true); atur('lbJarak', 'jarak', 0, 10, 2); atur('lbTepi', 'tepi', 0, 10, 0);
     ukuranKertas();
     document.getElementById('lbSatu').onclick = function () { tampil().forEach(function (x) { if (!A.pilih[x.bc]) A.pilih[x.bc] = 1; }); ulang(); };
     document.getElementById('lbKosong').onclick = function () { A.pilih = {}; ulang(); };
@@ -83,7 +83,7 @@
 
   // Ukuran kertas = satu baris label: tepi + (lebar x jumlah per baris) + jarak di antaranya; tinggi = tinggi satu label.
   function lebarKertas() { return Math.round((A.tepi * 2 + A.kolom * A.lebar + (A.kolom - 1) * A.jarak) * 10) / 10; }
-  function ukuranKertas() { var e = document.getElementById('lbKertas'); if (e) e.textContent = 'Ukuran kertas di jendela cetak: ' + String(lebarKertas()).replace('.', ',') + ' × ' + String(A.tinggi).replace('.', ',') + ' mm (satu baris berisi ' + A.kolom + ' label).'; }
+  function ukuranKertas() { var e = document.getElementById('lbKertas'); if (e) e.textContent = 'Ukuran kertas (Paper size) di driver printer: ' + String(lebarKertas()).replace('.', ',') + ' × ' + String(A.tinggi).replace('.', ',') + ' mm (satu baris berisi ' + A.kolom + ' label).'; }
   // Judul label (kode + warna) dimuatkan ke lebar label: huruf dikecilkan dulu (paling kecil 4,5pt), lalu kata terpanjang disingkat 3 huruf.
   function muatkan(kode, warna, lebarMm, f) {
     var kata = String(warna || '').split(' ').filter(Boolean), min = Math.min(f, 4.5);
@@ -98,6 +98,8 @@
     }
     return { t: teks(), f: f };
   }
+  // 22 Des 2026: @page TIDAK lagi menyebut ukuran. Kalau ukurannya disebut (lebar > tinggi), Chrome mengirimnya sebagai "landscape" dan
+  // driver printer label memutar cetakan 90 derajat. Ukuran diambil dari Paper size di jendela cetak (stock di driver), Layout: Portrait.
   // Satu halaman = satu baris label. Barcode digambar sebagai SVG; lebar tiap garis dibuat kelipatan titik printer (203 dpi = 0,125 mm)
   // supaya garisnya tajam dan terbaca scanner.
   function halamanCetak() {
@@ -122,7 +124,7 @@
     });
     for (var r = 0; r < sel.length; r += A.kolom) isi += '<div class="br">' + sel.slice(r, r + A.kolom).join('') + '</div>';
     return '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Label barcode</title><style>' +
-      '@page{size:' + lebarKertas() + 'mm ' + H + 'mm;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;color:#000}' +
+      '@page{margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;color:#000}' +
       '.br{width:' + lebarKertas() + 'mm;height:' + H + 'mm;padding:0 ' + A.tepi + 'mm;display:flex;gap:' + A.jarak + 'mm;overflow:hidden;page-break-after:always;break-after:page}' +
       '.lb{flex:0 0 ' + W + 'mm;width:' + W + 'mm;height:' + H + 'mm;padding:' + (kecil ? '.5mm 0' : '1.2mm 2mm') + ';overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}' +
       '.a{font-size:' + fA + 'pt;font-weight:700;line-height:1.05;white-space:nowrap;overflow:hidden;max-width:100%}' +
