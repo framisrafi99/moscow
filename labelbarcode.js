@@ -11,8 +11,8 @@
 
   var A = { el: null, sb: null, data: null, cari: '', kat: '', pilih: {}, lebar: Number(ambil('lbLebar', 20)) || 20, tinggi: Number(ambil('lbTinggi', 10)) || 10,
     kolom: Number(ambil('lbKolom', 4)) || 4, jarak: Number(ambil('lbJarak', 2)), tepi: Number(ambil('lbTepi2', 0)),
-    gx: Number(ambil('lbGeserX', 2)), gy: Number(ambil('lbGeserY', 1.5)) };   // geser cetakan (mm): hasil tes 22 Des di XP-420B cetakan terlalu ke kiri-atas
-  if (!isFinite(A.gx)) A.gx = 2; if (!isFinite(A.gy)) A.gy = 1.5;
+    gx: Number(ambil('lbGeserX2', -0.5)), gy: Number(ambil('lbGeserY2', 0)) };   // geser cetakan (mm): diukur dari hasil cetak 22 Des di XP-420B dengan stock 86 x 10 mm (sisa kertas kiri & kanan 2 mm)
+  if (!isFinite(A.gx)) A.gx = -0.5; if (!isFinite(A.gy)) A.gy = 0;
   if (!isFinite(A.jarak)) A.jarak = 2; if (!isFinite(A.tepi)) A.tepi = 0;
 
   async function muat() {
@@ -76,9 +76,9 @@
     document.getElementById('lbCari').oninput = function () { A.cari = this.value; ulang(); };
     document.getElementById('lbKat').onchange = function () { A.kat = this.value; ulang(); };
     var atur = function (id, kunci, min, max, awal, bulat) {
-      document.getElementById(id).onchange = function () { var v = Number(this.value); if (!isFinite(v) || this.value === '') v = awal; v = Math.max(min, Math.min(max, bulat ? Math.round(v) : v)); A[kunci] = v; this.value = v; simpan(id === 'lbTepi' ? 'lbTepi2' : id, v); ukuranKertas(); };
+      document.getElementById(id).onchange = function () { var v = Number(this.value); if (!isFinite(v) || this.value === '') v = awal; v = Math.max(min, Math.min(max, bulat ? Math.round(v) : v)); A[kunci] = v; this.value = v; simpan(/^lb(Tepi|Geser[XY])$/.test(id) ? id + '2' : id, v); ukuranKertas(); };
     };
-    atur('lbLebar', 'lebar', 15, 110, 20); atur('lbTinggi', 'tinggi', 8, 110, 10); atur('lbKolom', 'kolom', 1, 6, 4, true); atur('lbJarak', 'jarak', 0, 10, 2); atur('lbTepi', 'tepi', 0, 10, 0); atur('lbGeserX', 'gx', -6, 6, 0); atur('lbGeserY', 'gy', -6, 6, 0);
+    atur('lbLebar', 'lebar', 15, 110, 20); atur('lbTinggi', 'tinggi', 8, 110, 10); atur('lbKolom', 'kolom', 1, 6, 4, true); atur('lbJarak', 'jarak', 0, 10, 2); atur('lbTepi', 'tepi', 0, 10, 0); atur('lbGeserX', 'gx', -6, 6, -0.5); atur('lbGeserY', 'gy', -6, 6, 0);
     ukuranKertas();
     document.getElementById('lbSatu').onclick = function () { tampil().forEach(function (x) { if (!A.pilih[x.bc]) A.pilih[x.bc] = 1; }); ulang(); };
     document.getElementById('lbKosong').onclick = function () { A.pilih = {}; ulang(); };
