@@ -1,6 +1,6 @@
 -- 338 (22 Des 2026): persiapan aplikasi Kantor Packing.
 -- 1) Nomor resi pesanan marketplace (hanya baca dari API) di mp_api_pesanan_kirim.
--- 2) Barcode internal per kode + warna (barang belum punya barcode di kemasan). Nomor 6 angka, tetap, tidak dipakai ulang.
+-- 2) Barcode internal per kode + warna (barang belum punya barcode di kemasan). Nomor 4 angka mulai 1001 (22 Des: dipendekkan dari 6 angka supaya garisnya cukup tebal di label 20 x 10 mm), tetap, tidak dipakai ulang.
 alter table public.mp_api_pesanan_kirim add column if not exists resi text;
 create index if not exists mp_api_pesanan_kirim_resi on public.mp_api_pesanan_kirim (resi) where resi is not null;
 create or replace function public._mp_api_kirim_jaga() returns trigger language plpgsql as $$
@@ -15,7 +15,7 @@ begin
   return new;
 end $$;
 
-create sequence if not exists public.barang_barcode_no start 100001;
+create sequence if not exists public.barang_barcode_no start 1001;
 create table if not exists public.barang_barcode (
   barcode text primary key default nextval('public.barang_barcode_no')::text,
   kode text not null,
