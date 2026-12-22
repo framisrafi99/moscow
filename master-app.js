@@ -14,7 +14,7 @@
   // 5 Des 2026: ajuan penyesuaian saldo Kas tunai Toko Offline (ACC General Manager).
   var KS = null;
   // 22 Des 2026: isi tiap menu penjualan (kunci menu -> bagian yang tampil sebagai tombol di atas).
-  var KEL_JUAL = { jual: ['toko', 'omzet', 'order', 'pinjam', 'titip', 'cocok'], pasar: ['mkt', 'stokon', 'api'], bagi: ['bh', 'bonus', 'kenka'] };
+  var KEL_JUAL = { jual: ['toko', 'omzet', 'order', 'pinjam', 'titip', 'cocok'], pasar: ['mkt', 'prodharga', 'stokon', 'api'], bagi: ['bh', 'bonus', 'kenka'] };
   async function muatKs() { try { var r = await sb.rpc('toko_kas_sesuai_daftar', { p_toko: null }); KS = r.error ? null : r.data; } catch (e) { KS = null; } }
 
   M.mulai({
@@ -442,7 +442,7 @@
     $('bJual').innerHTML = '<div id="msgJual"></div>' +
       '<div class="chip" role="group" aria-label="Bagian penjualan">' +
       [['toko', 'Toko & consignment', ''], ['omzet', 'Omzet semua', ''], ['order', 'Order reseller', nOrder ? nOrder + ' berjalan' : ''], ['pinjam', 'Pinjaman barang', nPinjam ? nPinjam + ' belum kembali' : ''],
-        ['titip', 'Titipan staf', nAjuanTitip() ? nAjuanTitip() + ' ajuan' : ''], ['cocok', 'Cocokkan upload consignment', ''], ['mkt', 'Penjualan marketplace', ''], ['stokon', 'Stok jual online', ''], ['api', 'Sambungan marketplace', ''], ['bh', 'Bagi hasil consignment', ''], ['bonus', 'Bonus pengelola consignment', ''], ['kenka', 'Bagi hasil Kenka', '']].filter(function (b) { return (KEL_JUAL[J.kel] || KEL_JUAL.jual).indexOf(b[0]) > -1; }).map(function (b) {
+        ['titip', 'Titipan staf', nAjuanTitip() ? nAjuanTitip() + ' ajuan' : ''], ['cocok', 'Cocokkan upload consignment', ''], ['mkt', 'Penjualan marketplace', ''], ['prodharga', 'Produk & harga', ''], ['stokon', 'Stok jual online', ''], ['api', 'Sambungan marketplace', ''], ['bh', 'Bagi hasil consignment', ''], ['bonus', 'Bonus pengelola consignment', ''], ['kenka', 'Bagi hasil Kenka', '']].filter(function (b) { return (KEL_JUAL[J.kel] || KEL_JUAL.jual).indexOf(b[0]) > -1; }).map(function (b) {
         return '<button type="button" data-jb="' + b[0] + '" aria-pressed="' + (J.bagian === b[0]) + '"><span>' + b[1] + '</span><b>' + (b[2] || '&nbsp;') + '</b></button>';
       }).join('') + '</div>' +
       '<div class="periode" id="jPeriode"' + (J.bagian === 'toko' || J.bagian === 'omzet' || J.bagian === 'order' ? '' : ' hidden') + '><label>Dari<input class="isian" type="date" id="jDari" value="' + J.dari + '"></label><label>Sampai<input class="isian" type="date" id="jSampai" value="' + J.sampai + '"></label>' +
@@ -468,6 +468,8 @@
     // 12 Des 2026: sambungan API marketplace toko Official (mpapi.js, sql/306). Hanya baca.
     if (J.bagian === 'api') { if (window.MpApi) MpApi.gambar(el, sb); return; }
     // 22 Des 2026: stok jual online (Kantor Packing + Gudang utama) vs target 30 hari & stok marketplace (stokonline.js, sql/336). Hanya baca.
+    // 23 Des 2026: harga & stok tiap barang di 3 toko; layar yang sama dengan Kantor Packing (kpproduk.js, sql/359).
+    if (J.bagian === 'prodharga') { if (window.KpProduk) KpProduk.gambar(el, sb); return; }
     if (J.bagian === 'stokon') { if (window.StokOnline) StokOnline.gambar(el, sb); return; }
     if (J.bagian === 'bonus') { gambarBonus(el); return; }
     if (J.bagian === 'kenka') { gambarKenka(el); return; }
