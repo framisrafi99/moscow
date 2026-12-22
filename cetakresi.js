@@ -1,7 +1,7 @@
 /* =====================================================================
    CETAK RESI (Kantor Packing) - 22 Des 2026
    Pesanan yang sudah punya resi -> pilih -> file resi diambil langsung dari marketplace (Edge Function resi-cetak) -> digabung jadi satu PDF -> cetak.
-   Pesanan Shopee bisa langsung diminta pickup dari sini (Edge Function shopee-kirim, sql/353); Tokopedia & Lazada diatur di Master Online.
+   Atur pengiriman: Shopee lewat Edge Function shopee-kirim (sql/353), Tokopedia & Lazada lewat kirim-atur (sql/354). Yang belum dibuka diatur di Master Online.
    Paket instan / same-day (diambil ojek online) selalu dipisah di kotak sendiri, tidak ikut daftar dan tidak ikut tercetak bersama resi biasa.
    File resi tidak disimpan; hanya nomor pesanan yang dicatat sudah dicetak (kp_cetak, sql/352).
    ===================================================================== */
@@ -34,9 +34,10 @@
   // Belum dicetak: semua terpilih kecuali yang dilepas. Sudah dicetak: tidak ada yang terpilih kecuali dicentang (cetak ulang harus disengaja).
   function belumDiatur(p) { return A.bd.filter(function (x) { return x.p === p && !x.ins; }); }
   function isiTab() { return A.tab === 'atur' ? belumDiatur(A.toko) : daftar(A.toko, A.tab); }
-  function bisaAtur(p) { return p === 'shopee' && !!(A.c && A.c.pickup); }
+  function mode(p) { return A.c ? (A.c.atur ? A.c.atur[p] : p === 'shopee' ? A.c.pickup : '') || '' : ''; }   // '' = terkunci | uji = 1 pesanan sekali atur | ya
+  function bisaAtur(p) { return !!mode(p); }
   function terpilih(x) { var k = x.p + '|' + x.no; return A.tab === 'belum' ? !A.lepas[k] : A.tab === 'atur' ? !!A.aturPilih[k] : !!A.pilih[k]; }
-  function teksAtur(n) { return 'Atur pengiriman ' + fmt(A.c.pickup === 'uji' ? Math.min(n, 1) : Math.min(n, 50)) + ' pesanan'; }
+  function teksAtur(n) { return 'Atur pengiriman ' + fmt(Math.min(n, mode(A.toko) === 'uji' ? 1 : 50)) + ' pesanan'; }
   function bisa(p) { return p !== 'tiktok' || (A.c && A.c.tiktok); }
 
   function alasan(t) {
@@ -107,13 +108,18 @@
   }
   // ---------- Minta pickup Shopee ----------
   function hariTgl(t) { var d = new Date((Number(t) + 8 * 3600) * 1000); return ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][d.getUTCDay()] + ' ' + d.getUTCDate() + '/' + (d.getUTCMonth() + 1); }
-  async function panggilShopee(isi) {
-    try { var r = await A.sb.functions.invoke('shopee-kirim', { body: isi }); if (r.data) return r.data; var t = null; try { t = await r.error.context.json(); } catch (e) { } return { ok: false, pesan: (t && t.pesan) || 'Internet terputus.' }; } catch (e) { return { ok: false, pesan: 'Internet terputus.' }; }
+  async function panggilAtur(fungsi, isi) {
+    try { var r = await A.sb.functions.invoke(fungsi, { body: isi }); if (r.data) return r.data; var t = null; try { t = await r.error.context.json(); } catch (e) { } return { ok: false, pesan: (t && t.pesan) || 'Internet terputus.' }; } catch (e) { return { ok: false, pesan: 'Internet terputus.' }; }
   }
   async function mulaiAtur(L) {
     if (A.jalan || A.atur || !L.length) return;
-    L = L.slice(0, A.c.pickup === 'uji' ? 1 : 50); A.pesan = null; A.atur = { L: L, muat: true }; gambar();
-    var r = await panggilShopee({ aksi: 'pilihan', no: L.map(function (x) { return x.no; }) });
+    var p = L[0].p; L = L.slice(0, mode(p) === 'uji' ? 1 : 50); A.pesan = null;
+    if (p !== 'shopee') {   // cara serah (drop-off/pickup) mengikuti setelan toko di Seller Center, tidak ada jadwal yang dipilih
+      var H = {}; L.forEach(function (x) { var n = x.eks || 'Kurir pilihan ' + NP[p]; (H[n] = H[n] || { eks: n, cara: 'toko', ins: x.ins, L: [] }).L.push(x); });
+      A.atur = { p: p, L: L, G: Object.keys(H).map(function (n) { return H[n]; }), tolak: [] }; return gambar();
+    }
+    A.atur = { p: p, L: L, muat: true }; gambar();
+    var r = await panggilAtur('shopee-kirim', { aksi: 'pilihan', no: L.map(function (x) { return x.no; }) });
     if (!r.ok) { A.atur = null; A.pesan = { buruk: true, t: 'Jadwal jemput gagal diambil: ' + r.pesan }; return gambar(); }
     var K = {}, tolak = [];
     L.forEach(function (x) {
@@ -125,29 +131,29 @@
     });
     var G = Object.keys(K).map(function (n) { return K[n]; });
     G.forEach(function (g) { if (g.slot) g.slot.forEach(function (s, i) { if (s.saran && !g.ada) { g.i = i; g.ada = 1; } }); });
-    A.atur = { L: L, G: G.filter(function (g) { return g.cara === 'dropoff' || g.slot.length; }), tolak: tolak }; gambar();
+    A.atur = { p: p, L: L, G: G.filter(function (g) { return g.cara === 'dropoff' || g.slot.length; }), tolak: tolak }; gambar();
   }
   async function jalankanAtur() {
     var T = A.atur; if (!T || !T.G || A.jalan) return;
-    var kerja = []; T.G.forEach(function (g) { var s = g.slot && g.slot[g.i]; g.L.forEach(function (x) { kerja.push({ x: x, isi: { aksi: 'atur', no: x.no, cara: g.cara, tgl: s ? s.tgl : 0, teks: s ? s.teks : '' } }); }); });
-    A.jalan = { n: 0, dari: kerja.length, t: 'Meminta pickup ke Shopee' }; A.atur = null; gambar();
+    var kerja = [], p = T.p; T.G.forEach(function (g) { var s = g.slot && g.slot[g.i]; g.L.forEach(function (x) { kerja.push({ x: x, isi: p !== 'shopee' ? { aksi: 'atur', platform: p, no: x.no } : { aksi: 'atur', no: x.no, cara: g.cara, tgl: s ? s.tgl : 0, teks: s ? s.teks : '' } }); }); });
+    A.jalan = { n: 0, dari: kerja.length, t: p === 'shopee' ? 'Meminta pickup ke Shopee' : 'Mengatur pengiriman di ' + NP[p] }; A.atur = null; gambar();
     var jadi = [], tanpa = [], gagal = [];
-    var satu = async function () { while (kerja.length) { var k = kerja.shift(), r = await panggilShopee(k.isi); if (r.ok && r.hasil !== 'gagal') (r.resi ? jadi : tanpa).push(Object.assign({}, k.x, { resi: r.resi })); else gagal.push({ no: k.x.no, alasan: r.pesan || 'gagal' }); A.jalan.n++; var e = $('crJalan'); if (e) e.textContent = teksJalan(); } };
+    var satu = async function () { while (kerja.length) { var k = kerja.shift(), r = await panggilAtur(p === 'shopee' ? 'shopee-kirim' : 'kirim-atur', k.isi); if (r.ok && r.hasil !== 'gagal') (r.resi ? jadi : tanpa).push(Object.assign({}, k.x, { resi: r.resi })); else gagal.push({ no: k.x.no, alasan: r.pesan || 'gagal' }); A.jalan.n++; var e = $('crJalan'); if (e) e.textContent = teksJalan(); } };
     await Promise.all([satu(), satu()]);
     A.jalan = null; await muat();
     if (jadi.length) await siapkan(jadi.sort(function (a, b) { return urutan(a) < urutan(b) ? -1 : 1; }));
-    var t = (jadi.length + tanpa.length ? fmt(jadi.length + tanpa.length) + ' pesanan Shopee sudah diatur.' : '') + (tanpa.length ? ' ' + fmt(tanpa.length) + ' resinya belum keluar, tunggu sebentar lalu tekan "Ambil resi terbaru".' : '') + (gagal.length ? ' ' + fmt(gagal.length) + ' gagal: ' + gagal.slice(0, 3).map(function (g) { return g.no + ' (' + g.alasan + ')'; }).join(', ') + '.' : '');
+    var t = (jadi.length + tanpa.length ? fmt(jadi.length + tanpa.length) + ' pesanan ' + NP[p] + ' sudah diatur.' : '') + (tanpa.length ? ' ' + fmt(tanpa.length) + ' resinya belum keluar, tunggu sebentar lalu tekan "Ambil resi terbaru".' : '') + (gagal.length ? ' ' + fmt(gagal.length) + ' gagal: ' + gagal.slice(0, 3).map(function (g) { return g.no + ' (' + g.alasan + ')'; }).join(', ') + '.' : '');
     A.pesan = { buruk: !!gagal.length, t: ((A.pesan && A.pesan.buruk ? A.pesan.t + ' ' : '') + t).trim() }; gambar();
   }
   function kotakAtur() {
     var T = A.atur; if (!T) return '';
     if (T.muat) return '<div class="cd"><div class="ksg">Mengambil jadwal jemput dari Shopee…</div></div>';
     var n = T.G.reduce(function (a, g) { return a + g.L.length; }, 0), j = T.G.some(function (g) { return g.cara === 'pickup'; });
-    return '<div class="cd" style="border:2px solid var(--navy,#172434)"><h3 style="margin:0 0 8px">Atur pengiriman ' + fmt(n) + ' pesanan Shopee</h3>' + T.G.map(function (g, i) {
+    return '<div class="cd" style="border:2px solid var(--navy,#172434)"><h3 style="margin:0 0 8px">Atur pengiriman ' + fmt(n) + ' pesanan ' + NP[T.p] + '</h3>' + T.G.map(function (g, i) {
       return '<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:8px 0;border-top:1px solid var(--garis)"><span style="flex:1 1 200px"><b>' + esc(g.eks) + '</b><small style="display:block;color:var(--abu)">' + fmt(g.L.length) + ' pesanan' + (n === 1 ? ' · ' + esc(g.L[0].no) : '') + '</small></span>' +
-        (g.cara === 'pickup' ? '<label>Dijemput <select class="isian" data-cr-slot="' + i + '" style="width:auto;margin:0">' + g.slot.map(function (s, k) { return '<option value="' + k + '"' + (k === g.i ? ' selected' : '') + '>' + esc(hariTgl(s.tgl) + (s.teks ? ', ' + s.teks : '') + (s.saran && s.teks ? ' (disarankan)' : '')) + '</option>'; }).join('') + '</select></label>' : '<b style="color:#b45309">Antar sendiri ke agen, kurir ini tidak menjemput</b>') + '</div>'; }).join('') +
+        (g.cara === 'pickup' ? '<label>Dijemput <select class="isian" data-cr-slot="' + i + '" style="width:auto;margin:0">' + g.slot.map(function (s, k) { return '<option value="' + k + '"' + (k === g.i ? ' selected' : '') + '>' + esc(hariTgl(s.tgl) + (s.teks ? ', ' + s.teks : '') + (s.saran && s.teks ? ' (disarankan)' : '')) + '</option>'; }).join('') + '</select></label>' : g.cara === 'toko' ? '<span>' + (g.ins ? 'Ojek online dipanggil untuk mengambil' : 'Drop-off atau dijemput: ikut setelan toko') + '</span>' : '<b style="color:#b45309">Antar sendiri ke agen, kurir ini tidak menjemput</b>') + '</div>'; }).join('') +
       (T.tolak.length ? '<p style="color:var(--merah);margin:8px 0">' + fmt(T.tolak.length) + ' pesanan tidak bisa diatur sekarang: ' + esc(T.tolak.slice(0, 3).map(function (x) { return x.no + ' (' + x.alasan + ')'; }).join(', ')) + '</p>' : '') +
-      (n ? '<p style="margin:10px 0">Setelah ditekan, Shopee langsung memproses pesanan ini dan <b>tidak bisa dibatalkan dari aplikasi</b>.</p>' : '') +
+      (n ? '<p style="margin:10px 0">Setelah ditekan, ' + NP[T.p] + ' langsung memproses pesanan ini dan <b>tidak bisa dibatalkan dari aplikasi</b>.</p>' : '') +
       '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (n ? '<button type="button" class="tbl pri" id="crAturYa">' + (j ? 'Minta pickup' : 'Atur') + ' & cetak ' + fmt(n) + ' resi</button>' : '') + '<button type="button" class="tbl" id="crAturBatal">Batal</button></div></div>';
   }
 
@@ -175,14 +181,14 @@
       '<div class="kp" style="margin:0 0 12px" role="group" aria-label="Pilih toko">' + TOKO.map(function (p) {
         var on = A.toko === p; return '<button type="button" class="kt" data-cr-toko="' + p + '" aria-pressed="' + on + '"' + mati + ' style="font:inherit;text-align:left;cursor:pointer' + (on ? ';border-color:var(--navy,#172434);box-shadow:inset 0 0 0 1px var(--navy,#172434)' : '') + '"><span class="l">' + KpSisa.titik(p) + NP[p] + '</span><span class="v angka">' + fmt(daftar(p, 'belum').length) + '</span><span class="k">' + (bisa(p) ? 'belum dicetak' : 'cetak lewat Master Online dulu') + (belumDiatur(p).length ? ' · ' + fmt(belumDiatur(p).length) + ' belum diatur' : '') + '</span></button>';
       }).join('') + '</div>' +
-      '<p class="sb" style="margin:0 0 12px">' + (bdLain ? '<b>' + fmt(bdLain) + ' pesanan' + (bisaAtur('shopee') ? ' Tokopedia dan Lazada' : '') + ' belum diatur pengirimannya.</b> Atur dulu di Master Online, resinya muncul di sini setelah itu. ' : '') + '<button type="button" class="tbl" id="crSegar" style="margin-left:4px">Ambil resi terbaru</button></p>' +
+      '<p class="sb" style="margin:0 0 12px">' + (bdLain ? '<b>' + fmt(bdLain) + ' pesanan' + (bisaAtur('shopee') ? ' ' + TOKO.filter(function (p) { return !bisaAtur(p) && belumDiatur(p).length; }).map(function (p) { return NP[p]; }).join(' dan ') : '') + ' belum diatur pengirimannya.</b> Atur dulu di Master Online, resinya muncul di sini setelah itu. ' : '') + '<button type="button" class="tbl" id="crSegar" style="margin-left:4px">Ambil resi terbaru</button></p>' +
       '<div class="cd"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' + (bisaAtur(A.toko) ? [['atur', 'Belum diatur']] : []).concat([['belum', 'Belum dicetak'], ['sudah', 'Sudah dicetak']]).map(function (t) { return '<button type="button" class="tbl" data-cr-tab="' + t[0] + '" aria-pressed="' + (A.tab === t[0]) + '"' + mati + (A.tab === t[0] ? ' style="' + ak + '"' : '') + '>' + t[1] + ' (' + fmt(t[0] === 'atur' ? bd : daftar(A.toko, t[0]).length) + ')</button>'; }).join('') + '</div>';
     if (!bisa(A.toko)) h += '<div class="msg tunggu">Resi Tokopedia belum bisa dicetak dari sini karena izinnya belum aktif. Sementara cetak lewat Master Online, lalu tekan "Tandai sudah dicetak".</div>';
     if (!L.length) h += '<div class="ksg">' + (A.tab === 'atur' ? 'Semua pesanan ' + NP[A.toko] + ' sudah diatur.' : A.tab === 'belum' ? 'Semua resi ' + NP[A.toko] + ' sudah dicetak.' : 'Belum ada resi yang dicetak.') + '</div>';
     else {
       h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">' + (A.jalan ? '' :
         (A.tab === 'atur' ? '<button type="button" class="tbl pri" id="crAtur"' + (n && !kunci ? '' : ' disabled') + '>' + teksAtur(n) + '</button>' : bisa(A.toko) ? '<button type="button" class="tbl pri" id="crCetak"' + (n && !kunci ? '' : ' disabled') + '>' + (A.tab === 'sudah' ? 'Cetak ulang ' : 'Cetak ') + fmt(Math.min(n, MAKS)) + ' resi</button>' : '') +
-        (A.tab === 'belum' ? '<button type="button" class="tbl" id="crTandai"' + (n && !kunci ? '' : ' disabled') + '>Tandai sudah dicetak</button>' : '') + '<label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="crSemua"' + (n === L.length ? ' checked' : '') + mati + '> Pilih semua</label>' + (A.tab !== 'atur' && n > MAKS ? '<span class="sb">paling banyak ' + MAKS + ' sekali cetak</span>' : '') + (A.tab === 'atur' && A.c.pickup === 'uji' ? '<span class="sb">Uji coba: hanya 1 pesanan sekali atur, dan hanya akun manajemen.</span>' : '')) + '</div>' +
+        (A.tab === 'belum' ? '<button type="button" class="tbl" id="crTandai"' + (n && !kunci ? '' : ' disabled') + '>Tandai sudah dicetak</button>' : '') + '<label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="crSemua"' + (n === L.length ? ' checked' : '') + mati + '> Pilih semua</label>' + (A.tab !== 'atur' && n > MAKS ? '<span class="sb">paling banyak ' + MAKS + ' sekali cetak</span>' : '') + (A.tab === 'atur' && mode(A.toko) === 'uji' ? '<span class="sb">Uji coba: hanya 1 pesanan sekali atur, dan hanya akun manajemen.</span>' : '')) + '</div>' +
         '<div data-cr-gulir style="max-height:560px;overflow:auto"><table class="tabel"><tbody>' + L.map(function (x) {
           var c = cetakan(x), k = esc(x.p + '|' + x.no);
           return '<tr><td style="width:34px;vertical-align:top"><input type="checkbox" data-cr-p="' + k + '"' + (terpilih(x) ? ' checked' : '') + mati + ' aria-label="Pilih ' + esc(x.resi || x.no) + '"></td><td><b>' + esc(isiBarang(x)) + '</b><small style="display:block;color:var(--abu)">' + (x.resi ? 'resi ' + esc(x.resi) + ' · ' + wita(x.w) : 'pesanan ' + esc(x.no) + ' · masuk ' + wita(x.w) + (x.eks ? ' · ' + esc(x.eks) : '') + (x.batas ? ' · kirim sebelum ' + wita(x.batas) : '')) + (x.lewat ? ' · <b style="color:var(--merah)">dari hari sebelumnya</b>' : '') + (c ? ' · ' + (c.kali ? 'dicetak ' + (c.kali > 1 ? fmt(c.kali) + ' kali, terakhir ' : '') : 'ditandai ') + wita(c.w) + (c.oleh ? ' ' + esc(c.oleh) : '') : '') + '</small></td></tr>';
@@ -195,10 +201,10 @@
     if ($('crAturBatal')) $('crAturBatal').onclick = function () { A.atur = null; gambar(); };
     A.el.querySelectorAll('[data-cr-slot]').forEach(function (b) { b.onchange = function () { A.atur.G[+b.getAttribute('data-cr-slot')].i = +b.value; }; });
     A.el.querySelectorAll('[data-cr-ins]').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-k'), x = A.bd.concat(A.d.belum).filter(function (y) { return y.p + '|' + y.no === k; })[0]; if (!x) return; if (b.getAttribute('data-cr-ins') === 'atur') mulaiAtur([x]); else siapkan([x]); }; });
-    A.el.querySelectorAll('[data-cr-toko]').forEach(function (b) { b.onclick = function () { A.toko = b.getAttribute('data-cr-toko'); A.pesan = null; gambar(); }; });
+    A.el.querySelectorAll('[data-cr-toko]').forEach(function (b) { b.onclick = function () { A.toko = b.getAttribute('data-cr-toko'); A.aturPilih = {}; A.pesan = null; gambar(); }; });
     A.el.querySelectorAll('[data-cr-tab]').forEach(function (b) { b.onclick = function () { A.tab = b.getAttribute('data-cr-tab'); A.pesan = null; gambar(); }; });
-    var ubah = function (k, v) { if (A.tab === 'belum') { if (v) delete A.lepas[k]; else A.lepas[k] = 1; } else if (A.tab === 'atur') { if (A.c.pickup === 'uji' && v) A.aturPilih = {}; if (v) A.aturPilih[k] = 1; else delete A.aturPilih[k]; } else if (v) A.pilih[k] = 1; else delete A.pilih[k]; };
-    var ringkas = function () { var m = L.filter(terpilih).length, t = $('crCetak'), u = $('crAtur'); if (u) { u.disabled = !m; u.textContent = teksAtur(m); if (A.c.pickup === 'uji') A.el.querySelectorAll('[data-cr-p]').forEach(function (b) { b.checked = !!A.aturPilih[b.getAttribute('data-cr-p')]; }); } if (t) { t.disabled = !m; t.textContent = (A.tab === 'sudah' ? 'Cetak ulang ' : 'Cetak ') + fmt(Math.min(m, MAKS)) + ' resi'; } if ($('crTandai')) $('crTandai').disabled = !m; if ($('crSemua')) $('crSemua').checked = m === L.length; };
+    var ubah = function (k, v) { if (A.tab === 'belum') { if (v) delete A.lepas[k]; else A.lepas[k] = 1; } else if (A.tab === 'atur') { if (mode(A.toko) === 'uji' && v) A.aturPilih = {}; if (v) A.aturPilih[k] = 1; else delete A.aturPilih[k]; } else if (v) A.pilih[k] = 1; else delete A.pilih[k]; };
+    var ringkas = function () { var m = L.filter(terpilih).length, t = $('crCetak'), u = $('crAtur'); if (u) { u.disabled = !m; u.textContent = teksAtur(m); if (mode(A.toko) === 'uji') A.el.querySelectorAll('[data-cr-p]').forEach(function (b) { b.checked = !!A.aturPilih[b.getAttribute('data-cr-p')]; }); } if (t) { t.disabled = !m; t.textContent = (A.tab === 'sudah' ? 'Cetak ulang ' : 'Cetak ') + fmt(Math.min(m, MAKS)) + ' resi'; } if ($('crTandai')) $('crTandai').disabled = !m; if ($('crSemua')) $('crSemua').checked = m === L.length; };
     A.el.querySelectorAll('[data-cr-p]').forEach(function (b) { b.onchange = function () { ubah(b.getAttribute('data-cr-p'), b.checked); ringkas(); }; });
     if ($('crSemua')) $('crSemua').onchange = function () { var v = this.checked; L.forEach(function (x) { ubah(x.p + '|' + x.no, v); }); gambar(); };
     if ($('crCetak')) $('crCetak').onclick = function () { siapkan(); };
