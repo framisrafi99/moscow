@@ -1,6 +1,6 @@
 /* =====================================================================
    LABEL BARCODE (Master Data › Label barcode, dan aplikasi staf produksi › Label barcode) - 22 Des 2026
-   Barang belum punya barcode di kemasan. Tiap kode barang + warna mendapat nomor barcode 6 angka (tabel barang_barcode,
+   Barang belum punya barcode di kemasan. Tiap kode barang + warna mendapat nomor barcode 4 angka (tabel barang_barcode,
    sql/338) yang tetap dan tidak dipakai ulang. Halaman ini mencetak labelnya di printer termal (Code 128).
    Butuh: jsbarcode128.js. Data: rpc barang_barcode_daftar().
    ===================================================================== */
@@ -9,9 +9,9 @@
   function simpan(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
   function ambil(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
 
-  var A = { el: null, sb: null, data: null, cari: '', kat: '', pilih: {}, lebar: Number(ambil('lbLebar', 40)) || 40, tinggi: Number(ambil('lbTinggi', 30)) || 30,
-    kolom: Number(ambil('lbKolom', 1)) || 1, jarak: Number(ambil('lbJarak', 2)), tepi: Number(ambil('lbTepi', 0)) };
-  if (!isFinite(A.jarak)) A.jarak = 2; if (!isFinite(A.tepi)) A.tepi = 0;
+  var A = { el: null, sb: null, data: null, cari: '', kat: '', pilih: {}, lebar: Number(ambil('lbLebar', 20)) || 20, tinggi: Number(ambil('lbTinggi', 10)) || 10,
+    kolom: Number(ambil('lbKolom', 4)) || 4, jarak: Number(ambil('lbJarak', 2)), tepi: Number(ambil('lbTepi', 1)) };
+  if (!isFinite(A.jarak)) A.jarak = 2; if (!isFinite(A.tepi)) A.tepi = 1;
 
   async function muat() {
     var r = await A.sb.rpc('barang_barcode_daftar');
@@ -74,7 +74,7 @@
     var atur = function (id, kunci, min, max, awal, bulat) {
       document.getElementById(id).onchange = function () { var v = Number(this.value); if (!isFinite(v) || this.value === '') v = awal; v = Math.max(min, Math.min(max, bulat ? Math.round(v) : v)); A[kunci] = v; this.value = v; simpan(id, v); ukuranKertas(); };
     };
-    atur('lbLebar', 'lebar', 15, 110, 40); atur('lbTinggi', 'tinggi', 8, 110, 30); atur('lbKolom', 'kolom', 1, 6, 1, true); atur('lbJarak', 'jarak', 0, 10, 2); atur('lbTepi', 'tepi', 0, 10, 0);
+    atur('lbLebar', 'lebar', 15, 110, 20); atur('lbTinggi', 'tinggi', 8, 110, 10); atur('lbKolom', 'kolom', 1, 6, 4, true); atur('lbJarak', 'jarak', 0, 10, 2); atur('lbTepi', 'tepi', 0, 10, 1);
     ukuranKertas();
     document.getElementById('lbSatu').onclick = function () { tampil().forEach(function (x) { if (!A.pilih[x.bc]) A.pilih[x.bc] = 1; }); ulang(); };
     document.getElementById('lbKosong').onclick = function () { A.pilih = {}; ulang(); };
@@ -103,28 +103,28 @@
   function halamanCetak() {
     var W = A.lebar, H = A.tinggi, peta = {}, sel = [], isi = '';
     A.data.forEach(function (x) { peta[x.bc] = x; });
-    var kecil = H < 20, adaNama = H >= 22;
-    var hTeks = (kecil ? 2.6 : 3.4) + (adaNama ? 2.4 : 0) + (kecil ? 2.2 : 2.8);
-    var hBar = Math.max(4, H - hTeks - (kecil ? 1.6 : 3));
+    var kecil = H < 20, adaNama = H >= 22, adaNo = H >= 12;   // label 10 mm: baris nomor dibuang supaya barcode cukup tinggi
+    var hTeks = (kecil ? 2.2 : 3.4) + (adaNama ? 2.4 : 0) + (adaNo ? (kecil ? 2.2 : 2.8) : 0);
+    var hBar = Math.max(4, H - hTeks - (kecil ? 1.4 : 3));
     var fA = kecil ? 5.5 : W >= 40 ? 9 : 7.5;
     Object.keys(A.pilih).sort().forEach(function (bc) {
       var x = peta[bc]; if (!x) return;
       var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       window.JsBarcode(svg, bc, { format: 'CODE128', displayValue: false, margin: 0, width: 1, height: 40 });
       var modul = parseFloat(svg.getAttribute('width')) || 68;
-      var titik = [3, 2, 1].filter(function (k) { return modul * k * 0.125 <= W - 4; })[0] || 1;
+      var titik = [3, 2, 1].filter(function (k) { return (modul + 20) * k * 0.125 <= W; })[0] || 1;   // + ruang kosong 10 garis di kiri & kanan
       var lb = Math.round(modul * titik * 0.125 * 1000) / 1000;
       svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('shape-rendering', 'crispEdges'); svg.removeAttribute('width'); svg.removeAttribute('height'); svg.removeAttribute('style');
-      var jd = muatkan(x.k, x.w, W - (kecil ? 1.6 : 4), fA);
+      var jd = muatkan(x.k, x.w, W - (kecil ? 1.2 : 4), fA);
       var satu = '<div class="lb"><div class="a"' + (jd.f !== fA ? ' style="font-size:' + jd.f + 'pt"' : '') + '>' + esc(jd.t) + '</div>' + (adaNama ? '<div class="n">' + esc(x.n) + '</div>' : '') +
-        '<div class="b" style="width:' + lb + 'mm">' + svg.outerHTML + '</div><div class="c">' + esc(bc) + '</div></div>';
+        '<div class="b" style="width:' + lb + 'mm">' + svg.outerHTML + '</div>' + (adaNo ? '<div class="c">' + esc(bc) + '</div>' : '') + '</div>';
       for (var i = 0; i < A.pilih[bc]; i++) sel.push(satu);
     });
     for (var r = 0; r < sel.length; r += A.kolom) isi += '<div class="br">' + sel.slice(r, r + A.kolom).join('') + '</div>';
     return '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Label barcode</title><style>' +
       '@page{size:' + lebarKertas() + 'mm ' + H + 'mm;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;color:#000}' +
       '.br{width:' + lebarKertas() + 'mm;height:' + H + 'mm;padding:0 ' + A.tepi + 'mm;display:flex;gap:' + A.jarak + 'mm;overflow:hidden;page-break-after:always;break-after:page}' +
-      '.lb{flex:0 0 ' + W + 'mm;width:' + W + 'mm;height:' + H + 'mm;padding:' + (kecil ? '.6mm .8mm' : '1.2mm 2mm') + ';overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}' +
+      '.lb{flex:0 0 ' + W + 'mm;width:' + W + 'mm;height:' + H + 'mm;padding:' + (kecil ? '.5mm 0' : '1.2mm 2mm') + ';overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}' +
       '.a{font-size:' + fA + 'pt;font-weight:700;line-height:1.05;white-space:nowrap;overflow:hidden;max-width:100%}' +
       '.n{font-size:6pt;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}' +
       '.b{height:' + hBar + 'mm;margin:' + (kecil ? '.3mm 0 .2mm' : '.6mm 0 .3mm') + '}.b svg{width:100%;height:100%;display:block}' +
