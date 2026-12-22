@@ -2621,7 +2621,7 @@
     h += '<p class="tl">' + list.length + ' pengajuan · perkiraan nilai ' + rp(tot) + '</p>';
     // Tandai banyak sekaligus (tab Sudah di-ACC): centang pengajuan, lalu satu tombol untuk semua.
     if (acc) {
-      var antreM = antreAjuan(), bisaM = list.filter(function (a) { return (a.st === 'Disetujui' || a.st === 'Dipesan') && !(antreM[a.no] && antreM[a.no].status === 'menunggu'); });
+      var antreM = antreAjuan(), bisaM = list.filter(function (a) { return (a.st === 'Disetujui' || (a.st === 'Dipesan' && !terimaStaf(a))) && !(antreM[a.no] && antreM[a.no].status === 'menunggu'); });
       P.pilih = P.pilih || {};
       Object.keys(P.pilih).forEach(function (no) { if (!bisaM.some(function (a) { return a.no === no; })) delete P.pilih[no]; });
       var nS = bisaM.filter(function (a) { return a.st === 'Disetujui' && P.pilih[a.no]; }).length, nP = bisaM.filter(function (a) { return a.st === 'Dipesan' && P.pilih[a.no]; }).length;
@@ -2650,7 +2650,8 @@
         else if (a.st === 'Disetujui') c += '<div class="mini"><label>Dipesan ke / ref PO<input class="isian" data-f="ref" maxlength="120"></label><label>Perkiraan datang<input class="isian" type="date" data-f="eta" min="' + esc(hi) + '"></label><label>Alasan (wajib bila dibatalkan)<input class="isian" data-f="cat" maxlength="300"></label></div>' +
           '<div class="aksi-baris"><button type="button" class="tbl pri" data-aj-a="pesan">Tandai dipesan</button><button type="button" class="tbl" data-aj-a="batal">Batalkan</button></div>';
         else if (a.st === 'Dipesan') c += '<div class="mini"><label style="grid-column:span 2">Alasan (wajib bila dibatalkan)<input class="isian" data-f="cat" maxlength="300"></label></div>' +
-          '<div class="aksi-baris"><button type="button" class="tbl pri" data-aj-a="terima">Tandai diterima</button><button type="button" class="tbl" data-aj-a="batal">Batalkan</button></div>';
+          (terimaStaf(a) ? '<div class="sb" style="margin-top:6px">Penerimaan barang ' + esc(a.bg) + ' dicatat staf di aplikasinya (' + (a.bg === 'Bahan Baku' ? 'form Bahan Baku: Pembelian lalu Sampai' : 'aplikasi Produksi: Diterima') + '), supaya stok ikut bertambah.</div>' : '') +
+          '<div class="aksi-baris">' + (terimaStaf(a) ? '' : '<button type="button" class="tbl pri" data-aj-a="terima">Tandai diterima</button>') + '<button type="button" class="tbl" data-aj-a="batal">Batalkan</button></div>';
         if (ACC.indexOf(a.st) > -1) {
           c += '<div class="aksi-baris" style="margin-top:8px"><button type="button" class="tbl" data-aj-a="kqBuka">' + (P.buka['kq:' + a.no] ? 'Tutup koreksi qty' : 'Koreksi qty dibeli') + '</button></div>';
           if (P.buka['kq:' + a.no]) c += '<div class="mini" style="background:#F3F8FC;padding:10px;border-radius:12px"><label>Qty dibeli (' + esc(a.s) + ')<input class="isian angka" inputmode="decimal" data-f="kq" value="' + esc(String(qv).replace('.', ',')) + '"></label>' +
@@ -2746,6 +2747,8 @@
     await muatAksi(); gambarPurch();
     $('msgPurch').innerHTML = '<div class="msg ok">' + esc(r.data.pesan) + ' Daftar di halaman ini diperbarui dalam beberapa detik.</div>';
   }
+  // 22 Des 2026: barang Bahan Baku & Produksi diterima lewat aplikasi staf (stok ikut bertambah), bukan dari sini (sql/348).
+  function terimaStaf(a) { return a && (a.bg === 'Bahan Baku' || a.bg === 'Produksi'); }
   async function aksiMassal(b) {
     var a = b.getAttribute('data-massal'), g = D.pengadaan, st = a === 'pesan' ? 'Disetujui' : 'Dipesan';
     var L = g.ajuan.filter(function (x) { return x.st === st && P.pilih && P.pilih[x.no]; });
