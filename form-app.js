@@ -90,6 +90,7 @@
         { k: 'impor', nm: 'Impor', ket: 'Barang impor dari ACC, dibayar, dalam perjalanan, sampai diterima gudang.', ik: 'purch', panel: 'kimpor' },
         { k: 'gaji', nm: 'Payroll', ket: 'Proses gaji staf, kasbon, dan kirim slip gaji lewat WA.', ik: 'uang', panel: 'kgaji', pendek: 'Gaji' },
         { k: 'hpp', nm: 'HPP & harga jual', ket: 'HPP, harga jual, dan margin per barang. Barang baru diisi harga jualnya di sini.', ik: 'harga', l: ['HPP & Harga@#kbTabs'], pendek: 'HPP' },
+        { k: 'hargatoko', nm: 'Perubahan harga toko', ket: 'Harga di Shopee, Tokopedia, dan Lazada yang diubah dari Kantor Packing atau Master Data. Perubahan lewat Master Online tidak tercatat di sini.', ik: 'riwayat', panel: 'khargatoko', pendek: 'Harga toko' },
         { grup: 'LAINNYA' },
         { k: 'naik', nm: 'ACC HPP naik', ket: 'HPP baru dari barang yang diterima gudang, menunggu persetujuan Mike.', ik: 'dasbor', l: ['Harga naik@#kbTabs'], pendek: 'ACC HPP' },
         { k: 'imporlama', nm: 'Bayar manual, DP & pelunasan', ket: 'Pembayaran impor tanpa bukti Telegram, DP, pelunasan, dan biaya PO manual.', ik: 'uang', l: ['Impor@#kbTabs'], pendek: 'Bayar manual' },
@@ -1401,6 +1402,9 @@
     } else if (mm && mm.panel === 'kberanda') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       berandaMike(el);
+    } else if (mm && mm.panel === 'khargatoko') {
+      el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
+      if (window.HargaToko) HargaToko.gambar(el, M.sb);
     } else if (mm && mm.panel === 'kprofit') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.ProfitBulanan) ProfitBulanan.muat(el, M.sb, { nama: C.nama || (C.peran === 'kendali_bisnis' ? 'Mike' : '') });
