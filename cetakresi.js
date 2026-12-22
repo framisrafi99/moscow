@@ -41,10 +41,18 @@
     for (var i = 0; i < L.length; i += POTONG) potong.push(L.slice(i, i + POTONG));
     var kerja = async function () {
       while (potong.length) {
-        var g = potong.shift(), r;
-        try { r = await A.sb.functions.invoke('resi-cetak', { body: { platform: p, no: g.map(function (x) { return x.no; }) } }); } catch (e) { r = { error: e }; }
-        if (r.error || !r.data || !r.data.ok) { galat = (r.data && r.data.pesan) || 'Internet terputus.'; g.forEach(function (x) { gagal.push({ no: x.no, alasan: alasan(galat) }); }); }
-        else { r.data.file.forEach(function (f) { file[f.no[0]] = file[f.no[0]] || []; file[f.no[0]].push(f); }); r.data.gagal.forEach(function (x) { gagal.push({ no: x.no, alasan: alasan(x.alasan) }); }); }
+        var g = potong.shift(), minta = g.map(function (x) { return x.no; }), r, sisa = [];
+        // Resi yang gagal dicoba lagi otomatis (paling banyak 4 kali): marketplace kadang menolak sesaat atau filenya belum siap.
+        for (var u = 0; u < 4 && minta.length; u++) {
+          if (u) await new Promise(function (x) { setTimeout(x, 1500 * u); });
+          try { r = await A.sb.functions.invoke('resi-cetak', { body: { platform: p, no: minta } }); } catch (e) { r = { error: e }; }
+          if (r.error || !r.data || !r.data.ok) { galat = (r.data && r.data.pesan) || 'Internet terputus.'; sisa = minta.map(function (n) { return { no: n, alasan: galat }; }); continue; }
+          r.data.file.forEach(function (f) { file[f.no[0]] = file[f.no[0]] || []; file[f.no[0]].push(f); });
+          var tetap = function (x) { return /dibatalkan|belum punya resi|tidak ditemukan/.test(x.alasan) || !!file[x.no]; };
+          r.data.gagal.filter(tetap).forEach(function (x) { gagal.push({ no: x.no, alasan: alasan(x.alasan) }); });
+          sisa = r.data.gagal.filter(function (x) { return !tetap(x); }); minta = sisa.map(function (x) { return x.no; });
+        }
+        sisa.forEach(function (x) { gagal.push({ no: x.no, alasan: alasan(x.alasan) }); });
         A.jalan.n += g.length; var e = $('crJalan'); if (e) e.textContent = teksJalan();
       }
     };
