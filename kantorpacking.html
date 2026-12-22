@@ -18,6 +18,7 @@
 </head>
 <body>
 <main id="mIsi">
+  <section data-bagian="dasbor" id="bDasbor"><div class="ksg">Memuat jumlah pesanan…</div></section>
   <section data-bagian="cetak" id="bCetak"><div class="ksg">Memuat resi…</div></section>
   <section data-bagian="isi" id="bIsi"><div class="ksg">Memuat kemas paket…</div></section>
   <section data-bagian="cekkirim" id="bCek"><div class="ksg">Memuat cek paket keluar…</div></section>
@@ -33,6 +34,7 @@
 <script src="kpsisa.js?v=4"></script>
 <script src="cetakresi.js?v=8"></script>
 <script src="kplaporan.js?v=3"></script>
+<script src="kpdasbor.js?v=1"></script>
 <script src="kpinstan.js?v=1"></script>
 <script src="cekkirim.js?v=8"></script>
 <script src="isipaket.js?v=7"></script>
@@ -49,6 +51,7 @@
     aplikasi: 'KANTOR PACKING', masukJudul: 'Kantor Packing', masukTeks: 'Cek paket yang akan dikirim dan cetak label barcode. Masuk memakai akun Google yang sudah didaftarkan.',
     izin: function (ctx) { return BOLEH.indexOf(ctx.peran) > -1 ? true : (ctx.peran ? 'Akun ' + ctx.email + ' tidak punya akses ke Kantor Packing.' : false); },
     menu: [
+      { k: 'dasbor', nm: 'Dasbor pesanan', ik: 'dasbor', pendek: 'Dasbor', ket: 'Naik turunnya jumlah pesanan. Tekan salah satu kotak, atau pilih tanggal sendiri.' },
       { k: 'cetak', nm: 'Pesanan & resi', ik: 'nota', pendek: 'Resi', ket: 'Langkah 1: atur pengiriman dan cetak resinya. Langkah 2: buka Kemas paket, scan resi dan barangnya.' },
       { k: 'isi', nm: 'Kemas paket', ik: 'stok', pendek: 'Kemas', ket: 'Scan resi, lalu scan label tiap barang yang masuk paket. Salah barang, salah warna, atau kurang langsung ketahuan. Barang yang lebih dari 1 dihitung lagi sebelum selesai.' },
       { k: 'cekkirim', nm: 'Cek paket keluar', ik: 'setuju', pendek: 'Cek keluar', ket: 'Terakhir, saat paket ditumpuk untuk kurir: scan resi tiap paket. Jumlah paket keluar harus sama dengan jumlah resi, jadi yang belum dikemas atau tertinggal langsung ketahuan.' },
@@ -57,6 +60,7 @@
       { k: 'laporan', nm: 'Laporan', ik: 'laporan', ket: 'Laporan harian dan bulanan: paket terkirim, sudah discan, dan yang dikirim tanpa discan.' }
     ],
     pindah: function (k) {
+      if (k === 'dasbor') KpDasbor.gambar($('bDasbor'), sb);
       if (k === 'cetak') CetakResi.gambar($('bCetak'), sb);
       if (k === 'isi') IsiPaket.gambar($('bIsi'), sb);
       if (k === 'cekkirim') CekKirim.gambar($('bCek'), sb);
