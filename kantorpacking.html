@@ -22,6 +22,7 @@
   <section data-bagian="cetak" id="bCetak"><div class="ksg">Memuat resi…</div></section>
   <section data-bagian="isi" id="bIsi"><div class="ksg">Memuat kemas paket…</div></section>
   <section data-bagian="cekkirim" id="bCek"><div class="ksg">Memuat cek paket keluar…</div></section>
+  <section data-bagian="masuk" id="bMasuk"><div class="ksg">Memuat barang masuk…</div></section>
   <section data-bagian="produk" id="bProduk"><div class="ksg">Memuat produk dan harga…</div></section>
   <section data-bagian="label" id="bLabel"><div class="ksg">Memuat label barcode…</div></section>
   <section data-bagian="laporan" id="bLap"><div class="ksg">Memuat laporan…</div></section>
@@ -38,6 +39,7 @@
 <script src="kpinstan.js?v=1"></script>
 <script src="cekkirim.js?v=8"></script>
 <script src="isipaket.js?v=7"></script>
+<script src="kpmasuk.js?v=1"></script>
 <script src="kpproduk.js?v=2"></script>
 <script src="pembaruan.js?v=5"></script>
 <script>
@@ -55,6 +57,7 @@
       { k: 'cetak', nm: 'Pesanan & resi', ik: 'nota', pendek: 'Resi', ket: 'Langkah 1: atur pengiriman dan cetak resinya. Langkah 2: buka Kemas paket, scan resi dan barangnya.' },
       { k: 'isi', nm: 'Kemas paket', ik: 'stok', pendek: 'Kemas', ket: 'Scan resi, lalu scan label tiap barang yang masuk paket. Salah barang, salah warna, atau kurang langsung ketahuan. Barang yang lebih dari 1 dihitung lagi sebelum selesai.' },
       { k: 'cekkirim', nm: 'Cek paket keluar', ik: 'setuju', pendek: 'Cek keluar', ket: 'Terakhir, saat paket ditumpuk untuk kurir: scan resi tiap paket. Jumlah paket keluar harus sama dengan jumlah resi, jadi yang belum dikemas atau tertinggal langsung ketahuan.' },
+      { k: 'masuk', nm: 'Barang masuk', ik: 'pemasok', pendek: 'Masuk', ket: 'Scan barang yang datang dari Gudang Utama. Setelah disimpan, stoknya pindah dari Gudang Utama ke Kantor Packing.' },
       { k: 'produk', nm: 'Produk & harga', ik: 'uang', pendek: 'Produk', ket: 'Harga dan stok tiap barang di Shopee, Tokopedia, dan Lazada. Ubah harga sekali untuk semua toko. Stok toko masih diatur Master Online.' },
       { k: 'label', nm: 'Label barcode', ik: 'nota', pendek: 'Label', ket: 'Cetak label barcode untuk ditempel di barang. Tiap barang dan warna punya nomor sendiri.' },
       { k: 'laporan', nm: 'Laporan', ik: 'laporan', ket: 'Laporan harian dan bulanan: paket terkirim, sudah discan, dan yang dikirim tanpa discan.' }
@@ -64,6 +67,7 @@
       if (k === 'cetak') CetakResi.gambar($('bCetak'), sb);
       if (k === 'isi') IsiPaket.gambar($('bIsi'), sb);
       if (k === 'cekkirim') CekKirim.gambar($('bCek'), sb);
+      if (k === 'masuk') KpMasuk.gambar($('bMasuk'), sb);
       if (k === 'laporan') KpLaporan.gambar($('bLap'), sb);
       if (k === 'produk') KpProduk.gambar($('bProduk'), sb);
       if (k === 'label') LabelBarcode.gambar($('bLabel'), sb);
