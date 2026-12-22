@@ -57,7 +57,7 @@
     return '<table class="tabel"><tbody>' + A.d.produk.slice(0, n).map(function (x) { return '<tr><td><b>' + esc(x.k ? x.k + (x.w ? ' ' + x.w : '') : x.n) + '</b>' + (x.k ? '<small style="display:block;color:var(--abu)">' + esc(x.n) + '</small>' : '') + '</td><td class="r">' + fmt(x.q) + ' pcs</td></tr>'; }).join('') + '</tbody></table>';
   }
   function tabelPetugas() {
-    return '<div style="overflow-x:auto"><table class="tabel"><thead><tr><th>Nama</th><th class="r">Paket discan</th><th class="r">Isi paket dicek</th><th class="r">Salah scan</th></tr></thead><tbody>' + A.d.petugas.map(function (x) { return '<tr><td>' + esc(x.oleh) + '</td><td class="r">' + fmt(x.scan) + '</td><td class="r">' + fmt(x.isi) + '</td><td class="r">' + fmt(x.salah) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    return '<div style="overflow-x:auto"><table class="tabel"><thead><tr><th>Nama</th><th class="r">Paket discan</th><th class="r">Paket dikemas</th><th class="r">Salah scan</th></tr></thead><tbody>' + A.d.petugas.map(function (x) { return '<tr><td>' + esc(x.oleh) + '</td><td class="r">' + fmt(x.scan) + '</td><td class="r">' + fmt(x.isi) + '</td><td class="r">' + fmt(x.salah) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
   function isi(cetak) {
     var D = A.d, h = kartu(judul(), tabelUtama(), 'per toko');
@@ -74,7 +74,7 @@
     B.push(['Laporan Kantor Packing', judul()], [], [''].concat(D.toko.map(function (x) { return NP[x.p]; }), 'Total'));
     baris().forEach(function (b) { B.push([b[0]].concat(D.toko.map(function (x) { return kosong(b[1]) ? '' : x[b[1]]; }), kosong(b[1]) ? '' : total(b[1]))); });
     B.push([], ['Tanggal', 'Shopee', 'Tokopedia', 'Lazada', 'Terkirim', 'Discan', 'Tanpa discan']); D.hari.forEach(function (x) { B.push([x.d, x.s, x.t, x.l, x.n, x.d < D.mulai ? '' : x.scan, x.d < D.mulai ? '' : x.tanpa]); });
-    B.push([], ['Petugas', 'Paket discan', 'Isi paket dicek', 'Salah scan']); D.petugas.forEach(function (x) { B.push([x.oleh, x.scan, x.isi, x.salah]); });
+    B.push([], ['Petugas', 'Paket discan', 'Paket dikemas', 'Salah scan']); D.petugas.forEach(function (x) { B.push([x.oleh, x.scan, x.isi, x.salah]); });
     B.push([], ['Kode', 'Warna', 'Produk', 'Pcs dikirim']); D.produk.forEach(function (x) { B.push([x.k, x.w, x.n, x.q]); });
     if (D.tanpa.length) { B.push([], ['Dikirim tanpa discan', 'Toko', 'Pesanan', 'Diambil kurir', 'Barang']); D.tanpa.forEach(function (x) { B.push([x.resi, NP[x.p], ' ' + x.no, jam(x.w).slice(0, 16).replace('T', ' '), x.n]); }); }
     var u = URL.createObjectURL(new Blob(['\ufeffsep=;\r\n' + B.map(function (r) { return r.map(sel).join(';'); }).join('\r\n')], { type: 'text/csv;charset=utf-8' })), l = document.createElement('a');
