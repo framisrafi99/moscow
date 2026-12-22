@@ -46,6 +46,7 @@
       { k: 'app-konsultan', nm: 'Konsultan pajak', ik: 'nota', href: 'konsultan.html#saran' },
       { k: 'app-mutasi', nm: 'Mutasi rekening', ik: 'laporan', href: 'mutasi.html' },   // 11 Des 2026: cocokkan rekening koran   // 2 Des 2026: lencana = permintaan baru dari konsultan
       { grup: 'MENU STAF', lipat: true },   // dilipat: tekan judulnya untuk membuka daftar aplikasi staf
+      { k: 'f-packing', nm: 'Kantor Packing', ik: 'setuju', href: 'kantorpacking.html' },
       { k: 'f-gudang', nm: 'Gudang Utama', ik: 'gudang', href: 'form.html?f=gudang' },
       { k: 'f-purch', nm: 'Purchasing', ik: 'purch', href: 'form.html?f=purchasing' },
       { k: 'f-produksi', nm: 'Staf Produksi', ik: 'produksi', href: 'form.html?f=produksi' },
