@@ -20,18 +20,19 @@
     if (r.error) { A.el.innerHTML = '<div class="msg bad">Data gagal dimuat: ' + esc(r.error.message) + '</div>'; return; }
     A.data = r.data || []; gambar();
   }
+  function tulisan(x) { var d = duaBaris(x); return d ? d.join(' · ') : x.k + (x.w ? ' ' + x.w : ''); }
   function tampil() {
     var q = A.cari.trim().toLowerCase();
-    return A.data.filter(function (x) { return (!A.kat || x.kat === A.kat) && (!q || (x.k + ' ' + x.n + ' ' + x.w + ' ' + x.bc).toLowerCase().indexOf(q) > -1); });
+    return A.data.filter(function (x) { return (!A.kat || x.kat === A.kat) && (!q || (x.k + ' ' + x.n + ' ' + x.w + ' ' + x.bc + ' ' + tulisan(x)).toLowerCase().indexOf(q) > -1); });
   }
   function jumlahLabel() { var n = 0; Object.keys(A.pilih).forEach(function (k) { n += A.pilih[k]; }); return n; }
 
   function tabel() {
     var B = tampil();
     if (!B.length) return '<div class="ksg">Tidak ada barang untuk pilihan ini.</div>';
-    return '<div class="gulir" style="max-height:520px;overflow:auto"><table class="tabel"><thead><tr><th>Barang</th><th>Warna</th><th>No. barcode</th><th class="r">Jumlah label</th></tr></thead><tbody>' +
+    return '<div class="gulir" style="max-height:520px;overflow:auto"><table class="tabel"><thead><tr><th>Barang</th><th>Warna</th><th>Tulisan di label</th><th>No. barcode</th><th class="r">Jumlah label</th></tr></thead><tbody>' +
       B.map(function (x) {
-        return '<tr><td><b>' + esc(x.k) + '</b> ' + esc(x.n) + '</td><td>' + (x.w ? esc(x.w) + (x.off ? ' <small>(nonaktif)</small>' : '') : '–') + '</td><td>' + esc(x.bc) + '</td>' +
+        return '<tr><td><b>' + esc(x.k) + '</b> ' + esc(x.n) + '</td><td>' + (x.w ? esc(x.w) + (x.off ? ' <small>(nonaktif)</small>' : '') : '–') + '</td><td>' + esc(tulisan(x)) + '</td><td>' + esc(x.bc) + '</td>' +
           '<td class="r"><input class="isian" type="number" min="0" max="500" step="1" inputmode="numeric" data-lb="' + esc(x.bc) + '" value="' + (A.pilih[x.bc] || '') + '" placeholder="0" style="width:84px;text-align:right" aria-label="Jumlah label ' + esc(x.k + ' ' + x.w) + '"></td></tr>';
       }).join('') + '</tbody></table></div>';
   }
@@ -102,6 +103,25 @@
     }
     return { t: teks(), f: f };
   }
+  // 23 Des 2026: produk cat ditulis dua baris supaya tim produksi tidak salah tempel (M02 dan M03 hanya beda ukuran):
+  //   baris 1 = kode + singkatan + ukuran, baris 2 = warna. Contoh: "M02 LEATHER 30ML" / "RED BLOOD". Diambil dari nama barang, jadi ukuran baru ikut sendiri.
+  function duaBaris(x) {
+    var n = String(x.n || '').toUpperCase().replace(/\s+/g, ' '), u = n.match(/(\d+)\s*(ML|LITER|L)\b/), uk = u ? u[1] + (u[2] === 'ML' ? 'ML' : 'L') : '', w = String(x.w || '').toUpperCase(), m;
+    if (/^LEATHER PAINT NEON/.test(n)) return [x.k + ' NEON ' + uk, w.replace(/^NEON /, '')];
+    if (/^LEATHER PAINT PASTEL/.test(n)) return [x.k + ' PASTEL ' + uk, w];
+    if (/^LEATHER PAINT/.test(n)) return [x.k + ' LEATHER ' + uk, w];
+    if (/^WATER ?BASED/.test(n)) return [x.k + ' WATER ' + uk, w];
+    if (/^SUEDE DYE/.test(n)) return [x.k + ' SUEDE ' + uk, w];
+    if ((m = n.match(/^FINISHER (DOFF|GLOSS)/))) return [x.k + ' FINISHER', m[1] + ' ' + uk];
+    if (/^PAKET 5 WARNA DASAR/.test(n)) return [x.k + ' PAKET ' + uk, '5 WARNA DASAR'];
+    return null;
+  }
+  // Ukuran huruf terbesar (pt) yang muat di lebar label, diukur dari huruf aslinya. Teks tidak pernah dipotong.
+  var ukur = null;
+  function hurufMuat(teks, lebarMm, maks) {
+    ukur = ukur || document.createElement('canvas').getContext('2d'); ukur.font = 'bold 100px Arial, Helvetica, sans-serif';
+    var pt = lebarMm / (ukur.measureText(teks).width / 100 * 0.3528); return Math.min(maks, Math.floor(pt * 10) / 10);
+  }
   // 22 Des 2026: @page TIDAK lagi menyebut ukuran. Kalau ukurannya disebut (lebar > tinggi), Chrome mengirimnya sebagai "landscape" dan
   // driver printer label memutar cetakan 90 derajat. Ukuran diambil dari Paper size di jendela cetak (stock di driver), Layout: Portrait.
   // Satu halaman = satu baris label. Barcode digambar sebagai SVG; lebar tiap garis dibuat kelipatan titik printer (203 dpi = 0,125 mm)
@@ -121,9 +141,15 @@
       var titik = [3, 2, 1].filter(function (k) { return (modul + 20) * k * 0.125 <= W; })[0] || 1;   // + ruang kosong 10 garis di kiri & kanan
       var lb = Math.round(modul * titik * 0.125 * 1000) / 1000;
       svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('shape-rendering', 'crispEdges'); svg.removeAttribute('width'); svg.removeAttribute('height'); svg.removeAttribute('style');
+      var dua = duaBaris(x), judul, tb = hBar;
+      if (dua) {
+        var lt = W - (kecil ? 1.6 : 4), f1 = hurufMuat(dua[0], lt, kecil ? 5.5 : fA), f2 = hurufMuat(dua[1], lt, kecil ? 6.5 : fA + 2);
+        judul = '<div class="a" style="font-size:' + f1 + 'pt;line-height:1">' + esc(dua[0]) + '</div><div class="a" style="font-size:' + f2 + 'pt;line-height:1">' + esc(dua[1]) + '</div>';
+        tb = Math.round(Math.max(4, H - (f1 + f2) * 0.3528 - (adaNo ? (kecil ? 2.2 : 2.8) : 0) - (kecil ? 1.4 : 3.3)) * 10) / 10;
+      }
       var jd = muatkan(x.k, x.w, W - (kecil ? 1.2 : 4), fA);
-      var satu = '<div class="lb"><div class="a"' + (jd.f !== fA ? ' style="font-size:' + jd.f + 'pt"' : '') + '>' + esc(jd.t) + '</div>' + (adaNama ? '<div class="n">' + esc(x.n) + '</div>' : '') +
-        '<div class="b" style="width:' + lb + 'mm">' + svg.outerHTML + '</div>' + (adaNo ? '<div class="c">' + esc(bc) + '</div>' : '') + '</div>';
+      var satu = '<div class="lb">' + (dua ? judul : '<div class="a"' + (jd.f !== fA ? ' style="font-size:' + jd.f + 'pt"' : '') + '>' + esc(jd.t) + '</div>' + (adaNama ? '<div class="n">' + esc(x.n) + '</div>' : '')) +
+        '<div class="b" style="width:' + lb + 'mm;height:' + tb + 'mm">' + svg.outerHTML + '</div>' + (adaNo ? '<div class="c">' + esc(bc) + '</div>' : '') + '</div>';
       for (var i = 0; i < A.pilih[bc]; i++) sel.push(satu);
     });
     for (var r = 0; r < sel.length; r += A.kolom) isi += '<div class="br">' + sel.slice(r, r + A.kolom).join('') + '</div>';
