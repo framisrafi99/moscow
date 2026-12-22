@@ -1,8 +1,9 @@
 /* =====================================================================
-   CEK KIRIM (Kantor Packing, tahap 1) - 22 Des 2026
-   Scan barcode resi (atau nomor pesanan) -> pesanan ditandai sudah dikemas. Daftar "Belum discan" = paket yang terlewat.
-   Hanya mencatat di sistem sendiri (tabel kp_scan); tidak mengubah apa pun di marketplace.
-   Data: rpc kp_cek_scan, kp_cek_daftar, kp_cek_urung, kp_cek_tunda_hapus, kp_cek_segarkan (sql/339).
+   CEK PAKET KELUAR (Kantor Packing) - 22 Des 2026, diubah 23 Des 2026
+   Paket yang ditumpuk untuk kurir discan resinya satu per satu. Jumlah paket keluar harus sama dengan jumlah resi;
+   sisanya langsung terlihat: belum dikemas, atau sudah dikemas tapi paketnya belum keluar.
+   Hanya mencatat di sistem sendiri (kp_keluar); tidak mengubah apa pun di marketplace.
+   Data: rpc kp_keluar_daftar, kp_cek_scan, kp_cek_urung (sql/357), kp_cek_tunda_hapus, kp_cek_segarkan (sql/339).
    ===================================================================== */
 (function () {
   var NP = { tiktok: 'Tokopedia', shopee: 'Shopee', lazada: 'Lazada' };
@@ -21,8 +22,8 @@
     '.ck-brg{margin:8px 0 0;padding:0;list-style:none}.ck-brg li{padding:5px 0;border-top:1px solid rgba(0,0,0,.08);display:flex;gap:10px;justify-content:space-between}' +
     '.ck-brg b.q{white-space:nowrap}.ck-t td{vertical-align:top}.ck-t small{display:block;color:var(--abu)}.ck-gulir{max-height:520px;overflow:auto}';
 
-  var TAB = [['belum', 'Belum discan'], ['scan', 'Discan hari ini'], ['tarik', 'Perlu ditarik kembali'], ['tunda', 'Belum dikenali']];
-  var A = { el: null, sb: null, data: null, tab: 'belum', hasil: null, sibuk: false, antre: [], suara: null, pesan: '' };
+  var TAB = [['belum', 'Belum keluar'], ['keluar', 'Sudah keluar hari ini'], ['tanpa', 'Diambil kurir tanpa discan'], ['tarik', 'Perlu ditarik kembali'], ['tunda', 'Belum dikenali']];
+  var A = { el: null, sb: null, data: null, tab: 'belum', toko: '', hasil: null, sibuk: false, antre: [], suara: null, pesan: '' };
 
   function bunyi(baik) {
     try {
@@ -35,9 +36,9 @@
   function fokus() { var i = document.getElementById('ckKode'); if (i) { try { i.focus(); } catch (e) { } } }
 
   async function muat(diam) {
-    var r = await A.sb.rpc('kp_cek_daftar');
+    var r = await A.sb.rpc('kp_keluar_daftar');
     if (r.error) { if (!diam) A.el.innerHTML = '<div class="msg bad">Data gagal dimuat: ' + esc(r.error.message) + '</div>'; return; }
-    A.data = r.data; if (diam) gambarBawah(); else gambar();
+    A.data = r.data; KpSisa.ingat(A.data); if (diam) gambarBawah(); else gambar();
   }
 
   function barang(b) {
@@ -51,35 +52,54 @@
     if (h.galat) return '<div class="ck-h ck-batal"><h4>Gagal mencatat</h4><p>' + esc(h.galat) + '</p></div>';
     if (h.hasil === 'tunda' || h.hasil === 'salah') return '<div class="ck-h ck-tunda"><h4>' + (h.hasil === 'salah' ? 'Kode tidak dikenali' : 'Belum dikenali, sedang dicari ke marketplace') + '</h4><p>' + esc(h.kode) + ' · ' + esc(h.pesan || '') + '</p></div>';
     return (h.pesanan || []).map(function (p) {
-      var kls = p.hasil === 'ok' ? 'ck-ok' : p.hasil === 'sudah' ? 'ck-sudah' : 'ck-batal';
-      var jdl = p.hasil === 'ok' ? 'Tercatat: sudah dikemas' : p.hasil === 'sudah' ? 'Sudah pernah discan (' + tglJam(p.waktu) + (p.oleh ? ', ' + esc(p.oleh) : '') + ')' : 'PESANAN DIBATALKAN, jangan dikirim';
+      var kls = p.hasil === 'ok' ? (p.isi ? 'ck-ok' : 'ck-sudah') : p.hasil === 'sudah' ? 'ck-sudah' : 'ck-batal';
+      var jdl = p.hasil === 'ok' ? (p.isi ? 'Paket keluar tercatat' : 'Tercatat keluar, tapi isinya belum dicek di Isi paket') : p.hasil === 'sudah' ? 'Sudah discan keluar (' + tglJam(p.waktu) + (p.oleh ? ', ' + esc(p.oleh) : '') + ')' : 'PESANAN DIBATALKAN, jangan dikirim';
       return '<div class="ck-h ' + kls + '"><h4>' + jdl + '</h4><p>' + (KpSisa.instan(p.platform, p.no) ? '<b style="color:#b45309">' + esc(KpSisa.namaIns(KpSisa.instan(p.platform, p.no))) + ', taruh terpisah</b> · ' : '') + KpSisa.titik(p.platform) + '<b>' + esc(NP[p.platform] || p.platform) + '</b> · pesanan ' + esc(p.no) + (p.resi ? ' · resi ' + esc(p.resi) : '') + (p.ekspedisi ? ' · ' + esc(p.ekspedisi) : '') + '</p>' + barang(p.barang) + '</div>';
     }).join('');
   }
 
+  function pilih(k) { return (A.data[k] || []).filter(function (x) { return k === 'tunda' || !A.toko || x.p === A.toko; }); }
+  function baris(L, t) {
+    return '<table class="tabel ck-t"><tbody>' + L.map(function (x) {
+      var isi = (x.b || []).map(function (y) { return (y.k ? y.k + (y.w ? ' ' + y.w : '') : y.n) + ' ×' + fmt(y.q); }).join(', ');
+      var ket = t === 'belum' ? 'resi ' + tglJam(x.w) : t === 'keluar' ? 'keluar ' + jam(x.w) + (x.oleh ? ' · ' + x.oleh : '') + (x.isi ? '' : ' · isi belum dicek') : t === 'tanpa' ? 'diambil kurir ' + jam(x.w) + (x.isi ? ' · isi sudah dicek' : ' · isi belum dicek') : 'keluar ' + tglJam(x.w) + ' · lalu dibatalkan pembeli';
+      return '<tr><td>' + KpSisa.titik(x.p) + '<b>' + esc(x.resi || x.no) + '</b>' + (x.ins ? ' <b style="color:#b45309">' + esc(KpSisa.namaIns({ ins: x.ins })) + '</b>' : '') + (t === 'belum' && x.lewat ? ' <b style="color:var(--merah)">dari hari sebelumnya</b>' : '') + '<small>' + esc((x.eks ? x.eks + ' · ' : '') + 'pesanan ' + x.no + ' · ' + ket) + '</small>' + (isi ? '<small style="color:inherit">' + esc(isi) + '</small>' : '') + '</td>' +
+        '<td class="r">' + (t === 'keluar' ? '<button type="button" class="tbl" data-ck-urung="' + esc(x.p + '|' + x.no) + '">Batalkan scan</button>' : fmt(x.n) + ' barang') + '</td></tr>';
+    }).join('') + '</tbody></table>';
+  }
   function isiTab() {
-    var D = A.data, t = A.tab, L = D[t] || [];
-    if (t === 'belum' && L.length) return KpSisa.daftar(D);
-    if (KpSisa.S.toko && t !== 'tunda') L = L.filter(function (x) { return x.p === KpSisa.S.toko; });
-    if (!L.length) return '<div class="ksg">' + ({ belum: 'Semua paket yang sudah punya resi sudah discan.', scan: 'Belum ada yang discan hari ini.', tarik: 'Tidak ada paket yang perlu ditarik kembali.', tunda: 'Tidak ada kode yang belum dikenali.' })[t] + '</div>';
+    var t = A.tab, L = pilih(t);
+    if (!L.length) return '<div class="ksg">' + ({ belum: 'Tidak ada resi yang tertinggal.', keluar: 'Belum ada paket yang discan keluar hari ini.', tanpa: 'Tidak ada.', tarik: 'Tidak ada paket yang perlu ditarik kembali.', tunda: 'Tidak ada kode yang belum dikenali.' })[t] + '</div>';
     if (t === 'tunda') return '<div class="ck-gulir"><table class="tabel ck-t"><tbody>' + L.map(function (x) {
       return '<tr><td><b>' + esc(x.kode) + '</b><small>discan ' + tglJam(x.w) + ' · menunggu data marketplace</small></td><td class="r"><button type="button" class="tbl" data-ck-hapus="' + esc(x.kode) + '">Hapus</button></td></tr>'; }).join('') + '</tbody></table></div>';
-    return '<div class="ck-gulir"><table class="tabel ck-t"><tbody>' + L.map(function (x) {
-      var isi = t === 'belum' ? (x.b || []).map(function (y) { return (y.k ? y.k + (y.w ? ' ' + y.w : '') : y.n) + ' ×' + fmt(y.q); }).join(', ') : '';
-      var ket = t === 'belum' ? 'siap kirim ' + tglJam(x.w) : t === 'scan' ? 'discan ' + jam(x.w) + (x.oleh ? ' · ' + x.oleh : '') : 'discan ' + tglJam(x.w) + ' · lalu dibatalkan pembeli';
-      return '<tr><td><b>' + esc(x.resi || x.no) + '</b> <span class="label abu">' + esc(NP[x.p] || x.p) + '</span><small>pesanan ' + esc(x.no) + (x.eks ? ' · ' + esc(x.eks) : '') + ' · ' + esc(ket) + '</small>' + (isi ? '<small>' + esc(isi) + '</small>' : '') + '</td>' +
-        '<td class="r">' + (t === 'scan' ? '<button type="button" class="tbl" data-ck-urung="' + esc(x.p + '|' + x.no) + '">Batalkan scan</button>' : fmt(x.n) + ' barang') + '</td></tr>';
-    }).join('') + '</tbody></table></div>';
+    if (t !== 'belum') return '<div class="ck-gulir">' + baris(L, t) + '</div>';
+    var K = L.filter(function (x) { return !x.isi; }), S = L.filter(function (x) { return x.isi; });
+    return '<div class="ck-gulir">' + (S.length ? '<h4 style="margin:10px 0 2px;color:#8a6400">Sudah dikemas, paketnya belum discan keluar: ' + fmt(S.length) + '</h4><small style="color:var(--abu)">Cari paketnya. Kemungkinan tertinggal di meja atau belum discan.</small>' + baris(S, t) : '') +
+      (K.length ? '<h4 style="margin:16px 0 2px;color:var(--merah)">Belum dikemas: ' + fmt(K.length) + '</h4><small style="color:var(--abu)">Resinya sudah ada, tapi isinya belum dicek di Isi paket.</small>' + baris(K, t) : '') + '</div>';
+  }
+  // Satu kalimat keputusan: cocok atau masih kurang berapa.
+  function putusan(nb, nk) {
+    var B = pilih('belum'), kemas = B.filter(function (x) { return !x.isi; }).length, tk = A.toko ? ' ' + NP[A.toko] : '';
+    if (!nb && !nk) return '<div class="ck-h ck-tunda"><h4>Belum ada resi' + tk + ' untuk dicek</h4><p>' + (A.data.belumDiatur ? fmt(A.data.belumDiatur) + ' pesanan sudah masuk, tapi pengirimannya belum diatur, jadi belum punya resi.' : 'Resi muncul di sini setelah pengirimannya diatur.') + '</p></div>';
+    if (!nb) return '<div class="ck-h ck-ok"><h4>COCOK: ' + fmt(nk) + ' resi' + tk + ', ' + fmt(nk) + ' paket keluar</h4><p>Tidak ada resi yang tertinggal.</p></div>';
+    return '<div class="ck-h ck-batal"><h4>Masih kurang ' + fmt(nb) + ' paket' + tk + '</h4><p>' + [kemas ? fmt(kemas) + ' belum dikemas' : '', nb - kemas ? fmt(nb - kemas) + ' sudah dikemas tapi belum keluar' : ''].filter(Boolean).join(', ') + '.</p></div>';
+  }
+  function angka(p) { var h = function (k) { return A.data[k].filter(function (x) { return x.p === p; }).length; }; return { b: h('belum'), k: h('keluar') }; }
+  function perKurir() {
+    var m = {}; ['belum', 'keluar'].forEach(function (k) { pilih(k).forEach(function (x) { var n = (x.eks || 'Kurir belum diketahui'), o = m[n] = m[n] || { n: n, belum: 0, keluar: 0 }; o[k]++; }); });
+    var L = Object.keys(m).map(function (n) { return m[n]; }).sort(function (a, b) { return b.belum + b.keluar - a.belum - a.keluar; }); if (!L.length) return '';
+    return '<div class="cd"><div class="kpl"><h3>Per kurir</h3><span class="sb">cocokkan saat serah terima</span></div><div style="overflow-x:auto"><table class="tabel"><thead><tr><th>Kurir</th><th class="r">Resi</th><th class="r">Sudah keluar</th><th class="r">Kurang</th></tr></thead><tbody>' + L.map(function (o) {
+      return '<tr><td>' + esc(o.n) + '</td><td class="r">' + fmt(o.belum + o.keluar) + '</td><td class="r"><b>' + fmt(o.keluar) + '</b></td><td class="r">' + (o.belum ? '<b style="color:var(--merah)">' + fmt(o.belum) + '</b>' : '0') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
   }
 
   function bawah() {
-    var D = A.data, R = D.ringkas || {}, T = D.ditarik || {};
-    var n = { belum: R.belum, scan: R.hariIni, tarik: R.tarik, tunda: R.tunda };
-    var h = KpSisa.kotak(D) +
-      '<p class="sb" style="margin:0 0 12px">Data pesanan terakhir ditarik: ' + ['shopee', 'tiktok', 'lazada'].filter(function (p) { return T[p]; }).map(function (p) { return NP[p] + ' ' + jam(T[p]); }).join(', ') +
-      '. ' + (R.belumDiatur ? fmt(R.belumDiatur) + ' pesanan belum diatur pengirimannya di Master Online, jadi belum punya resi.' : '') + (R.tanpaResi ? ' ' + fmt(R.tanpaResi) + ' pesanan siap kirim belum terbaca resinya.' : '') + '</p>';
-    h += '<div class="cd"><div role="group" aria-label="Pilih daftar" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px">' + TAB.map(function (t) {
-      return '<button type="button" class="tbl" data-ck-tab="' + t[0] + '" aria-pressed="' + (A.tab === t[0]) + '"' + (A.tab === t[0] ? ' style="background:var(--navy,#172434);color:#fff;border-color:var(--navy,#172434)"' : '') + '>' + t[1] + ' (' + fmt(n[t[0]]) + ')</button>'; }).join('') + '</div>' + isiTab() + '</div>';
+    var D = A.data, T = D.ditarik || {}, nb = pilih('belum').length, nk = pilih('keluar').length;
+    if (A.tab !== 'belum' && A.tab !== 'keluar' && !D[A.tab].length) A.tab = 'belum';
+    var h = putusan(nb, nk) + '<div class="kp" style="margin:14px 0 12px" role="group" aria-label="Pilih toko">' + ['shopee', 'tiktok', 'lazada'].map(function (p) {
+      var n = angka(p), on = A.toko === p; return '<button type="button" class="kt" data-ck-toko="' + p + '" aria-pressed="' + on + '" style="font:inherit;text-align:left;cursor:pointer' + (on ? ';border-color:var(--navy,#172434);box-shadow:inset 0 0 0 1px var(--navy,#172434)' : '') + '"><span class="l">' + KpSisa.titik(p) + NP[p] + '</span><span class="v angka">' + fmt(n.k) + ' / ' + fmt(n.k + n.b) + '</span><span class="k">paket keluar dari jumlah resi' + (n.b ? '<b style="display:block;color:var(--merah)">kurang ' + fmt(n.b) + '</b>' : '') + '</span></button>'; }).join('') + '</div>' +
+      '<div class="cd"><div role="group" aria-label="Pilih daftar" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px">' + TAB.filter(function (t) { return t[0] === 'belum' || t[0] === 'keluar' || D[t[0]].length; }).map(function (t) {
+        return '<button type="button" class="tbl" data-ck-tab="' + t[0] + '" aria-pressed="' + (A.tab === t[0]) + '"' + (A.tab === t[0] ? ' style="background:var(--navy,#172434);color:#fff;border-color:var(--navy,#172434)"' : '') + '>' + t[1] + ' (' + fmt(pilih(t[0]).length) + ')</button>'; }).join('') + '</div>' + isiTab() + '</div>' + perKurir() +
+      '<p class="sb" style="margin:0 0 12px">Data pesanan terakhir ditarik: ' + ['shopee', 'tiktok', 'lazada'].filter(function (p) { return T[p]; }).map(function (p) { return NP[p] + ' ' + jam(T[p]); }).join(', ') + '.' + (D.belumDiatur && (nb || nk) ? ' ' + fmt(D.belumDiatur) + ' pesanan belum diatur pengirimannya, jadi belum dihitung di sini.' : '') + '</p>';
     return h;
   }
   function gambarBawah() {
@@ -87,7 +107,7 @@
     b.innerHTML = bawah(); pasangBawah();
   }
   function pasangBawah() {
-    KpSisa.pasang(A.el, function () { gambarBawah(); fokus(); });
+    A.el.querySelectorAll('[data-ck-toko]').forEach(function (b) { b.onclick = function () { var t = b.getAttribute('data-ck-toko'); A.toko = A.toko === t ? '' : t; gambarBawah(); fokus(); }; });
     A.el.querySelectorAll('[data-ck-tab]').forEach(function (b) { b.onclick = function () { A.tab = b.getAttribute('data-ck-tab'); gambarBawah(); fokus(); }; });
     A.el.querySelectorAll('[data-ck-urung]').forEach(function (b) { b.onclick = async function () {
       if (b.disabled) return; b.disabled = true; var p = b.getAttribute('data-ck-urung').split('|');
@@ -118,7 +138,7 @@
       try { r = await A.sb.rpc('kp_cek_scan', { p_kode: k }); } catch (e) { r = { error: { message: 'internet terputus' } }; }
       if (r.error) gagal.push(k); else berhasil = true;
       A.hasil = r.error ? { galat: k + ' belum tercatat: ' + r.error.message } : r.data;
-      bunyi(!r.error && r.data && r.data.hasil === 'ok');
+      bunyi(!r.error && r.data && r.data.hasil === 'ok' && r.data.pesanan.every(function (p) { return p.isi; }));
       var hs = document.getElementById('ckHasil'); if (hs) hs.innerHTML = kotakHasil();
     }
     A.sibuk = false;
@@ -127,7 +147,7 @@
     if (A.hasil && A.hasil.hasil === 'tunda') cariLangsung();
   }
   // Aturan 22 Des 2026: resi belum dikenali -> langsung dicari ke marketplace. Kodenya sudah disimpan, jadi scan paket lain boleh jalan terus;
-  // begitu pesanannya ketemu, kode dicocokkan sendiri (kp_cek_daftar) dan kotak hasil berubah hijau.
+  // begitu pesanannya ketemu, kode dicocokkan sendiri (kp_keluar_daftar) dan kotak hasil berubah hijau.
   async function cariLangsung() {
     if (A.mencari) { A.mencari = 3; return; }
     A.mencari = 3;
@@ -149,7 +169,7 @@
 
   function gambar() {
     if (!document.getElementById('ckCss')) { var st = document.createElement('style'); st.id = 'ckCss'; st.textContent = CSS; document.head.appendChild(st); }
-    A.el.innerHTML = '<div id="ckPesan"></div><div class="cd"><div class="kpl"><h3>Cek kirim</h3><span class="sb">scan barcode resi tiap paket yang sudah dikemas</span></div>' +
+    A.el.innerHTML = '<div id="ckPesan"></div><div class="cd"><div class="kpl"><h3>Cek paket keluar</h3><span class="sb">scan resi tiap paket yang ditumpuk untuk kurir</span></div>' +
       '<div class="ck-scan"><input class="isian" id="ckKode" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Scan resi di sini" aria-label="Scan nomor resi atau nomor pesanan">' +
       '<button type="button" class="tbl pri" id="ckCatat">Catat</button><button type="button" class="tbl" id="ckSegar">Tarik data terbaru</button></div>' +
       '<div id="ckHasil" aria-live="assertive">' + kotakHasil() + '</div></div><div id="ckBawah">' + bawah() + '</div>';
@@ -172,5 +192,5 @@
     i.focus();
   }, true);
 
-  window.CekKirim = { gambar: function (el, sb) { A.el = el; A.sb = sb; if (A.data) gambar(); else el.innerHTML = '<div class="ksg">Memuat cek kirim…</div>'; muat(); } };
+  window.CekKirim = { gambar: function (el, sb) { A.el = el; A.sb = sb; if (A.data) gambar(); else el.innerHTML = '<div class="ksg">Memuat cek paket keluar…</div>'; muat(); } };
 })();

@@ -27,7 +27,7 @@
       { grup: 'BARANG' },
       { k: 'produksi', nm: 'Produksi' }, { k: 'gudang', nm: 'Gudang Utama', pendek: 'Gudang' }, { k: 'purch', nm: 'Purchasing' }, { k: 'label', nm: 'Label barcode', ik: 'nota' },
       { grup: 'KANTOR PACKING' },
-      { k: 'cekkirim', nm: 'Cek kirim', ik: 'setuju' },
+      { k: 'cekkirim', nm: 'Cek paket keluar', ik: 'setuju' },
       { grup: 'PENJUALAN' },
       { k: 'jual', nm: 'Toko & reseller', ik: 'toko' }, { k: 'riwayat', nm: 'Riwayat laporan toko', pendek: 'Riwayat' }, { k: 'pasar', nm: 'Marketplace', ik: 'kasir', bagian: 'jual' }, { k: 'upload', nm: 'Upload marketplace', pendek: 'Upload', ik: 'nota' }, { k: 'bagi', nm: 'Bagi hasil', ik: 'harga', bagian: 'jual' },
       { grup: 'KEUANGAN' },

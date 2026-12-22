@@ -102,7 +102,7 @@
     var P = A.paket, r = await rpc('kp_isi_selesai', { p_kode: P.kode, p_hitung: A.hitung, p_salah: A.salah });
     if (r.error) { A.gagalSimpan = true; info('bad', 'Isi sudah lengkap, tapi belum tersimpan', r.error.message + ' Tekan "Simpan ulang".'); return bunyi('salah'); }
     var h = r.data.hasil;
-    if (h === 'ok' || h === 'sudah') { var it = insPaket(P); A.paket = null; info('ok', it ? 'PAKET INSTAN LENGKAP, taruh di tempat instan' : 'PAKET LENGKAP, siap dikirim', (it ? KpSisa.namaIns(it) + ' · ' : '') + (NP[P.pesanan[0].platform] || '') + ' · ' + P.kode + ' · ' + fmt(r.data.jumlah) + ' barang. Scan resi berikutnya.'); bunyi('lengkap'); segar(); return; }
+    if (h === 'ok' || h === 'sudah') { var it = insPaket(P); A.paket = null; info('ok', it ? 'PAKET INSTAN LENGKAP, taruh di tempat instan' : 'PAKET LENGKAP, taruh di tumpukan kirim', (it ? KpSisa.namaIns(it) + ' · ' : '') + (NP[P.pesanan[0].platform] || '') + ' · ' + P.kode + ' · ' + fmt(r.data.jumlah) + ' barang. Scan resi berikutnya.'); bunyi('lengkap'); segar(); return; }
     if (h === 'batal') { A.paket = null; info('bad', 'PESANAN DIBATALKAN, jangan dikirim', P.kode); }
     else { A.gagalSimpan = true; info('bad', 'Belum tersimpan', r.data.pesan || 'Coba simpan ulang.'); }
     bunyi('salah');

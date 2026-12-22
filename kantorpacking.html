@@ -20,7 +20,7 @@
 <main id="mIsi">
   <section data-bagian="cetak" id="bCetak"><div class="ksg">Memuat resi…</div></section>
   <section data-bagian="isi" id="bIsi"><div class="ksg">Memuat isi paket…</div></section>
-  <section data-bagian="cekkirim" id="bCek"><div class="ksg">Memuat cek kirim…</div></section>
+  <section data-bagian="cekkirim" id="bCek"><div class="ksg">Memuat cek paket keluar…</div></section>
   <section data-bagian="label" id="bLabel"><div class="ksg">Memuat label barcode…</div></section>
   <section data-bagian="laporan" id="bLap"><div class="ksg">Memuat laporan…</div></section>
 </main>
@@ -33,8 +33,8 @@
 <script src="cetakresi.js?v=6"></script>
 <script src="kplaporan.js?v=2"></script>
 <script src="kpinstan.js?v=1"></script>
-<script src="cekkirim.js?v=6"></script>
-<script src="isipaket.js?v=4"></script>
+<script src="cekkirim.js?v=7"></script>
+<script src="isipaket.js?v=5"></script>
 <script src="pembaruan.js?v=5"></script>
 <script>
 /* Aplikasi Kantor Packing (22 Des 2026): satu pintu untuk 3 marketplace di komputer kantor packing.
@@ -49,7 +49,7 @@
     menu: [
       { k: 'cetak', nm: 'Cetak resi', ik: 'nota', pendek: 'Resi', ket: 'Langkah 1: atur pengiriman dan cetak resinya. Langkah 2: buka Isi paket, scan resi dan barangnya.' },
       { k: 'isi', nm: 'Isi paket', ik: 'stok', ket: 'Scan resi, lalu scan label tiap barang yang masuk paket. Salah barang, salah warna, atau kurang langsung ketahuan.' },
-      { k: 'cekkirim', nm: 'Cek kirim', ik: 'setuju', ket: 'Cek cepat tanpa scan barang: scan resi tiap paket yang sudah dikemas. Paket yang belum discan berarti belum dikemas atau terlewat.' },
+      { k: 'cekkirim', nm: 'Cek paket keluar', ik: 'setuju', pendek: 'Cek keluar', ket: 'Terakhir, saat paket ditumpuk untuk kurir: scan resi tiap paket. Jumlah paket keluar harus sama dengan jumlah resi, jadi yang belum dikemas atau tertinggal langsung ketahuan.' },
       { k: 'label', nm: 'Label barcode', ik: 'nota', pendek: 'Label', ket: 'Cetak label barcode untuk ditempel di barang. Tiap barang dan warna punya nomor sendiri.' },
       { k: 'laporan', nm: 'Laporan', ik: 'laporan', ket: 'Laporan harian dan bulanan: paket terkirim, sudah discan, dan yang dikirim tanpa discan.' }
     ],
