@@ -162,17 +162,29 @@ declare hasil json; hari timestamptz := ((now() at time zone 'Asia/Makassar')::d
 begin
   if not public._kp_boleh() then raise exception 'Akses ditolak.'; end if;
   perform public._kp_cocokkan_tunda();
-  with a as (
-    select p.platform, p.no_pesanan, p.status, p.barang, p.jumlah_barang, p.waktu_dibuat, p.waktu_siap_kirim, k.resi, k.ekspedisi,
+  with a as materialized (
+    select p.platform, p.no_pesanan, p.status, p.barang, p.jumlah_barang, p.waktu_dibuat, p.waktu_siap_kirim, p.ditarik, k.resi, k.ekspedisi,
            public._kp_tahap(p.platform, p.status) tahap, s.waktu scan, s.oleh
       from mp_api_pesanan p
       left join mp_api_pesanan_kirim k on k.platform = p.platform and k.no_pesanan = p.no_pesanan
       left join kp_scan s on s.platform = p.platform and s.no_pesanan = p.no_pesanan
      where p.waktu_dibuat > now() - interval '14 days'),
-  belum as (select * from a where scan is null and (tahap = 'kemas' or (tahap = 'belum_diatur' and resi is not null))),
+  belum as materialized (select * from a where scan is null and (tahap = 'kemas' or (tahap = 'belum_diatur' and resi is not null))),
   hariini as (select * from a where scan >= hari),
-  -- sudah discan tapi kemudian dibatalkan dan belum dibawa kurir: paketnya perlu ditarik kembali
-  tarik as (select * from a where scan is not null and tahap = 'batal' and scan > now() - interval '7 days')
+  -- sudah discan tapi kemudian dibatalkan: paketnya perlu ditarik kembali
+  tarik as (select * from a where scan is not null and tahap = 'batal' and scan > now() - interval '7 days'),
+  -- padanan dihitung sekali (bukan per barang) supaya cepat; cara per barang (_kp_barang) membuat daftar kena batas waktu
+  pd as materialized (
+    select distinct on (k) k, kode, warna from (
+      select upper(public._mp_t(nama_produk, 250) || '|' || public._mp_t(coalesce(variasi, ''), 120)) k, upper(kode) kode, warna, waktu
+        from mp_padanan where coalesce(status, '') <> 'Diabaikan' and coalesce(kode, '') <> '') z
+     order by k, waktu desc),
+  bb as (
+    select b.platform, b.no_pesanan,
+           jsonb_agg(jsonb_build_object('n', e ->> 'nama', 'v', coalesce(e ->> 'variasi', ''), 'q', coalesce((e ->> 'qty')::numeric, 1), 'k', pd.kode, 'w', pd.warna) order by o) isi
+      from belum b cross join lateral jsonb_array_elements(coalesce(b.barang, '[]'::jsonb)) with ordinality t(e, o)
+      left join pd on pd.k = upper(public._mp_t(e ->> 'nama', 250) || '|' || public._mp_t(coalesce(e ->> 'variasi', ''), 120))
+     group by 1, 2)
   select json_build_object(
     'ok', true,
     'ringkas', json_build_object(
@@ -180,9 +192,10 @@ begin
       'belumDiatur', (select count(*) from a where tahap = 'belum_diatur' and resi is null),
       'tanpaResi', (select count(*) from a where tahap = 'kemas' and resi is null),
       'tarik', (select count(*) from tarik), 'tunda', (select count(*) from kp_scan_tunda)),
-    'ditarik', (select json_object_agg(platform, t) from (select platform, max(ditarik) t from mp_api_pesanan group by 1) z),
-    'belum', (select coalesce(json_agg(json_build_object('p', platform, 'no', no_pesanan, 'resi', resi, 'eks', ekspedisi, 'w', coalesce(waktu_siap_kirim, waktu_dibuat),
-                 'n', jumlah_barang, 'b', public._kp_barang(barang)) order by coalesce(waktu_siap_kirim, waktu_dibuat)), '[]') from belum),
+    'ditarik', (select json_object_agg(platform, t) from (select platform, max(ditarik) t from a group by 1) z),
+    'belum', (select coalesce(json_agg(json_build_object('p', b.platform, 'no', b.no_pesanan, 'resi', b.resi, 'eks', b.ekspedisi, 'w', coalesce(b.waktu_siap_kirim, b.waktu_dibuat),
+                 'n', b.jumlah_barang, 'b', coalesce(bb.isi, '[]'::jsonb)) order by coalesce(b.waktu_siap_kirim, b.waktu_dibuat)), '[]')
+                from belum b left join bb on bb.platform = b.platform and bb.no_pesanan = b.no_pesanan),
     'scan', (select coalesce(json_agg(json_build_object('p', platform, 'no', no_pesanan, 'resi', resi, 'eks', ekspedisi, 'w', scan, 'oleh', oleh, 'n', jumlah_barang) order by scan desc), '[]')
                from (select * from hariini order by scan desc limit 300) z),
     'tarik', (select coalesce(json_agg(json_build_object('p', platform, 'no', no_pesanan, 'resi', resi, 'eks', ekspedisi, 'w', scan)), '[]') from tarik),
@@ -225,3 +238,7 @@ begin
 end $$;
 revoke all on function public.kp_cek_segarkan() from public, anon;
 grant execute on function public.kp_cek_segarkan() to authenticated;
+
+select cron.schedule('mp-api-tarik-resi-shopee', '5-59/10 * * * *', $c$select public.mp_api_tarik_resi('shopee')$c$);
+select cron.schedule('mp-api-tarik-resi-lazada', '9-59/15 * * * *', $c$select public.mp_api_tarik_resi('lazada')$c$);
+select cron.schedule('mp-api-tarik-kirim-tiktok', '3-59/15 * * * *', 'select public.mp_api_tarik_kirim_tiktok()');
