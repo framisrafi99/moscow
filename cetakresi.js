@@ -12,22 +12,14 @@
   function $(i) { return document.getElementById(i); }
   function wita(w) { var j = new Date(Date.parse(w) + 8 * 3600e3).toISOString(); return j.slice(8, 10) + '/' + j.slice(5, 7) + ' ' + j.slice(11, 16); }
 
-  var A = { el: null, sb: null, d: null, c: null, toko: 'shopee', tab: 'belum', lepas: {}, pilih: {}, bd: [], atur: null, aturPilih: {}, insKenal: null, detak: 0, galat: '', jalan: null, hasil: null, pesan: null };
+  var A = { el: null, sb: null, d: null, c: null, toko: 'shopee', tab: 'belum', lepas: {}, pilih: {}, bd: [], atur: null, aturPilih: {}, detak: 0, galat: '', jalan: null, hasil: null, pesan: null };
   async function rpc(n, a) { try { return await A.sb.rpc(n, a); } catch (e) { return { error: { message: 'Internet terputus.' } }; } }
   async function muat() {
     var r = await Promise.all([rpc('kp_cek_daftar'), rpc('kp_cetak_baca'), rpc('kp_belum_diatur')]), g = r[0].error || r[1].error || r[2].error;
     A.galat = g ? g.message : ''; if (!r[0].error) A.d = r[0].data; if (!r[1].error) A.c = r[1].data; if (!r[2].error) A.bd = r[2].data || [];
     if (!r[0].error) KpSisa.ingat(A.d);
-    kabarInstan(); gambar();
+    gambar();
   }
-  // Paket instan baru masuk saat halaman terbuka: bunyi dua kali supaya langsung dikerjakan.
-  function kabarInstan() {
-    if (!A.d) return; var kini = {}, baru = false;
-    A.d.belum.concat(A.bd).forEach(function (x) { if (x.ins) { kini[x.no] = 1; if (A.insKenal && !A.insKenal[x.no]) baru = true; } });
-    A.insKenal = Object.assign(A.insKenal || {}, kini);
-    if (baru) try { var c = A.suara = A.suara || new (window.AudioContext || window.webkitAudioContext)(); [0, 0.35].forEach(function (t) { var o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = 0.12; o.connect(g); g.connect(c.destination); o.start(c.currentTime + t); o.stop(c.currentTime + t + 0.22); }); } catch (e) { }
-  }
-
   function cetakan(x) { return A.c.cetak.filter(function (c) { return c.p === x.p && c.no === x.no; })[0]; }
   function urutan(x) { var b = x.b || []; return (b.length > 1 ? 'z' : 'a') + '|' + (b[0] ? (b[0].k || b[0].n) + '|' + (b[0].w || '') : ''); }   // pesanan 1 jenis barang dulu, yang barangnya sama berurutan
   function daftar(p, tab) { return A.d.belum.filter(function (x) { return x.p === p && !x.ins && !!cetakan(x) === (tab === 'sudah'); }).sort(function (a, b) { var u = urutan(a), v = urutan(b); return u < v ? -1 : u > v ? 1 : 0; }); }
@@ -219,9 +211,10 @@
     if ($('crSegar')) $('crSegar').onclick = async function () { var b = this; b.disabled = true; b.textContent = 'Mengambil…'; var r = await rpc('kp_resi_cari'); if (r.error) { A.pesan = { buruk: true, t: r.error.message }; gambar(); return; } setTimeout(muat, 9000); };
   }
 
-  window.CetakResi = { gambar: function (el, sb) {
+  function segarkan() { if (A.el && A.el.offsetParent !== null && !document.hidden && !A.jalan && !A.hasil && !A.atur && !A.el.querySelector('[data-yakin]')) muat(); }
+  window.CetakResi = { segarkan: segarkan, gambar: function (el, sb) {
     A.el = el; A.sb = sb; gambar(); muat();
-    // Data disegarkan tiap menit selama halaman terbuka, supaya paket instan baru cepat terlihat.
-    if (!A.detak) A.detak = setInterval(function () { if (A.el.offsetParent !== null && !document.hidden && !A.jalan && !A.hasil && !A.atur && !A.el.querySelector('[data-yakin]')) muat(); }, 60000);
+    // Data disegarkan tiap menit selama halaman terbuka, dan langsung saat ada paket instan baru (kpinstan.js).
+    if (!A.detak) A.detak = setInterval(segarkan, 60000);
   }, _A: A };
 })();
