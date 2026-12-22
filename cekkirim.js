@@ -53,7 +53,7 @@
     return (h.pesanan || []).map(function (p) {
       var kls = p.hasil === 'ok' ? 'ck-ok' : p.hasil === 'sudah' ? 'ck-sudah' : 'ck-batal';
       var jdl = p.hasil === 'ok' ? 'Tercatat: sudah dikemas' : p.hasil === 'sudah' ? 'Sudah pernah discan (' + tglJam(p.waktu) + (p.oleh ? ', ' + esc(p.oleh) : '') + ')' : 'PESANAN DIBATALKAN, jangan dikirim';
-      return '<div class="ck-h ' + kls + '"><h4>' + jdl + '</h4><p>' + KpSisa.titik(p.platform) + '<b>' + esc(NP[p.platform] || p.platform) + '</b> · pesanan ' + esc(p.no) + (p.resi ? ' · resi ' + esc(p.resi) : '') + (p.ekspedisi ? ' · ' + esc(p.ekspedisi) : '') + '</p>' + barang(p.barang) + '</div>';
+      return '<div class="ck-h ' + kls + '"><h4>' + jdl + '</h4><p>' + (KpSisa.instan(p.platform, p.no) ? '<b style="color:#b45309">' + esc(KpSisa.namaIns(KpSisa.instan(p.platform, p.no))) + ', taruh terpisah</b> · ' : '') + KpSisa.titik(p.platform) + '<b>' + esc(NP[p.platform] || p.platform) + '</b> · pesanan ' + esc(p.no) + (p.resi ? ' · resi ' + esc(p.resi) : '') + (p.ekspedisi ? ' · ' + esc(p.ekspedisi) : '') + '</p>' + barang(p.barang) + '</div>';
     }).join('');
   }
 
