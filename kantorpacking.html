@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kantor Packing</title>
+<meta name="theme-color" content="#0C1F40">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kantor Packing">
+<link rel="manifest" href="manifest-packing.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="moscow.css?v=33">
+</head>
+<body>
+<main id="mIsi">
+  <section data-bagian="cekkirim" id="bCek"><div class="ksg">Memuat cek kirim…</div></section>
+  <section data-bagian="label" id="bLabel"><div class="ksg">Memuat label barcode…</div></section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="moscow.js?v=22"></script>
+<script src="jsbarcode128.js?v=1"></script>
+<script src="labelbarcode.js?v=7"></script>
+<script src="cekkirim.js?v=2"></script>
+<script src="pembaruan.js?v=5"></script>
+<script>
+/* Aplikasi Kantor Packing (22 Des 2026): satu pintu untuk 3 marketplace di komputer kantor packing.
+   Bagian berikutnya (isi paket, barang masuk, return, cetak resi) ditambahkan sebagai menu di sini.
+   Data tetap dijaga server (rpc _kp_boleh, barang_barcode_daftar); daftar di bawah hanya untuk tampilan. */
+(function () {
+  var M = Moscow, sb = M.sb, BOLEH = ['manajemen', 'kendali_bisnis', 'gudang'];
+  function $(id) { return document.getElementById(id); }
+  M.mulai({
+    aplikasi: 'KANTOR PACKING', masukJudul: 'Kantor Packing', masukTeks: 'Cek paket yang akan dikirim dan cetak label barcode. Masuk memakai akun Google yang sudah didaftarkan.',
+    izin: function (ctx) { return BOLEH.indexOf(ctx.peran) > -1 ? true : (ctx.peran ? 'Akun ' + ctx.email + ' tidak punya akses ke Kantor Packing.' : false); },
+    menu: [
+      { k: 'cekkirim', nm: 'Cek kirim', ik: 'setuju', ket: 'Scan barcode resi tiap paket yang sudah dikemas. Paket yang belum discan berarti belum dikemas atau terlewat.' },
+      { k: 'label', nm: 'Label barcode', ik: 'nota', pendek: 'Label', ket: 'Cetak label barcode untuk ditempel di barang. Tiap barang dan warna punya nomor sendiri.' }
+    ],
+    pindah: function (k) {
+      if (k === 'cekkirim') CekKirim.gambar($('bCek'), sb);
+      if (k === 'label') LabelBarcode.gambar($('bLabel'), sb);
+    },
+    siap: function (ctx) {
+      M.aksi([{ nm: 'Refresh aplikasi', ik: 'muat', klik: function (b) { M.segarkan(b); } }]);
+      if (ctx.peran === 'manajemen') {
+        var nav = document.querySelector('#mSide nav');
+        if (nav) nav.insertAdjacentHTML('beforeend', '<div class="grp">APLIKASI LAIN</div><a class="it" href="master.html">' + M.svg('beranda') + '<span class="nm">Master Data</span></a>');
+      }
+      Pembaruan.pasang('packing', ctx.peran);
+    }
+  });
+})();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
+</script>
+</body>
+</html>

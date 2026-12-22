@@ -22,7 +22,7 @@
     '.ck-brg b.q{white-space:nowrap}.ck-t td{vertical-align:top}.ck-t small{display:block;color:var(--abu)}.ck-gulir{max-height:520px;overflow:auto}';
 
   var TAB = [['belum', 'Belum discan'], ['scan', 'Discan hari ini'], ['tarik', 'Perlu ditarik kembali'], ['tunda', 'Belum dikenali']];
-  var A = { el: null, sb: null, data: null, tab: 'belum', hasil: null, sibuk: false, suara: null, pesan: '' };
+  var A = { el: null, sb: null, data: null, tab: 'belum', hasil: null, sibuk: false, antre: [], suara: null, pesan: '' };
 
   function bunyi(baik) {
     try {
@@ -106,16 +106,24 @@
   function pesan(t, buruk) { var m = document.getElementById('ckPesan'); if (m) m.innerHTML = t ? '<div class="msg ' + (buruk ? 'bad' : 'ok') + '">' + esc(t) + '</div>' : ''; }
 
   async function scan() {
-    var i = document.getElementById('ckKode'); if (!i || A.sibuk) return;
-    var kode = i.value.trim(); if (!kode) { fokus(); return; }
-    A.sibuk = true; i.value = ''; pesan('');
-    var r = await A.sb.rpc('kp_cek_scan', { p_kode: kode });
+    var i = document.getElementById('ckKode'); if (!i) return;
+    var kode = i.value.trim(); i.value = ''; fokus();
+    // Scan beruntun: kode masuk antrean dan dicatat satu per satu, supaya scan cepat tidak hilang atau tergabung dengan kode berikutnya.
+    if (kode) A.antre.push(kode);
+    if (A.sibuk || !A.antre.length) return;
+    A.sibuk = true; pesan('');
+    var gagal = [], berhasil = false;
+    while (A.antre.length) {
+      var k = A.antre.shift(), r;
+      try { r = await A.sb.rpc('kp_cek_scan', { p_kode: k }); } catch (e) { r = { error: { message: 'internet terputus' } }; }
+      if (r.error) gagal.push(k); else berhasil = true;
+      A.hasil = r.error ? { galat: k + ' belum tercatat: ' + r.error.message } : r.data;
+      bunyi(!r.error && r.data && r.data.hasil === 'ok');
+      var hs = document.getElementById('ckHasil'); if (hs) hs.innerHTML = kotakHasil();
+    }
     A.sibuk = false;
-    A.hasil = r.error ? { galat: r.error.message } : r.data;
-    bunyi(!r.error && r.data && r.data.hasil === 'ok');
-    document.getElementById('ckHasil').innerHTML = kotakHasil();
-    fokus();
-    if (!r.error) muat(true);
+    if (gagal.length) pesan('Belum tercatat, scan ulang: ' + gagal.join(', '), true);
+    if (berhasil) muat(true);
   }
 
   function gambar() {
@@ -135,6 +143,13 @@
     };
     pasangBawah(); fokus();
   }
+
+  // Kursor hilang dari kotak scan (mis. habis menekan tombol): ketikan scanner tetap diarahkan ke kotak scan.
+  document.addEventListener('keydown', function (e) {
+    var i = document.getElementById('ckKode'); if (!i || i.offsetParent === null || e.ctrlKey || e.altKey || e.metaKey || e.key.length !== 1 || e.key === ' ') return;
+    var t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+    i.focus();
+  }, true);
 
   window.CekKirim = { gambar: function (el, sb) { A.el = el; A.sb = sb; if (A.data) gambar(); else el.innerHTML = '<div class="ksg">Memuat cek kirim…</div>'; muat(); } };
 })();
