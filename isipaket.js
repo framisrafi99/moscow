@@ -18,7 +18,7 @@
     '.ip-l .q{font-size:24px;font-weight:800;min-width:82px;text-align:center;white-space:nowrap}.ip-l .i{flex:1;min-width:0}.ip-l .i b{font-size:17px}.ip-l small{display:block;color:var(--abu);overflow-wrap:anywhere}' +
     '.ip-l li.beres{background:#e8f7ee}.ip-l li.beres .q{color:#1c7a41}.ip-t{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.ip-t button{white-space:nowrap}';
 
-  var A = { el: null, sb: null, peta: null, hari: null, paket: null, hitung: {}, salah: 0, info: null, antre: [], sibuk: false, gagalSimpan: false, suara: null };
+  var A = { el: null, sb: null, peta: null, hari: null, paket: null, hitung: {}, salah: 0, info: null, sisa: null, antre: [], sibuk: false, gagalSimpan: false, suara: null };
 
   function bunyi(jenis) {   // ok: satu bip tinggi; lengkap: dua bip; salah: bunyi rendah panjang
     try {
@@ -38,7 +38,8 @@
 
   async function rpc(n, a) { try { return await A.sb.rpc(n, a); } catch (e) { return { error: { message: 'Internet terputus.' } }; } }
   async function muat() {
-    var r = await Promise.all([A.peta ? null : rpc('barang_barcode_daftar'), rpc('kp_isi_hari')]);
+    var r = await Promise.all([A.peta ? null : rpc('barang_barcode_daftar'), rpc('kp_isi_hari'), rpc('kp_cek_daftar')]);
+    if (!r[2].error) A.sisa = r[2].data;
     if (r[0] && !r[0].error) { A.peta = {}; (r[0].data || []).forEach(function (x) { A.peta[x.bc] = x; }); }
     if (r[1].error) { if (!A.hari) info('bad', 'Data gagal dimuat', r[1].error.message); } else A.hari = r[1].data;
     gambar();
@@ -56,6 +57,9 @@
       lama = Math.round((Date.now() - mulai) / 1000);
     }
     A.cari = false; return r;
+  }
+  function segar() {
+    Promise.all([rpc('kp_isi_hari'), rpc('kp_cek_daftar')]).then(function (z) { if (!z[0].error) A.hari = z[0].data; if (!z[1].error) A.sisa = z[1].data; gambar(); });
   }
   async function bukaResi(kode) {
     var r = await rpc('kp_isi_buka', { p_kode: kode });
@@ -96,7 +100,7 @@
     var P = A.paket, r = await rpc('kp_isi_selesai', { p_kode: P.kode, p_hitung: A.hitung, p_salah: A.salah });
     if (r.error) { A.gagalSimpan = true; info('bad', 'Isi sudah lengkap, tapi belum tersimpan', r.error.message + ' Tekan "Simpan ulang".'); return bunyi('salah'); }
     var h = r.data.hasil;
-    if (h === 'ok' || h === 'sudah') { A.paket = null; info('ok', 'PAKET LENGKAP, siap dikirim', (NP[P.pesanan[0].platform] || '') + ' · ' + P.kode + ' · ' + fmt(r.data.jumlah) + ' barang. Scan resi berikutnya.'); bunyi('lengkap'); rpc('kp_isi_hari').then(function (z) { if (!z.error) { A.hari = z.data; gambar(); } }); return; }
+    if (h === 'ok' || h === 'sudah') { A.paket = null; info('ok', 'PAKET LENGKAP, siap dikirim', (NP[P.pesanan[0].platform] || '') + ' · ' + P.kode + ' · ' + fmt(r.data.jumlah) + ' barang. Scan resi berikutnya.'); bunyi('lengkap'); segar(); return; }
     if (h === 'batal') { A.paket = null; info('bad', 'PESANAN DIBATALKAN, jangan dikirim', P.kode); }
     else { A.gagalSimpan = true; info('bad', 'Belum tersimpan', r.data.pesan || 'Coba simpan ulang.'); }
     bunyi('salah');
@@ -123,7 +127,7 @@
   function isiPaket() {
     var P = A.paket; if (!P) return '';
     var tot = 0, su = 0; P.barang.forEach(function (b) { tot += b.q; su += ada(b); });
-    return '<div class="cd"><div class="kpl"><h3>' + esc(P.pesanan.map(function (p) { return (NP[p.platform] || p.platform) + ' · ' + p.no; }).join(', ')) + '</h3><span class="sb">resi ' + esc(P.pesanan[0].resi || '–') + ' · ' + fmt(su) + ' dari ' + fmt(tot) + ' barang</span></div>' +
+    return '<div class="cd"><div class="kpl"><h3>' + KpSisa.titik(P.pesanan[0].platform) + esc(P.pesanan.map(function (p) { return (NP[p.platform] || p.platform) + ' · ' + p.no; }).join(', ')) + '</h3><span class="sb">resi ' + esc(P.pesanan[0].resi || '–') + ' · ' + fmt(su) + ' dari ' + fmt(tot) + ' barang</span></div>' +
       '<ul class="ip-l">' + P.barang.map(function (b) {
         var a = ada(b), beres = a === b.q;
         return '<li' + (beres ? ' class="beres"' : '') + '><span class="q">' + fmt(a) + ' / ' + fmt(b.q) + '</span><span class="i"><b>' + esc(nama(b)) + '</b><small>' + esc(b.nama || b.n) + (b.v ? ' · di toko: ' + esc(b.v) : '') + '</small>' + (b.bc ? '' : '<small>Belum punya label, tandai dengan tombol.</small>') + '</span>' +
@@ -132,9 +136,8 @@
   }
   function ringkas() {
     var H = A.hari; if (!H || A.paket) return '';
-    return '<div class="kp" style="margin:14px 0"><div class="kt"><span class="l">Paket lengkap hari ini</span><span class="v angka">' + fmt(H.paket) + '</span><span class="k">' + fmt(H.pcs) + ' barang</span></div>' +
-      '<div class="kt"><span class="l">Salah scan hari ini</span><span class="v angka">' + fmt(H.salah) + '</span><span class="k">salah barang, salah warna, kelebihan</span></div>' +
-      '<div class="kt"><span class="l">Tanpa scan</span><span class="v angka">' + fmt(H.manual) + '</span><span class="k">barang ditandai dengan tombol</span></div></div>' +
+    return (A.sisa ? KpSisa.kotak(A.sisa) : '') + '<p class="sb" style="margin:0 0 12px">Hari ini: ' + fmt(H.paket) + ' paket lengkap (' + fmt(H.pcs) + ' barang), ' + fmt(H.salah) + ' salah scan, ' + fmt(H.manual) + ' barang tanpa scan.</p>' +
+      (A.sisa ? '<div class="cd"><div class="kpl"><h3>Belum discan</h3></div>' + KpSisa.daftar(A.sisa) + '</div>' : '') +
       (H.daftar.length ? '<div class="cd"><div class="kpl"><h3>Paket yang sudah dicek</h3></div><div style="max-height:420px;overflow:auto"><table class="tabel"><tbody>' + H.daftar.map(function (x) {
         return '<tr><td><b>' + esc(x.resi || x.no) + '</b> <span class="label abu">' + esc(NP[x.p] || x.p) + '</span></td><td>' + jam(x.w) + (x.oleh ? ' · ' + esc(x.oleh) : '') + '</td><td class="r">' + fmt(x.n) + ' barang' + (x.m ? ', ' + fmt(x.m) + ' tanpa scan' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>' : '');
   }
@@ -147,9 +150,9 @@
       $('ipKode').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); kirim(); } }; $('ipCatat').onclick = kirim;
     }
     $('ipKode').placeholder = A.paket ? 'Scan label barang' : 'Scan resi paket';
-    $('ipInfo').innerHTML = A.info ? '<div class="ip-h ' + A.info.j + '"><h4>' + esc(A.info.h) + '</h4><p>' + esc(A.info.t) + '</p>' + (A.cari ? '<button type="button" class="tbl" id="ipBatalCari" style="margin-top:8px">Berhenti mencari</button>' : '') + '</div>' : '';
+    $('ipInfo').innerHTML = A.info ? '<div class="ip-h ' + A.info.j + '"><h4>' + esc(A.info.h) + '</h4><p>' + esc(A.info.t) + '</p>' + (!A.paket && !A.cari && A.sisa ? '<p style="margin-top:6px;font-weight:700">' + esc(KpSisa.kalimat(A.sisa)) + '</p>' : '') + (A.cari ? '<button type="button" class="tbl" id="ipBatalCari" style="margin-top:8px">Berhenti mencari</button>' : '') + '</div>' : '';
     if ($('ipBatalCari')) $('ipBatalCari').onclick = function () { A.batal = true; this.disabled = true; fokus(); };
-    $('ipPaket').innerHTML = isiPaket(); $('ipHari').innerHTML = ringkas();
+    $('ipPaket').innerHTML = isiPaket(); $('ipHari').innerHTML = ringkas(); KpSisa.pasang($('ipHari'), function () { gambar(); fokus(); });
     var tanpa = function (id, semua) { return async function () {
       if (A.sibuk || !A.paket) return; A.sibuk = true;
       var b = A.paket.barang.filter(function (x) { return x.id === id; })[0], sisa = b ? b.q - ada(b) : 0;

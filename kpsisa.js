@@ -1,0 +1,53 @@
+/* =====================================================================
+   SISA PAKET PER TOKO (Kantor Packing) - 22 Des 2026
+   Paket dikelompokkan Shopee / Tokopedia / Lazada: berapa yang belum discan, paket mana saja, dan produk apa saja yang masih harus dikemas.
+   Dipakai layar Isi paket (isipaket.js) dan Cek kirim (cekkirim.js). Data: hasil rpc kp_cek_daftar.
+   ===================================================================== */
+(function () {
+  var TOKO = [['shopee', 'Shopee', '#EE4D2D'], ['tiktok', 'Tokopedia', '#03AC0E'], ['lazada', 'Lazada', '#1A3FD6']];
+  var S = { toko: '', cara: 'paket' };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return Math.round(Number(n) || 0).toLocaleString('id-ID'); }
+  function info(p) { return TOKO.filter(function (t) { return t[0] === p; })[0] || [p, p, '#8793a3']; }
+  function titik(p) { return '<span aria-hidden="true" style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;background:' + info(p)[2] + '"></span>'; }
+  function namaBarang(y) { return y.k ? y.k + (y.w ? ' ' + y.w : '') : y.n; }
+  function tglJam(ts) { var d = new Date(ts); if (isNaN(d)) return '–'; var w = new Date(d.getTime() + 8 * 3600e3).toISOString(); return w.slice(8, 10) + '/' + w.slice(5, 7) + ' ' + w.slice(11, 16); }
+  function sisa(D, p) { return ((D && D.belum) || []).filter(function (x) { return x.p === p; }); }
+
+  // Tiga kotak: jumlah belum discan per toko. Ditekan = hanya tampilkan toko itu; ditekan lagi = semua.
+  function kotak(D) {
+    var penuh = (D.scan || []).length >= 300;   // daftar scan hari ini dibatasi 300 baris, jadi angka per toko tidak ditampilkan kalau lebih
+    return '<div class="kp" style="margin:14px 0 12px" role="group" aria-label="Pilih toko">' + TOKO.map(function (t) {
+      var n = sisa(D, t[0]).length, on = S.toko === t[0], su = (D.scan || []).filter(function (x) { return x.p === t[0]; }).length;
+      return '<button type="button" class="kt" data-ks-toko="' + t[0] + '" aria-pressed="' + on + '" style="font:inherit;text-align:left;cursor:pointer' + (on ? ';border-color:' + t[2] + ';box-shadow:inset 0 0 0 1px ' + t[2] : '') + '">' +
+        '<span class="l">' + titik(t[0]) + t[1] + '</span><span class="v angka">' + fmt(n) + '</span><span class="k">belum discan' + (penuh ? '' : ' · ' + fmt(su) + ' sudah hari ini') + '</span></button>';
+    }).join('') + '</div>';
+  }
+  function perProduk(L) {
+    var m = {};
+    L.forEach(function (x) { (x.b || []).forEach(function (y) { var k = namaBarang(y), o = m[k] = m[k] || { k: k, n: y.n, q: 0, p: 0 }; o.q += Number(y.q) || 0; o.p++; }); });
+    var U = Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.q - a.q || (a.k < b.k ? -1 : 1); });
+    return '<table class="tabel"><tbody>' + U.map(function (o) { return '<tr><td><b>' + esc(o.k) + '</b>' + (o.k === o.n ? '' : '<small style="display:block;color:var(--abu)">' + esc(o.n) + '</small>') + '</td><td class="r"><b>' + fmt(o.q) + '</b> pcs<small style="display:block;color:var(--abu)">' + fmt(o.p) + ' paket</small></td></tr>'; }).join('') + '</tbody></table>';
+  }
+  function perPaket(L) {
+    return '<table class="tabel"><tbody>' + L.map(function (x) {
+      return '<tr><td><b>' + esc(x.resi || x.no) + '</b><small style="display:block;color:var(--abu)">pesanan ' + esc(x.no) + ' · ' + tglJam(x.w) + '</small><small style="display:block">' + esc((x.b || []).map(function (y) { return namaBarang(y) + ' ×' + fmt(y.q); }).join(', ')) + '</small></td><td class="r" style="vertical-align:top;white-space:nowrap">' + fmt(x.n) + ' barang</td></tr>';
+    }).join('') + '</tbody></table>';
+  }
+  function daftar(D) {
+    var T = TOKO.filter(function (t) { return !S.toko || t[0] === S.toko; });
+    var tb = function (k, t) { return '<button type="button" class="tbl" data-ks-cara="' + k + '" aria-pressed="' + (S.cara === k) + '"' + (S.cara === k ? ' style="background:var(--navy,#172434);color:#fff;border-color:var(--navy,#172434)"' : '') + '>' + t + '</button>'; };
+    return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px">' + tb('paket', 'Per paket') + tb('produk', 'Per produk') + '</div><div class="ck-gulir" style="max-height:560px;overflow:auto">' + T.map(function (t) {
+      var L = sisa(D, t[0]), pcs = 0; L.forEach(function (x) { (x.b || []).forEach(function (y) { pcs += Number(y.q) || 0; }); });
+      return '<h4 style="margin:14px 0 4px;font-size:15px">' + titik(t[0]) + t[1] + ' <span style="font-weight:500;color:var(--abu)">' + (L.length ? fmt(L.length) + ' paket, ' + fmt(pcs) + ' barang' : 'semua sudah discan') + '</span></h4>' + (L.length ? (S.cara === 'produk' ? perProduk(L) : perPaket(L)) : '');
+    }).join('') + '</div>';
+  }
+  function pasang(el, ulang) {
+    el.querySelectorAll('[data-ks-toko]').forEach(function (b) { b.onclick = function () { var t = b.getAttribute('data-ks-toko'); S.toko = S.toko === t ? '' : t; ulang(true); }; });
+    el.querySelectorAll('[data-ks-cara]').forEach(function (b) { b.onclick = function () { S.cara = b.getAttribute('data-ks-cara'); ulang(); }; });
+  }
+  // Satu kalimat sisa untuk kotak hasil scan.
+  function kalimat(D) { return D && D.belum ? 'Sisa belum discan: ' + TOKO.map(function (t) { return t[1] + ' ' + fmt(sisa(D, t[0]).length); }).join(' · ') : ''; }
+
+  window.KpSisa = { kotak: kotak, daftar: daftar, pasang: pasang, kalimat: kalimat, titik: titik, S: S };
+})();
