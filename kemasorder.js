@@ -7,7 +7,7 @@
    ===================================================================== */
 (function () {
   'use strict';
-  var JEDA = 700, A = { el: null, sb: null, d: null, no: '', S: null, info: null, cari: '', kirim: false, kurang: null, galat: '', akhir: null, suara: null };   // S: {H: {kw: {n, m}}, salah, tok, T, F}
+  var JEDA = 700, A = { el: null, sb: null, d: null, no: '', S: null, info: null, cari: '', kirim: false, kurang: null, galat: '', akhir: null, suara: null, bs: '', bsJalan: false };   // S: {H: {kw: {n, m}}, salah, tok, T, F}
   var CSS = '.ko-i{width:100%;height:56px;font-size:20px!important;font-weight:700;margin:0}.ko-h{border-radius:14px;padding:14px 18px;background:var(--garis2)}.ko-h h4{margin:0;font-size:20px}.ko-h p{margin:3px 0 0}.ko-h.ok{background:var(--hijauMuda);color:var(--hijau)}.ko-h.bad{background:var(--merahMuda);color:var(--merah)}' +
     '.ko-r{display:flex;align-items:center;gap:12px;padding:10px 8px;border-top:1px solid var(--garis2)}.ko-r .n{flex:1;min-width:0}.ko-r .n b{font-size:15.5px}.ko-r .n .w{display:inline-block;margin-left:6px;padding:1px 9px;border-radius:99px;background:var(--biruMuda);color:var(--biruTua);font-weight:800;font-size:13px}.ko-r small{display:block;color:var(--abu)}.ko-r small.m{color:var(--merah);font-weight:700}.ko-r .q{font-size:19px;font-weight:800;white-space:nowrap;text-align:right}.ko-r .q small{font-size:12px;font-weight:600}.ko-r.beres{background:var(--hijauMuda)}.ko-r.beres .q{color:var(--hijau)}.ko-r.aktif{box-shadow:inset 3px 0 0 var(--biru)}' +
     '.ko-p{height:8px;border-radius:99px;background:var(--garis2);overflow:hidden}.ko-p i{display:block;height:100%;background:var(--hijau)}.ko-f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.ko-f .isian{margin:4px 0 0}@media (max-width:640px){.ko-f{grid-template-columns:1fr}.ko-r{flex-wrap:wrap}.ko-r .n{flex-basis:62%}}';
@@ -68,11 +68,27 @@
 
   // ---------- Tampilan ----------
   function kotakScan(ph) { return '<input class="isian ko-i" id="koKode" autocomplete="off" placeholder="' + ph + '" aria-label="' + ph + '"><div id="koInfo" role="status">' + (A.info ? '<div class="ko-h ' + A.info.j + '"><h4>' + esc(A.info.h) + '</h4>' + (A.info.p ? '<p>' + esc(A.info.p) + '</p>' : '') + '</div>' : '') + '</div>'; }
+  // Batalkan sisa: hanya manajemen, hanya order yang sebagian barangnya sudah dikirim (sql/366).
+  function batalSisa(o) {
+    if (!A.d.mgmt || !o.isi.some(function (x) { return x.kirim > 0; })) return '';
+    if (A.bs !== o.no) return '<div style="padding:0 8px 10px"><button type="button" class="tbl kcl mer" data-ko-bs="' + esc(o.no) + '">Batalkan sisa ' + fmt(o.sisa) + ' pcs</button></div>';
+    return '<div class="msg w" style="margin:0 8px 12px"><b>Barang ini tidak jadi dikirim:</b>' + daftarIsi(o).map(function (x) { return '<br>' + esc(nmB(x)) + ' ' + fmt(sisa(x)) + ' pcs'; }).join('') + '<br>Stok tidak berubah. Setelah ini tokonya bisa konfirmasi terima.' + (o.tp === 'Consignment' ? '' : ' Total invoice ikut berkurang.') +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="tbl mer" id="koBsYa"' + (A.bsJalan ? ' disabled' : '') + '>' + (A.bsJalan ? 'Membatalkan…' : 'Ya, batalkan sisanya') + '</button><button type="button" class="tbl" id="koBsTidak"' + (A.bsJalan ? ' disabled' : '') + '>Tidak jadi</button></div></div>';
+  }
+  async function kirimBatal() {
+    if (A.bsJalan || !A.bs) return; var no = A.bs; A.bsJalan = true; gambar();
+    var r; try { r = await A.sb.rpc('order_batal_sisa', { p_no: no }); } catch (e) { r = { error: { message: 'internet terputus' } }; }
+    A.bsJalan = false; var d = r.data;
+    if (r.error) info('bad', 'Belum pasti dibatalkan', r.error.message + '. Muat ulang untuk melihat hasilnya.');
+    else if (d && d.ok) { A.bs = ''; try { localStorage.removeItem(kunci(no)); } catch (e) { } info('ok', 'Sisa order ' + no + ' dibatalkan', d.pesan + (d.bayar && +d.baru !== +d.lama ? ' Order ini sudah ada pembayarannya: total turun dari Rp ' + fmt(d.lama) + ' menjadi Rp ' + fmt(d.baru) + ', cek kelebihan bayarnya.' : '')); }
+    else { A.bs = ''; info('bad', 'Tidak dibatalkan', (d && d.pesan) || 'Coba lagi.'); }
+    await muat();
+  }
   function layarDaftar() {
     var L = A.d.order, S = A.d.selesai;
     return '<div class="cd"><div class="kpl"><h3>Scan barcode order</h3></div>' + kotakScan('Scan barcode di lembar packing atau invoice') + '</div>' +
       '<div class="cd"><div class="kpl"><h3>Order siap dikemas (' + fmt(L.length) + ')</h3></div>' + (L.length ? '<div>' + L.map(function (o) { var I = daftarIsi(o), sb = o.isi.length > I.length || o.isi.some(function (x) { return x.kirim > 0; }), krg = I.filter(function (x) { return x.s < sisa(x); }).length;
-        return '<div class="ko-r"><div class="n"><b>' + esc(o.pl) + '</b><small>' + esc(o.no) + ' · ' + tgl(o.t) + ' · ' + fmt(I.length) + ' jenis, ' + fmt(o.sisa) + ' pcs' + (sb ? ' belum dikirim' : '') + '</small>' + (krg ? '<small class="m">' + fmt(krg) + ' jenis stoknya belum cukup di Gudang Utama</small>' : '') + (adaDraf(o.no) ? '<small style="color:var(--biruTua);font-weight:700">sedang dikemas di komputer ini</small>' : '') + '</div><button type="button" class="tbl kcl" data-ko-cetak="' + esc(o.no) + '">Cetak lembar</button><button type="button" class="tbl kcl pri" data-ko-buka="' + esc(o.no) + '">Kemas</button></div>'; }).join('') + '</div>' : '<div class="ksg">Tidak ada order yang menunggu dikirim.</div>') + '</div>' +
+        return '<div class="ko-r"><div class="n"><b>' + esc(o.pl) + '</b><small>' + esc(o.no) + ' · ' + tgl(o.t) + ' · ' + fmt(I.length) + ' jenis, ' + fmt(o.sisa) + ' pcs' + (sb ? ' belum dikirim' : '') + '</small>' + (krg ? '<small class="m">' + fmt(krg) + ' jenis stoknya belum cukup di Gudang Utama</small>' : '') + (adaDraf(o.no) ? '<small style="color:var(--biruTua);font-weight:700">sedang dikemas di komputer ini</small>' : '') + '</div><button type="button" class="tbl kcl" data-ko-cetak="' + esc(o.no) + '">Cetak lembar</button><button type="button" class="tbl kcl pri" data-ko-buka="' + esc(o.no) + '">Kemas</button></div>' + batalSisa(o); }).join('') + '</div>' : '<div class="ksg">Tidak ada order yang menunggu dikirim.</div>') + '</div>' +
       (S.length ? '<div class="cd"><div class="kpl"><h3>Sudah dikirim dengan scan</h3></div><div style="overflow-x:auto"><table class="tabel"><tbody>' + S.map(function (x) { return '<tr><td><b>' + esc(x.pl || x.no) + '</b><small style="display:block;color:var(--abu)">' + esc(x.no) + ' · ' + esc(x.sj) + '</small></td><td>' + jam(x.w) + '<small style="display:block;color:var(--abu)">' + esc(x.oleh || '') + '</small></td><td class="r"><b>' + fmt(x.pcs) + '</b> pcs<small style="display:block;color:var(--abu)">' + [x.sebagian ? 'sebagian' : 'lengkap', x.manual ? fmt(x.manual) + ' pcs tanpa scan' : '', x.salah ? fmt(x.salah) + ' salah scan' : ''].filter(Boolean).join(' · ') + '</small></td></tr>'; }).join('') + '</tbody></table></div></div>' : '');
   }
   function hasilCari() {
@@ -101,6 +117,8 @@
     var pilihan = function () { A.el.querySelectorAll('[data-ko-m]').forEach(function (b) { b.onclick = function () { var x = daftarIsi(order()).filter(function (y) { return kw(y) === b.getAttribute('data-ko-m'); })[0]; A.cari = ''; if (!x || A.S.T) return; if (n(x) >= sisa(x)) { A.S.akhir = kw(x); info('ok', nmB(x) + ' sudah lengkap', ''); } else hitung(x, n(x) + 1, true); gambar(); }; }); }; pilihan();
     if (o) k.oninput = function () { A.cari = k.value; $('koCari').innerHTML = hasilCari(); pilihan(); };
     A.el.querySelectorAll('[data-ko-buka]').forEach(function (b) { b.onclick = function () { buka(b.getAttribute('data-ko-buka')); try { window.scrollTo(0, 0); } catch (e) { } }; b.disabled = !A.d.mode; });
+    A.el.querySelectorAll('[data-ko-bs]').forEach(function (b) { b.onclick = function () { if (A.bsJalan) return; A.bs = b.getAttribute('data-ko-bs'); A.info = null; gambar(); }; });
+    if ($('koBsYa')) $('koBsYa').onclick = kirimBatal; if ($('koBsTidak')) $('koBsTidak').onclick = function () { A.bs = ''; gambar(); };
     A.el.querySelectorAll('[data-ko-cetak]').forEach(function (b) { b.onclick = function () { cetak(order(b.getAttribute('data-ko-cetak'))); }; });
     A.el.querySelectorAll('[data-ko-f]').forEach(function (i) { i.oninput = function () { A.S.F = A.S.F || {}; A.S.F[i.getAttribute('data-ko-f')] = i.value; simpanS(); }; });
     if ($('koTutup')) $('koTutup').onclick = function () { if (A.kirim) return; if (!Object.keys(A.S.H).length && !A.S.T) try { localStorage.removeItem(kunci(A.no)); } catch (e) { } A.no = ''; A.S = null; A.info = null; A.cari = ''; gambar(); };
