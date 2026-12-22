@@ -175,5 +175,5 @@
     i.focus();
   }, true);
 
-  window.IsiPaket = { gambar: function (el, sb) { A.el = el; A.sb = sb; if (!$('ipKode')) el.innerHTML = '<div class="ksg">Memuat isi paket…</div>'; muat().then(fokus); }, _A: A };
+  window.IsiPaket = { gambar: function (el, sb) { A.el = el; A.sb = sb; if (!$('ipKode')) el.innerHTML = '<div class="ksg">Memuat kemas paket…</div>'; muat().then(fokus); }, _A: A };
 })();

@@ -53,7 +53,7 @@
     if (h.hasil === 'tunda' || h.hasil === 'salah') return '<div class="ck-h ck-tunda"><h4>' + (h.hasil === 'salah' ? 'Kode tidak dikenali' : 'Belum dikenali, sedang dicari ke marketplace') + '</h4><p>' + esc(h.kode) + ' · ' + esc(h.pesan || '') + '</p></div>';
     return (h.pesanan || []).map(function (p) {
       var kls = p.hasil === 'ok' ? (p.isi ? 'ck-ok' : 'ck-sudah') : p.hasil === 'sudah' ? 'ck-sudah' : 'ck-batal';
-      var jdl = p.hasil === 'ok' ? (p.isi ? 'Paket keluar tercatat' : 'Tercatat keluar, tapi isinya belum dicek di Isi paket') : p.hasil === 'sudah' ? 'Sudah discan keluar (' + tglJam(p.waktu) + (p.oleh ? ', ' + esc(p.oleh) : '') + ')' : 'PESANAN DIBATALKAN, jangan dikirim';
+      var jdl = p.hasil === 'ok' ? (p.isi ? 'Paket keluar tercatat' : 'Tercatat keluar, tapi isinya belum dicek di Kemas paket') : p.hasil === 'sudah' ? 'Sudah discan keluar (' + tglJam(p.waktu) + (p.oleh ? ', ' + esc(p.oleh) : '') + ')' : 'PESANAN DIBATALKAN, jangan dikirim';
       return '<div class="ck-h ' + kls + '"><h4>' + jdl + '</h4><p>' + (KpSisa.instan(p.platform, p.no) ? '<b style="color:#b45309">' + esc(KpSisa.namaIns(KpSisa.instan(p.platform, p.no))) + ', taruh terpisah</b> · ' : '') + KpSisa.titik(p.platform) + '<b>' + esc(NP[p.platform] || p.platform) + '</b> · pesanan ' + esc(p.no) + (p.resi ? ' · resi ' + esc(p.resi) : '') + (p.ekspedisi ? ' · ' + esc(p.ekspedisi) : '') + '</p>' + barang(p.barang) + '</div>';
     }).join('');
   }
@@ -76,7 +76,7 @@
     if (t !== 'belum') return '<div class="ck-gulir">' + baris(L, t) + '</div>';
     var K = L.filter(function (x) { return !x.isi; }), S = L.filter(function (x) { return x.isi; });
     return '<div class="ck-gulir">' + (S.length ? '<h4 style="margin:10px 0 2px;color:#8a6400">Sudah dikemas, paketnya belum discan keluar: ' + fmt(S.length) + '</h4><small style="color:var(--abu)">Cari paketnya. Kemungkinan tertinggal di meja atau belum discan.</small>' + baris(S, t) : '') +
-      (K.length ? '<h4 style="margin:16px 0 2px;color:var(--merah)">Belum dikemas: ' + fmt(K.length) + '</h4><small style="color:var(--abu)">Resinya sudah ada, tapi isinya belum dicek di Isi paket.' + (bisaCetak() ? ' Klik paketnya untuk melihat dan mencetak resinya.' : '') + '</small>' + (bisaCetak() ? '<div style="margin:8px 0 4px"><button type="button" class="tbl pri" id="ckCetakSemua">Cetak ' + fmt(Math.min(K.length, 100)) + ' resi yang belum dikemas</button></div>' : '') + baris(K, t) : '') + '</div>';
+      (K.length ? '<h4 style="margin:16px 0 2px;color:var(--merah)">Belum dikemas: ' + fmt(K.length) + '</h4><small style="color:var(--abu)">Resinya sudah ada, tapi isinya belum dicek di Kemas paket.' + (bisaCetak() ? ' Klik paketnya untuk melihat dan mencetak resinya.' : '') + '</small>' + (bisaCetak() ? '<div style="margin:8px 0 4px"><button type="button" class="tbl pri" id="ckCetakSemua">Cetak ' + fmt(Math.min(K.length, 100)) + ' resi yang belum dikemas</button></div>' : '') + baris(K, t) : '') + '</div>';
   }
   // Satu kalimat keputusan: cocok atau masih kurang berapa.
   function putusan(nb, nk) {
