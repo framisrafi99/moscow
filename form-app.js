@@ -14,6 +14,7 @@
         // yang sudah dibayar tidak pernah ditandai diterima dan stoknya tidak bertambah).
         { k: 'order', nm: 'Order toko & reseller', ket: 'Order dari toko consignment, Toko Offline, dan reseller. Proses lalu kirim barangnya dari sini.', ik: 'nota', l: ['Order Masuk@.m'], pendek: 'Order' },
         { k: 'cekkirim', nm: 'Cek kirim', ket: 'Scan barcode resi tiap paket marketplace yang sudah dikemas. Paket yang belum discan berarti belum dikemas atau terlewat.', ik: 'setuju', panel: 'cekkirim', pendek: 'Cek kirim' },
+        { k: 'label', nm: 'Label barcode', ket: 'Cetak label barcode untuk ditempel di barang. Tiap barang dan warna punya nomor sendiri.', ik: 'nota', panel: 'label', pendek: 'Label' },
         { k: 'salur', nm: 'Kirim ke saluran', ket: 'Kirim barang dari Gudang Utama ke Kantor Packing, toko, atau consignment.', ik: 'pemasok', l: ['Penyaluran@.m'], pendek: 'Kirim' },
         { k: 'datang', nm: 'Barang datang', ket: 'Barang yang sudah dibayar dan menunggu datang. Saat barangnya sampai dan sudah dicek, tekan Diterima supaya stok bertambah.', ik: 'gudang', l: ['Pengajuan@.m'], ptr: true, pendek: 'Datang' },
         { k: 'kembalitk', nm: 'Pengembalian dari toko', ket: 'Barang salah ambil / tidak laku yang dikirim balik Toko Offline. Cek barangnya lalu tekan Terima supaya stok Gudang Utama bertambah.', ik: 'muat', panel: 'kembali', pendek: 'Retur toko' },
