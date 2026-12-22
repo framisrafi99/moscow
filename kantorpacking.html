@@ -29,11 +29,11 @@
 <script src="moscow.js?v=22"></script>
 <script src="jsbarcode128.js?v=1"></script>
 <script src="labelbarcode.js?v=8"></script>
-<script src="kpsisa.js?v=2"></script>
-<script src="cetakresi.js?v=2"></script>
+<script src="kpsisa.js?v=3"></script>
+<script src="cetakresi.js?v=3"></script>
 <script src="kplaporan.js?v=2"></script>
-<script src="cekkirim.js?v=5"></script>
-<script src="isipaket.js?v=3"></script>
+<script src="cekkirim.js?v=6"></script>
+<script src="isipaket.js?v=4"></script>
 <script src="pembaruan.js?v=5"></script>
 <script>
 /* Aplikasi Kantor Packing (22 Des 2026): satu pintu untuk 3 marketplace di komputer kantor packing.
@@ -46,7 +46,7 @@
     aplikasi: 'KANTOR PACKING', masukJudul: 'Kantor Packing', masukTeks: 'Cek paket yang akan dikirim dan cetak label barcode. Masuk memakai akun Google yang sudah didaftarkan.',
     izin: function (ctx) { return BOLEH.indexOf(ctx.peran) > -1 ? true : (ctx.peran ? 'Akun ' + ctx.email + ' tidak punya akses ke Kantor Packing.' : false); },
     menu: [
-      { k: 'cetak', nm: 'Cetak resi', ik: 'nota', pendek: 'Resi', ket: 'Langkah 1: cetak resi pesanan yang pengirimannya sudah diatur. Langkah 2: buka Isi paket, scan resi dan barangnya.' },
+      { k: 'cetak', nm: 'Cetak resi', ik: 'nota', pendek: 'Resi', ket: 'Langkah 1: atur pengiriman dan cetak resinya. Langkah 2: buka Isi paket, scan resi dan barangnya.' },
       { k: 'isi', nm: 'Isi paket', ik: 'stok', ket: 'Scan resi, lalu scan label tiap barang yang masuk paket. Salah barang, salah warna, atau kurang langsung ketahuan.' },
       { k: 'cekkirim', nm: 'Cek kirim', ik: 'setuju', ket: 'Cek cepat tanpa scan barang: scan resi tiap paket yang sudah dikemas. Paket yang belum discan berarti belum dikemas atau terlewat.' },
       { k: 'label', nm: 'Label barcode', ik: 'nota', pendek: 'Label', ket: 'Cetak label barcode untuk ditempel di barang. Tiap barang dan warna punya nomor sendiri.' },

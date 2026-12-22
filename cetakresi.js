@@ -1,7 +1,9 @@
 /* =====================================================================
    CETAK RESI (Kantor Packing) - 22 Des 2026
    Pesanan yang sudah punya resi -> pilih -> file resi diambil langsung dari marketplace (Edge Function resi-cetak) -> digabung jadi satu PDF -> cetak.
-   Mengatur pengiriman (membuat resi) tetap di Master Online. File resi tidak disimpan; hanya nomor pesanan yang dicatat sudah dicetak (kp_cetak, sql/352).
+   Pesanan Shopee bisa langsung diminta pickup dari sini (Edge Function shopee-kirim, sql/353); Tokopedia & Lazada diatur di Master Online.
+   Paket instan / same-day (diambil ojek online) selalu dipisah di kotak sendiri, tidak ikut daftar dan tidak ikut tercetak bersama resi biasa.
+   File resi tidak disimpan; hanya nomor pesanan yang dicatat sudah dicetak (kp_cetak, sql/352).
    ===================================================================== */
 (function () {
   var TOKO = ['shopee', 'tiktok', 'lazada'], NP = { shopee: 'Shopee', tiktok: 'Tokopedia', lazada: 'Lazada' }, MAKS = 100, POTONG = 10;
@@ -10,18 +12,31 @@
   function $(i) { return document.getElementById(i); }
   function wita(w) { var j = new Date(Date.parse(w) + 8 * 3600e3).toISOString(); return j.slice(8, 10) + '/' + j.slice(5, 7) + ' ' + j.slice(11, 16); }
 
-  var A = { el: null, sb: null, d: null, c: null, toko: 'shopee', tab: 'belum', lepas: {}, pilih: {}, galat: '', jalan: null, hasil: null, pesan: null };
+  var A = { el: null, sb: null, d: null, c: null, toko: 'shopee', tab: 'belum', lepas: {}, pilih: {}, bd: [], atur: null, aturPilih: {}, insKenal: null, detak: 0, galat: '', jalan: null, hasil: null, pesan: null };
   async function rpc(n, a) { try { return await A.sb.rpc(n, a); } catch (e) { return { error: { message: 'Internet terputus.' } }; } }
   async function muat() {
-    var r = await Promise.all([rpc('kp_cek_daftar'), rpc('kp_cetak_baca')]), g = r[0].error || r[1].error;
-    A.galat = g ? g.message : ''; if (!r[0].error) A.d = r[0].data; if (!r[1].error) A.c = r[1].data; gambar();
+    var r = await Promise.all([rpc('kp_cek_daftar'), rpc('kp_cetak_baca'), rpc('kp_belum_diatur')]), g = r[0].error || r[1].error || r[2].error;
+    A.galat = g ? g.message : ''; if (!r[0].error) A.d = r[0].data; if (!r[1].error) A.c = r[1].data; if (!r[2].error) A.bd = r[2].data || [];
+    if (!r[0].error) KpSisa.ingat(A.d);
+    kabarInstan(); gambar();
+  }
+  // Paket instan baru masuk saat halaman terbuka: bunyi dua kali supaya langsung dikerjakan.
+  function kabarInstan() {
+    if (!A.d) return; var kini = {}, baru = false;
+    A.d.belum.concat(A.bd).forEach(function (x) { if (x.ins) { kini[x.no] = 1; if (A.insKenal && !A.insKenal[x.no]) baru = true; } });
+    A.insKenal = Object.assign(A.insKenal || {}, kini);
+    if (baru) try { var c = A.suara = A.suara || new (window.AudioContext || window.webkitAudioContext)(); [0, 0.35].forEach(function (t) { var o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = 0.12; o.connect(g); g.connect(c.destination); o.start(c.currentTime + t); o.stop(c.currentTime + t + 0.22); }); } catch (e) { }
   }
 
   function cetakan(x) { return A.c.cetak.filter(function (c) { return c.p === x.p && c.no === x.no; })[0]; }
   function urutan(x) { var b = x.b || []; return (b.length > 1 ? 'z' : 'a') + '|' + (b[0] ? (b[0].k || b[0].n) + '|' + (b[0].w || '') : ''); }   // pesanan 1 jenis barang dulu, yang barangnya sama berurutan
-  function daftar(p, tab) { return A.d.belum.filter(function (x) { return x.p === p && !!cetakan(x) === (tab === 'sudah'); }).sort(function (a, b) { var u = urutan(a), v = urutan(b); return u < v ? -1 : u > v ? 1 : 0; }); }
+  function daftar(p, tab) { return A.d.belum.filter(function (x) { return x.p === p && !x.ins && !!cetakan(x) === (tab === 'sudah'); }).sort(function (a, b) { var u = urutan(a), v = urutan(b); return u < v ? -1 : u > v ? 1 : 0; }); }
   // Belum dicetak: semua terpilih kecuali yang dilepas. Sudah dicetak: tidak ada yang terpilih kecuali dicentang (cetak ulang harus disengaja).
-  function terpilih(x) { var k = x.p + '|' + x.no; return A.tab === 'belum' ? !A.lepas[k] : !!A.pilih[k]; }
+  function belumDiatur(p) { return A.bd.filter(function (x) { return x.p === p && !x.ins; }); }
+  function isiTab() { return A.tab === 'atur' ? belumDiatur(A.toko) : daftar(A.toko, A.tab); }
+  function bisaAtur(p) { return p === 'shopee' && !!(A.c && A.c.pickup); }
+  function terpilih(x) { var k = x.p + '|' + x.no; return A.tab === 'belum' ? !A.lepas[k] : A.tab === 'atur' ? !!A.aturPilih[k] : !!A.pilih[k]; }
+  function teksAtur(n) { return 'Atur pengiriman ' + fmt(A.c.pickup === 'uji' ? Math.min(n, 1) : Math.min(n, 50)) + ' pesanan'; }
   function bisa(p) { return p !== 'tiktok' || (A.c && A.c.tiktok); }
 
   function alasan(t) {
@@ -33,10 +48,10 @@
     if (window.PDFLib) return Promise.resolve();
     return new Promise(function (ok, gagal) { var s = document.createElement('script'); s.src = 'pdf-lib.min.js?v=1'; s.onload = ok; s.onerror = function () { s.remove(); gagal(new Error('Pembuat PDF gagal dimuat. Periksa internet.')); }; document.head.appendChild(s); });
   }
-  async function siapkan() {
+  async function siapkan(khusus) {
     if (A.jalan) return;
-    var p = A.toko, L = daftar(p, A.tab).filter(terpilih).slice(0, MAKS); if (!L.length) return;
-    A.jalan = { n: 0, dari: L.length }; A.pesan = null; buang(); gambar();
+    var L = Array.isArray(khusus) ? khusus : daftar(A.toko, A.tab).filter(terpilih).slice(0, MAKS); if (!L.length) return;
+    var p = L[0].p; A.jalan = { n: 0, dari: L.length, t: 'Mengambil resi dari ' + NP[p] }; A.pesan = null; buang(); gambar();
     var file = {}, gagal = [], potong = [], galat = '';
     for (var i = 0; i < L.length; i += POTONG) potong.push(L.slice(i, i + POTONG));
     var kerja = async function () {
@@ -65,7 +80,7 @@
         catch (e) { gagal.push({ no: L[k].no, alasan: 'file resi rusak' }); }
       }
       var no = Object.keys(jadi).filter(function (n) { return !gagal.some(function (g) { return g.no === n; }); });
-      if (no.length) A.hasil = { p: p, no: no, url: URL.createObjectURL(new Blob([await hasil.save()], { type: 'application/pdf' })), gagal: gagal };
+      if (no.length) A.hasil = { p: p, ins: L[0].ins, no: no, url: URL.createObjectURL(new Blob([await hasil.save()], { type: 'application/pdf' })), gagal: gagal };
       else A.pesan = { buruk: true, t: 'Resi gagal diambil. ' + (gagal[0] ? 'Alasan: ' + gagal[0].alasan + '.' : '') };
     } catch (e) { A.pesan = { buruk: true, t: 'Resi gagal disiapkan: ' + e.message }; }
     A.jalan = null; gambar(); if (A.hasil) cetak();
@@ -82,43 +97,111 @@
     if (r.error) { A.pesan = { buruk: true, t: 'Gagal mencatat: ' + r.error.message }; gambar(); return false; }
     A.pesan = { t: fmt(no.length) + ' resi ' + NP[p] + (luar ? ' ditandai sudah dicetak.' : ' tercatat sudah dicetak. Lanjut ke menu Isi paket.') }; await muat(); return true;
   }
-  function teksJalan() { return 'Mengambil resi dari ' + NP[A.toko] + '… ' + fmt(A.jalan.n) + ' dari ' + fmt(A.jalan.dari); }
+  function teksJalan() { return A.jalan.t + '… ' + fmt(A.jalan.n) + ' dari ' + fmt(A.jalan.dari); }
 
   function kotakHasil() {
     var h = A.hasil; if (!h) return '';
-    return '<div class="cd" style="border:2px solid #2e9e5b"><h3 style="margin:0 0 4px">' + fmt(h.no.length) + ' resi ' + NP[h.p] + ' siap dicetak</h3><p style="margin:0 0 10px">Di jendela cetak, pilih printer resi dan ukuran kertas resinya. Setelah keluar semua, tekan tombol hijau.</p>' +
+    return '<div class="cd" style="border:2px solid #2e9e5b"><h3 style="margin:0 0 4px">' + fmt(h.no.length) + ' resi ' + (h.ins ? 'INSTAN ' : '') + NP[h.p] + ' siap dicetak</h3><p style="margin:0 0 10px">Di jendela cetak, pilih printer resi dan ukuran kertas resinya. Setelah keluar semua, tekan tombol hijau.</p>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="tbl pri" id="crSelesai" style="background:#1c7a41;border-color:#1c7a41">Sudah keluar semua</button><button type="button" class="tbl" id="crLagi">Buka jendela cetak lagi</button><a class="tbl" href="' + h.url + '" target="_blank" rel="noopener" style="text-decoration:none">Buka file PDF</a><button type="button" class="tbl" id="crBatal">Batal</button></div>' +
       (h.gagal.length ? '<p style="margin:12px 0 0;color:var(--merah)"><b>' + fmt(h.gagal.length) + ' resi gagal diambil</b> dan tetap ada di Belum dicetak:</p><ul style="margin:4px 0 0;padding-left:18px">' + h.gagal.slice(0, 10).map(function (g) { return '<li>' + esc(g.no) + ': ' + esc(g.alasan) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
   }
+  // ---------- Minta pickup Shopee ----------
+  function hariTgl(t) { var d = new Date((Number(t) + 8 * 3600) * 1000); return ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][d.getUTCDay()] + ' ' + d.getUTCDate() + '/' + (d.getUTCMonth() + 1); }
+  async function panggilShopee(isi) {
+    try { var r = await A.sb.functions.invoke('shopee-kirim', { body: isi }); if (r.data) return r.data; var t = null; try { t = await r.error.context.json(); } catch (e) { } return { ok: false, pesan: (t && t.pesan) || 'Internet terputus.' }; } catch (e) { return { ok: false, pesan: 'Internet terputus.' }; }
+  }
+  async function mulaiAtur(L) {
+    if (A.jalan || A.atur || !L.length) return;
+    L = L.slice(0, A.c.pickup === 'uji' ? 1 : 50); A.pesan = null; A.atur = { L: L, muat: true }; gambar();
+    var r = await panggilShopee({ aksi: 'pilihan', no: L.map(function (x) { return x.no; }) });
+    if (!r.ok) { A.atur = null; A.pesan = { buruk: true, t: 'Jadwal jemput gagal diambil: ' + r.pesan }; return gambar(); }
+    var K = {}, tolak = [];
+    L.forEach(function (x) {
+      var h = r.hasil.filter(function (y) { return y.no === x.no; })[0] || {};
+      if (h.galat || (!h.dropoff && !(h.pickup && h.slot.length))) return tolak.push({ no: x.no, alasan: h.galat || 'belum ada jadwal jemput' });
+      var cara = h.pickup && h.slot.length ? 'pickup' : 'dropoff', n = (x.eks || 'Kurir Shopee') + '|' + cara, g = K[n] = K[n] || { eks: x.eks || 'Kurir Shopee', cara: cara, L: [], slot: null, i: 0 };
+      g.L.push(x);
+      if (cara === 'pickup') g.slot = g.slot ? g.slot.filter(function (s) { return h.slot.some(function (y) { return y.tgl === s.tgl && y.teks === s.teks; }); }) : h.slot;
+    });
+    var G = Object.keys(K).map(function (n) { return K[n]; });
+    G.forEach(function (g) { if (g.slot) g.slot.forEach(function (s, i) { if (s.saran && !g.ada) { g.i = i; g.ada = 1; } }); });
+    A.atur = { L: L, G: G.filter(function (g) { return g.cara === 'dropoff' || g.slot.length; }), tolak: tolak }; gambar();
+  }
+  async function jalankanAtur() {
+    var T = A.atur; if (!T || !T.G || A.jalan) return;
+    var kerja = []; T.G.forEach(function (g) { var s = g.slot && g.slot[g.i]; g.L.forEach(function (x) { kerja.push({ x: x, isi: { aksi: 'atur', no: x.no, cara: g.cara, tgl: s ? s.tgl : 0, teks: s ? s.teks : '' } }); }); });
+    A.jalan = { n: 0, dari: kerja.length, t: 'Meminta pickup ke Shopee' }; A.atur = null; gambar();
+    var jadi = [], tanpa = [], gagal = [];
+    var satu = async function () { while (kerja.length) { var k = kerja.shift(), r = await panggilShopee(k.isi); if (r.ok && r.hasil !== 'gagal') (r.resi ? jadi : tanpa).push(Object.assign({}, k.x, { resi: r.resi })); else gagal.push({ no: k.x.no, alasan: r.pesan || 'gagal' }); A.jalan.n++; var e = $('crJalan'); if (e) e.textContent = teksJalan(); } };
+    await Promise.all([satu(), satu()]);
+    A.jalan = null; await muat();
+    if (jadi.length) await siapkan(jadi.sort(function (a, b) { return urutan(a) < urutan(b) ? -1 : 1; }));
+    var t = (jadi.length + tanpa.length ? fmt(jadi.length + tanpa.length) + ' pesanan Shopee sudah diatur.' : '') + (tanpa.length ? ' ' + fmt(tanpa.length) + ' resinya belum keluar, tunggu sebentar lalu tekan "Ambil resi terbaru".' : '') + (gagal.length ? ' ' + fmt(gagal.length) + ' gagal: ' + gagal.slice(0, 3).map(function (g) { return g.no + ' (' + g.alasan + ')'; }).join(', ') + '.' : '');
+    A.pesan = { buruk: !!gagal.length, t: ((A.pesan && A.pesan.buruk ? A.pesan.t + ' ' : '') + t).trim() }; gambar();
+  }
+  function kotakAtur() {
+    var T = A.atur; if (!T) return '';
+    if (T.muat) return '<div class="cd"><div class="ksg">Mengambil jadwal jemput dari Shopee…</div></div>';
+    var n = T.G.reduce(function (a, g) { return a + g.L.length; }, 0), j = T.G.some(function (g) { return g.cara === 'pickup'; });
+    return '<div class="cd" style="border:2px solid var(--navy,#172434)"><h3 style="margin:0 0 8px">Atur pengiriman ' + fmt(n) + ' pesanan Shopee</h3>' + T.G.map(function (g, i) {
+      return '<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:8px 0;border-top:1px solid var(--garis)"><span style="flex:1 1 200px"><b>' + esc(g.eks) + '</b><small style="display:block;color:var(--abu)">' + fmt(g.L.length) + ' pesanan' + (n === 1 ? ' · ' + esc(g.L[0].no) : '') + '</small></span>' +
+        (g.cara === 'pickup' ? '<label>Dijemput <select class="isian" data-cr-slot="' + i + '" style="width:auto;margin:0">' + g.slot.map(function (s, k) { return '<option value="' + k + '"' + (k === g.i ? ' selected' : '') + '>' + esc(hariTgl(s.tgl) + (s.teks ? ', ' + s.teks : '') + (s.saran && s.teks ? ' (disarankan)' : '')) + '</option>'; }).join('') + '</select></label>' : '<b style="color:#b45309">Antar sendiri ke agen, kurir ini tidak menjemput</b>') + '</div>'; }).join('') +
+      (T.tolak.length ? '<p style="color:var(--merah);margin:8px 0">' + fmt(T.tolak.length) + ' pesanan tidak bisa diatur sekarang: ' + esc(T.tolak.slice(0, 3).map(function (x) { return x.no + ' (' + x.alasan + ')'; }).join(', ')) + '</p>' : '') +
+      (n ? '<p style="margin:10px 0">Setelah ditekan, Shopee langsung memproses pesanan ini dan <b>tidak bisa dibatalkan dari aplikasi</b>.</p>' : '') +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (n ? '<button type="button" class="tbl pri" id="crAturYa">' + (j ? 'Minta pickup' : 'Atur') + ' & cetak ' + fmt(n) + ' resi</button>' : '') + '<button type="button" class="tbl" id="crAturBatal">Batal</button></div></div>';
+  }
+
+  // ---------- Paket instan ----------
+  function umur(w) { var m = Math.max(0, Math.round((Date.now() - Date.parse(w)) / 60000)); return m < 60 ? m + ' menit lalu' : m < 1440 ? Math.floor(m / 60) + ' jam ' + (m % 60) + ' menit lalu' : Math.floor(m / 1440) + ' hari lalu'; }
+  function kotakInstan(mati) {
+    var L = A.bd.filter(function (x) { return x.ins; }).map(function (x) { return { x: x, t: 'atur' }; }).concat(A.d.belum.filter(function (x) { return x.ins; }).map(function (x) { return { x: x, t: cetakan(x) ? 'cetak' : 'resi' }; }));
+    if (!L.length) return '';
+    return '<div class="cd" style="border:2px solid #d97706"><div class="kpl"><h3 style="color:#8a4b00">Paket instan: ' + fmt(L.length) + '</h3><span class="sb">diambil ojek online di lokasi, taruh terpisah</span></div><table class="tabel"><tbody>' + L.map(function (o) {
+      var x = o.x, k = esc(x.p + '|' + x.no), tb = function (a, t, u) { return '<button type="button" class="tbl' + (u ? ' pri' : '') + '" data-cr-ins="' + a + '" data-k="' + k + '"' + mati + '>' + t + '</button>'; };
+      return '<tr><td>' + KpSisa.titik(x.p) + '<b>' + esc(KpSisa.namaIns(x)) + '</b><small style="display:block">' + esc(isiBarang(x)) + '</small><small style="display:block;color:var(--abu)">' + NP[x.p] + ' ' + esc(x.no) + (x.resi ? ' · resi ' + esc(x.resi) : ' · masuk ' + umur(x.w)) + '</small></td><td class="r" style="vertical-align:middle">' +
+        (o.t === 'atur' ? (bisaAtur(x.p) ? tb('atur', 'Panggil kurir & cetak', 1) : '<b>Atur di Master Online</b>') : o.t === 'resi' ? (bisa(x.p) ? tb('cetak', 'Cetak resi', 1) : '<b>Cetak lewat Master Online</b>') : '<small style="display:block">Sudah dicetak, belum discan</small>' + tb('cetak', 'Cetak ulang')) + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+  }
+  function isiBarang(x) { return (x.b || []).map(function (y) { return (y.k ? y.k + (y.w ? ' ' + y.w : '') : y.n) + ' ×' + fmt(y.q); }).join(', '); }
+
   function gambar() {
     if (!A.el) return;
     if (!A.d || !A.c) { A.el.innerHTML = A.galat ? '<div class="msg bad">Data gagal dimuat: ' + esc(A.galat) + '</div>' : '<div class="ksg">Memuat resi…</div>'; return; }
-    var L = daftar(A.toko, A.tab), n = L.filter(terpilih).length, R = A.d.ringkas || {}, kunci = !!(A.jalan || A.hasil), ak = 'background:var(--navy,#172434);color:#fff;border-color:var(--navy,#172434)', mati = kunci ? ' disabled' : '';
+    if (A.tab === 'atur' && !bisaAtur(A.toko)) A.tab = 'belum';
+    var gl = A.el.querySelector('[data-cr-gulir]'), gs = gl ? gl.scrollTop : 0;
+    var L = isiTab(), n = L.filter(terpilih).length, bd = belumDiatur(A.toko).length, bdLain = TOKO.reduce(function (a, p) { return a + (bisaAtur(p) ? 0 : belumDiatur(p).length); }, 0), kunci = !!(A.jalan || A.hasil || A.atur), ak = 'background:var(--navy,#172434);color:#fff;border-color:var(--navy,#172434)', mati = kunci ? ' disabled' : '';
     var h = (A.galat ? '<div class="msg bad">Data belum diperbarui: ' + esc(A.galat) + '</div>' : '') + (A.pesan ? '<div class="msg ' + (A.pesan.buruk ? 'bad' : 'ok') + '">' + esc(A.pesan.t) + '</div>' : '') +
+      (A.jalan ? '<div class="msg tunggu"><b id="crJalan" role="status">' + esc(teksJalan()) + '</b></div>' : '') + kotakHasil() + kotakAtur() + kotakInstan(mati) +
       '<div class="kp" style="margin:0 0 12px" role="group" aria-label="Pilih toko">' + TOKO.map(function (p) {
-        var on = A.toko === p; return '<button type="button" class="kt" data-cr-toko="' + p + '" aria-pressed="' + on + '"' + mati + ' style="font:inherit;text-align:left;cursor:pointer' + (on ? ';border-color:var(--navy,#172434);box-shadow:inset 0 0 0 1px var(--navy,#172434)' : '') + '"><span class="l">' + KpSisa.titik(p) + NP[p] + '</span><span class="v angka">' + fmt(daftar(p, 'belum').length) + '</span><span class="k">' + (bisa(p) ? 'belum dicetak' : 'cetak lewat Master Online dulu') + '</span></button>';
+        var on = A.toko === p; return '<button type="button" class="kt" data-cr-toko="' + p + '" aria-pressed="' + on + '"' + mati + ' style="font:inherit;text-align:left;cursor:pointer' + (on ? ';border-color:var(--navy,#172434);box-shadow:inset 0 0 0 1px var(--navy,#172434)' : '') + '"><span class="l">' + KpSisa.titik(p) + NP[p] + '</span><span class="v angka">' + fmt(daftar(p, 'belum').length) + '</span><span class="k">' + (bisa(p) ? 'belum dicetak' : 'cetak lewat Master Online dulu') + (belumDiatur(p).length ? ' · ' + fmt(belumDiatur(p).length) + ' belum diatur' : '') + '</span></button>';
       }).join('') + '</div>' +
-      '<p class="sb" style="margin:0 0 12px">' + (R.belumDiatur ? '<b>' + fmt(R.belumDiatur) + ' pesanan belum diatur pengirimannya.</b> Atur dulu di Master Online, resinya muncul di sini setelah itu. ' : '') + '<button type="button" class="tbl" id="crSegar" style="margin-left:4px">Ambil resi terbaru</button></p>' + kotakHasil() +
-      '<div class="cd"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' + [['belum', 'Belum dicetak'], ['sudah', 'Sudah dicetak']].map(function (t) { return '<button type="button" class="tbl" data-cr-tab="' + t[0] + '" aria-pressed="' + (A.tab === t[0]) + '"' + mati + (A.tab === t[0] ? ' style="' + ak + '"' : '') + '>' + t[1] + ' (' + fmt(daftar(A.toko, t[0]).length) + ')</button>'; }).join('') + '</div>';
+      '<p class="sb" style="margin:0 0 12px">' + (bdLain ? '<b>' + fmt(bdLain) + ' pesanan' + (bisaAtur('shopee') ? ' Tokopedia dan Lazada' : '') + ' belum diatur pengirimannya.</b> Atur dulu di Master Online, resinya muncul di sini setelah itu. ' : '') + '<button type="button" class="tbl" id="crSegar" style="margin-left:4px">Ambil resi terbaru</button></p>' +
+      '<div class="cd"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' + (bisaAtur(A.toko) ? [['atur', 'Belum diatur']] : []).concat([['belum', 'Belum dicetak'], ['sudah', 'Sudah dicetak']]).map(function (t) { return '<button type="button" class="tbl" data-cr-tab="' + t[0] + '" aria-pressed="' + (A.tab === t[0]) + '"' + mati + (A.tab === t[0] ? ' style="' + ak + '"' : '') + '>' + t[1] + ' (' + fmt(t[0] === 'atur' ? bd : daftar(A.toko, t[0]).length) + ')</button>'; }).join('') + '</div>';
     if (!bisa(A.toko)) h += '<div class="msg tunggu">Resi Tokopedia belum bisa dicetak dari sini karena izinnya belum aktif. Sementara cetak lewat Master Online, lalu tekan "Tandai sudah dicetak".</div>';
-    if (!L.length) h += '<div class="ksg">' + (A.tab === 'belum' ? 'Semua resi ' + NP[A.toko] + ' sudah dicetak.' : 'Belum ada resi yang dicetak.') + '</div>';
+    if (!L.length) h += '<div class="ksg">' + (A.tab === 'atur' ? 'Semua pesanan ' + NP[A.toko] + ' sudah diatur.' : A.tab === 'belum' ? 'Semua resi ' + NP[A.toko] + ' sudah dicetak.' : 'Belum ada resi yang dicetak.') + '</div>';
     else {
-      h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">' + (A.jalan ? '<b id="crJalan" role="status">' + esc(teksJalan()) + '</b>' :
-        (bisa(A.toko) ? '<button type="button" class="tbl pri" id="crCetak"' + (n && !kunci ? '' : ' disabled') + '>' + (A.tab === 'sudah' ? 'Cetak ulang ' : 'Cetak ') + fmt(Math.min(n, MAKS)) + ' resi</button>' : '') +
-        (A.tab === 'belum' ? '<button type="button" class="tbl" id="crTandai"' + (n && !kunci ? '' : ' disabled') + '>Tandai sudah dicetak</button>' : '') + '<label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="crSemua"' + (n === L.length ? ' checked' : '') + mati + '> Pilih semua</label>' + (n > MAKS ? '<span class="sb">paling banyak ' + MAKS + ' sekali cetak</span>' : '')) + '</div>' +
-        '<div style="max-height:560px;overflow:auto"><table class="tabel"><tbody>' + L.map(function (x) {
+      h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">' + (A.jalan ? '' :
+        (A.tab === 'atur' ? '<button type="button" class="tbl pri" id="crAtur"' + (n && !kunci ? '' : ' disabled') + '>' + teksAtur(n) + '</button>' : bisa(A.toko) ? '<button type="button" class="tbl pri" id="crCetak"' + (n && !kunci ? '' : ' disabled') + '>' + (A.tab === 'sudah' ? 'Cetak ulang ' : 'Cetak ') + fmt(Math.min(n, MAKS)) + ' resi</button>' : '') +
+        (A.tab === 'belum' ? '<button type="button" class="tbl" id="crTandai"' + (n && !kunci ? '' : ' disabled') + '>Tandai sudah dicetak</button>' : '') + '<label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="crSemua"' + (n === L.length ? ' checked' : '') + mati + '> Pilih semua</label>' + (A.tab !== 'atur' && n > MAKS ? '<span class="sb">paling banyak ' + MAKS + ' sekali cetak</span>' : '') + (A.tab === 'atur' && A.c.pickup === 'uji' ? '<span class="sb">Uji coba: hanya 1 pesanan sekali atur, dan hanya akun manajemen.</span>' : '')) + '</div>' +
+        '<div data-cr-gulir style="max-height:560px;overflow:auto"><table class="tabel"><tbody>' + L.map(function (x) {
           var c = cetakan(x), k = esc(x.p + '|' + x.no);
-          return '<tr><td style="width:34px;vertical-align:top"><input type="checkbox" data-cr-p="' + k + '"' + (terpilih(x) ? ' checked' : '') + mati + ' aria-label="Pilih resi ' + esc(x.resi) + '"></td><td><b>' + esc((x.b || []).map(function (y) { return (y.k ? y.k + (y.w ? ' ' + y.w : '') : y.n) + ' ×' + fmt(y.q); }).join(', ')) + '</b><small style="display:block;color:var(--abu)">resi ' + esc(x.resi) + ' · ' + wita(x.w) + (x.lewat ? ' · <b style="color:var(--merah)">dari hari sebelumnya</b>' : '') + (c ? ' · ' + (c.kali ? 'dicetak ' + (c.kali > 1 ? fmt(c.kali) + ' kali, terakhir ' : '') : 'ditandai ') + wita(c.w) + (c.oleh ? ' ' + esc(c.oleh) : '') : '') + '</small></td></tr>';
+          return '<tr><td style="width:34px;vertical-align:top"><input type="checkbox" data-cr-p="' + k + '"' + (terpilih(x) ? ' checked' : '') + mati + ' aria-label="Pilih ' + esc(x.resi || x.no) + '"></td><td><b>' + esc(isiBarang(x)) + '</b><small style="display:block;color:var(--abu)">' + (x.resi ? 'resi ' + esc(x.resi) + ' · ' + wita(x.w) : 'pesanan ' + esc(x.no) + ' · masuk ' + wita(x.w) + (x.eks ? ' · ' + esc(x.eks) : '') + (x.batas ? ' · kirim sebelum ' + wita(x.batas) : '')) + (x.lewat ? ' · <b style="color:var(--merah)">dari hari sebelumnya</b>' : '') + (c ? ' · ' + (c.kali ? 'dicetak ' + (c.kali > 1 ? fmt(c.kali) + ' kali, terakhir ' : '') : 'ditandai ') + wita(c.w) + (c.oleh ? ' ' + esc(c.oleh) : '') : '') + '</small></td></tr>';
         }).join('') + '</tbody></table></div>';
     }
     A.el.innerHTML = h + '</div>';
+    gl = A.el.querySelector('[data-cr-gulir]'); if (gl) gl.scrollTop = gs;
+    if ($('crAtur')) $('crAtur').onclick = function () { mulaiAtur(L.filter(terpilih)); };
+    if ($('crAturYa')) $('crAturYa').onclick = function () { this.disabled = true; jalankanAtur(); };
+    if ($('crAturBatal')) $('crAturBatal').onclick = function () { A.atur = null; gambar(); };
+    A.el.querySelectorAll('[data-cr-slot]').forEach(function (b) { b.onchange = function () { A.atur.G[+b.getAttribute('data-cr-slot')].i = +b.value; }; });
+    A.el.querySelectorAll('[data-cr-ins]').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-k'), x = A.bd.concat(A.d.belum).filter(function (y) { return y.p + '|' + y.no === k; })[0]; if (!x) return; if (b.getAttribute('data-cr-ins') === 'atur') mulaiAtur([x]); else siapkan([x]); }; });
     A.el.querySelectorAll('[data-cr-toko]').forEach(function (b) { b.onclick = function () { A.toko = b.getAttribute('data-cr-toko'); A.pesan = null; gambar(); }; });
     A.el.querySelectorAll('[data-cr-tab]').forEach(function (b) { b.onclick = function () { A.tab = b.getAttribute('data-cr-tab'); A.pesan = null; gambar(); }; });
-    var ubah = function (k, v) { if (A.tab === 'belum') { if (v) delete A.lepas[k]; else A.lepas[k] = 1; } else if (v) A.pilih[k] = 1; else delete A.pilih[k]; };
-    var ringkas = function () { var m = L.filter(terpilih).length, t = $('crCetak'); if (t) { t.disabled = !m; t.textContent = (A.tab === 'sudah' ? 'Cetak ulang ' : 'Cetak ') + fmt(Math.min(m, MAKS)) + ' resi'; } if ($('crTandai')) $('crTandai').disabled = !m; if ($('crSemua')) $('crSemua').checked = m === L.length; };
+    var ubah = function (k, v) { if (A.tab === 'belum') { if (v) delete A.lepas[k]; else A.lepas[k] = 1; } else if (A.tab === 'atur') { if (A.c.pickup === 'uji' && v) A.aturPilih = {}; if (v) A.aturPilih[k] = 1; else delete A.aturPilih[k]; } else if (v) A.pilih[k] = 1; else delete A.pilih[k]; };
+    var ringkas = function () { var m = L.filter(terpilih).length, t = $('crCetak'), u = $('crAtur'); if (u) { u.disabled = !m; u.textContent = teksAtur(m); if (A.c.pickup === 'uji') A.el.querySelectorAll('[data-cr-p]').forEach(function (b) { b.checked = !!A.aturPilih[b.getAttribute('data-cr-p')]; }); } if (t) { t.disabled = !m; t.textContent = (A.tab === 'sudah' ? 'Cetak ulang ' : 'Cetak ') + fmt(Math.min(m, MAKS)) + ' resi'; } if ($('crTandai')) $('crTandai').disabled = !m; if ($('crSemua')) $('crSemua').checked = m === L.length; };
     A.el.querySelectorAll('[data-cr-p]').forEach(function (b) { b.onchange = function () { ubah(b.getAttribute('data-cr-p'), b.checked); ringkas(); }; });
     if ($('crSemua')) $('crSemua').onchange = function () { var v = this.checked; L.forEach(function (x) { ubah(x.p + '|' + x.no, v); }); gambar(); };
-    if ($('crCetak')) $('crCetak').onclick = siapkan;
+    if ($('crCetak')) $('crCetak').onclick = function () { siapkan(); };
     if ($('crTandai')) $('crTandai').onclick = function () {
       var b = this, no = L.filter(terpilih).map(function (x) { return x.no; }).slice(0, 300);
       if (b.getAttribute('data-yakin') !== '1') { b.setAttribute('data-yakin', '1'); b.textContent = 'Yakin? ' + fmt(no.length) + ' resi sudah dicetak di Master Online'; return; }
@@ -130,5 +213,9 @@
     if ($('crSegar')) $('crSegar').onclick = async function () { var b = this; b.disabled = true; b.textContent = 'Mengambil…'; var r = await rpc('kp_resi_cari'); if (r.error) { A.pesan = { buruk: true, t: r.error.message }; gambar(); return; } setTimeout(muat, 9000); };
   }
 
-  window.CetakResi = { gambar: function (el, sb) { A.el = el; A.sb = sb; gambar(); muat(); }, _A: A };
+  window.CetakResi = { gambar: function (el, sb) {
+    A.el = el; A.sb = sb; gambar(); muat();
+    // Data disegarkan tiap menit selama halaman terbuka, supaya paket instan baru cepat terlihat.
+    if (!A.detak) A.detak = setInterval(function () { if (A.el.offsetParent !== null && !document.hidden && !A.jalan && !A.hasil && !A.atur && !A.el.querySelector('[data-yakin]')) muat(); }, 60000);
+  }, _A: A };
 })();

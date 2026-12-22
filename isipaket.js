@@ -34,12 +34,13 @@
   function fokus() { var i = $('ipKode'); if (i) try { i.focus(); } catch (e) { } }
   function nama(b) { return (b.k ? b.k + (b.w ? ' ' + b.w : '') : b.n) || 'Barang'; }
   function ada(b) { var h = A.hitung[b.id]; return h ? h.s + h.m : 0; }
+  function insPaket(P) { return P.pesanan.map(function (x) { return KpSisa.instan(x.platform, x.no); }).filter(Boolean)[0] || null; }
   function lengkap() { return !!A.paket && A.paket.barang.every(function (b) { return ada(b) === b.q; }); }
 
   async function rpc(n, a) { try { return await A.sb.rpc(n, a); } catch (e) { return { error: { message: 'Internet terputus.' } }; } }
   async function muat() {
     var r = await Promise.all([A.peta ? null : rpc('barang_barcode_daftar'), rpc('kp_isi_hari'), rpc('kp_cek_daftar')]);
-    if (!r[2].error) A.sisa = r[2].data;
+    if (!r[2].error) { A.sisa = r[2].data; KpSisa.ingat(A.sisa); }
     if (r[0] && !r[0].error) { A.peta = {}; (r[0].data || []).forEach(function (x) { A.peta[x.bc] = x; }); }
     if (r[1].error) { if (!A.hari) info('bad', 'Data gagal dimuat', r[1].error.message); } else A.hari = r[1].data;
     gambar();
@@ -59,7 +60,7 @@
     A.cari = false; return r;
   }
   function segar() {
-    Promise.all([rpc('kp_isi_hari'), rpc('kp_cek_daftar')]).then(function (z) { if (!z[0].error) A.hari = z[0].data; if (!z[1].error) A.sisa = z[1].data; gambar(); });
+    Promise.all([rpc('kp_isi_hari'), rpc('kp_cek_daftar')]).then(function (z) { if (!z[0].error) A.hari = z[0].data; if (!z[1].error) { A.sisa = z[1].data; KpSisa.ingat(A.sisa); } gambar(); });
   }
   async function bukaResi(kode) {
     var r = await rpc('kp_isi_buka', { p_kode: kode });
@@ -68,6 +69,7 @@
     var d = r.data, p = (d.pesanan || [])[0] || {};
     if (d.hasil === 'ok') {
       A.paket = d; A.paket.pesanan = d.pesanan.filter(function (x) { return x.tahap !== 'batal'; }); A.hitung = {}; A.salah = 0; A.gagalSimpan = false;
+      if (!insPaket(A.paket)) { var s2 = await rpc('kp_cek_daftar'); if (!s2.error) { A.sisa = s2.data; KpSisa.ingat(A.sisa); } }
       info('', 'Sekarang scan barangnya', 'Scan label tiap barang yang dimasukkan ke paket.'); return bunyi('ok');
     }
     if (d.hasil === 'batal') info('bad', 'PESANAN DIBATALKAN, jangan dikirim', (NP[p.platform] || '') + ' · pesanan ' + p.no);
@@ -100,7 +102,7 @@
     var P = A.paket, r = await rpc('kp_isi_selesai', { p_kode: P.kode, p_hitung: A.hitung, p_salah: A.salah });
     if (r.error) { A.gagalSimpan = true; info('bad', 'Isi sudah lengkap, tapi belum tersimpan', r.error.message + ' Tekan "Simpan ulang".'); return bunyi('salah'); }
     var h = r.data.hasil;
-    if (h === 'ok' || h === 'sudah') { A.paket = null; info('ok', 'PAKET LENGKAP, siap dikirim', (NP[P.pesanan[0].platform] || '') + ' · ' + P.kode + ' · ' + fmt(r.data.jumlah) + ' barang. Scan resi berikutnya.'); bunyi('lengkap'); segar(); return; }
+    if (h === 'ok' || h === 'sudah') { var it = insPaket(P); A.paket = null; info('ok', it ? 'PAKET INSTAN LENGKAP, taruh di tempat instan' : 'PAKET LENGKAP, siap dikirim', (it ? KpSisa.namaIns(it) + ' · ' : '') + (NP[P.pesanan[0].platform] || '') + ' · ' + P.kode + ' · ' + fmt(r.data.jumlah) + ' barang. Scan resi berikutnya.'); bunyi('lengkap'); segar(); return; }
     if (h === 'batal') { A.paket = null; info('bad', 'PESANAN DIBATALKAN, jangan dikirim', P.kode); }
     else { A.gagalSimpan = true; info('bad', 'Belum tersimpan', r.data.pesan || 'Coba simpan ulang.'); }
     bunyi('salah');
@@ -127,7 +129,8 @@
   function isiPaket() {
     var P = A.paket; if (!P) return '';
     var tot = 0, su = 0; P.barang.forEach(function (b) { tot += b.q; su += ada(b); });
-    return '<div class="cd"><div class="kpl"><h3>' + KpSisa.titik(P.pesanan[0].platform) + esc(P.pesanan.map(function (p) { return (NP[p.platform] || p.platform) + ' · ' + p.no; }).join(', ')) + '</h3><span class="sb">resi ' + esc(P.pesanan[0].resi || '–') + ' · ' + fmt(su) + ' dari ' + fmt(tot) + ' barang</span></div>' +
+    var it = insPaket(P);
+    return '<div class="cd"' + (it ? ' style="border:2px solid #d97706"' : '') + '>' + (it ? '<div style="background:#fff4e0;color:#8a4b00;border-radius:10px;padding:10px 14px;margin-bottom:10px;font-weight:800;font-size:18px">' + esc(KpSisa.namaIns(it)) + '<span style="display:block;font-weight:600;font-size:14px">Diambil ojek online di lokasi. Jangan dicampur dengan paket kurir biasa.</span></div>' : '') + '<div class="kpl"><h3>' + KpSisa.titik(P.pesanan[0].platform) + esc(P.pesanan.map(function (p) { return (NP[p.platform] || p.platform) + ' · ' + p.no; }).join(', ')) + '</h3><span class="sb">resi ' + esc(P.pesanan[0].resi || '–') + ' · ' + fmt(su) + ' dari ' + fmt(tot) + ' barang</span></div>' +
       '<ul class="ip-l">' + P.barang.map(function (b) {
         var a = ada(b), beres = a === b.q;
         return '<li' + (beres ? ' class="beres"' : '') + '><span class="q">' + fmt(a) + ' / ' + fmt(b.q) + '</span><span class="i"><b>' + esc(nama(b)) + '</b><small>' + esc(b.nama || b.n) + (b.v ? ' · di toko: ' + esc(b.v) : '') + '</small>' + (b.bc ? '' : '<small>Belum punya label, tandai dengan tombol.</small>') + '</span>' +
