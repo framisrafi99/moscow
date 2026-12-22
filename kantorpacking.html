@@ -34,7 +34,7 @@
 <script src="kplaporan.js?v=3"></script>
 <script src="kpinstan.js?v=1"></script>
 <script src="cekkirim.js?v=8"></script>
-<script src="isipaket.js?v=6"></script>
+<script src="isipaket.js?v=7"></script>
 <script src="pembaruan.js?v=5"></script>
 <script>
 /* Aplikasi Kantor Packing (22 Des 2026): satu pintu untuk 3 marketplace di komputer kantor packing.
@@ -48,7 +48,7 @@
     izin: function (ctx) { return BOLEH.indexOf(ctx.peran) > -1 ? true : (ctx.peran ? 'Akun ' + ctx.email + ' tidak punya akses ke Kantor Packing.' : false); },
     menu: [
       { k: 'cetak', nm: 'Pesanan & resi', ik: 'nota', pendek: 'Resi', ket: 'Langkah 1: atur pengiriman dan cetak resinya. Langkah 2: buka Kemas paket, scan resi dan barangnya.' },
-      { k: 'isi', nm: 'Kemas paket', ik: 'stok', pendek: 'Kemas', ket: 'Scan resi, lalu scan label tiap barang yang masuk paket. Salah barang, salah warna, atau kurang langsung ketahuan.' },
+      { k: 'isi', nm: 'Kemas paket', ik: 'stok', pendek: 'Kemas', ket: 'Scan resi, lalu scan label tiap barang yang masuk paket. Salah barang, salah warna, atau kurang langsung ketahuan. Barang yang lebih dari 1 dihitung lagi sebelum selesai.' },
       { k: 'cekkirim', nm: 'Cek paket keluar', ik: 'setuju', pendek: 'Cek keluar', ket: 'Terakhir, saat paket ditumpuk untuk kurir: scan resi tiap paket. Jumlah paket keluar harus sama dengan jumlah resi, jadi yang belum dikemas atau tertinggal langsung ketahuan.' },
       { k: 'label', nm: 'Label barcode', ik: 'nota', pendek: 'Label', ket: 'Cetak label barcode untuk ditempel di barang. Tiap barang dan warna punya nomor sendiri.' },
       { k: 'laporan', nm: 'Laporan', ik: 'laporan', ket: 'Laporan harian dan bulanan: paket terkirim, sudah discan, dan yang dikirim tanpa discan.' }
