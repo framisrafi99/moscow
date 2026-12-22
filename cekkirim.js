@@ -63,8 +63,9 @@
     return '<table class="tabel ck-t"><tbody>' + L.map(function (x) {
       var isi = (x.b || []).map(function (y) { return (y.k ? y.k + (y.w ? ' ' + y.w : '') : y.n) + ' ×' + fmt(y.q); }).join(', ');
       var ket = t === 'belum' ? 'resi ' + tglJam(x.w) : t === 'keluar' ? 'keluar ' + jam(x.w) + (x.oleh ? ' · ' + x.oleh : '') + (x.isi ? '' : ' · isi belum dicek') : t === 'tanpa' ? 'diambil kurir ' + jam(x.w) + (x.isi ? ' · isi sudah dicek' : ' · isi belum dicek') : 'keluar ' + tglJam(x.w) + ' · lalu dibatalkan pembeli';
-      return '<tr><td>' + KpSisa.titik(x.p) + '<b>' + esc(x.resi || x.no) + '</b>' + (x.ins ? ' <b style="color:#b45309">' + esc(KpSisa.namaIns({ ins: x.ins })) + '</b>' : '') + (t === 'belum' && x.lewat ? ' <b style="color:var(--merah)">dari hari sebelumnya</b>' : '') + '<small>' + esc((x.eks ? x.eks + ' · ' : '') + 'pesanan ' + x.no + ' · ' + ket) + '</small>' + (isi ? '<small style="color:inherit">' + esc(isi) + '</small>' : '') + '</td>' +
-        '<td class="r">' + (t === 'keluar' ? '<button type="button" class="tbl" data-ck-urung="' + esc(x.p + '|' + x.no) + '">Batalkan scan</button>' : fmt(x.n) + ' barang') + '</td></tr>';
+      var lihat = t === 'belum' && bisaCetak();
+      return '<tr' + (lihat ? ' data-ck-lihat="' + esc(x.p + '|' + x.no) + '" style="cursor:pointer"' : '') + '><td>' + KpSisa.titik(x.p) + '<b>' + esc(x.resi || x.no) + '</b>' + (x.ins ? ' <b style="color:#b45309">' + esc(KpSisa.namaIns({ ins: x.ins })) + '</b>' : '') + (t === 'belum' && x.lewat ? ' <b style="color:var(--merah)">dari hari sebelumnya</b>' : '') + '<small>' + esc((x.eks ? x.eks + ' · ' : '') + 'pesanan ' + x.no + ' · ' + ket) + '</small>' + (isi ? '<small style="color:inherit">' + esc(isi) + '</small>' : '') + '</td>' +
+        '<td class="r">' + (t === 'keluar' ? '<button type="button" class="tbl" data-ck-urung="' + esc(x.p + '|' + x.no) + '">Batalkan scan</button>' : fmt(x.n) + ' barang' + (lihat ? '<br><button type="button" class="tbl" style="margin-top:4px">Lihat & cetak resi</button>' : '')) + '</td></tr>';
     }).join('') + '</tbody></table>';
   }
   function isiTab() {
@@ -75,7 +76,7 @@
     if (t !== 'belum') return '<div class="ck-gulir">' + baris(L, t) + '</div>';
     var K = L.filter(function (x) { return !x.isi; }), S = L.filter(function (x) { return x.isi; });
     return '<div class="ck-gulir">' + (S.length ? '<h4 style="margin:10px 0 2px;color:#8a6400">Sudah dikemas, paketnya belum discan keluar: ' + fmt(S.length) + '</h4><small style="color:var(--abu)">Cari paketnya. Kemungkinan tertinggal di meja atau belum discan.</small>' + baris(S, t) : '') +
-      (K.length ? '<h4 style="margin:16px 0 2px;color:var(--merah)">Belum dikemas: ' + fmt(K.length) + '</h4><small style="color:var(--abu)">Resinya sudah ada, tapi isinya belum dicek di Isi paket.</small>' + baris(K, t) : '') + '</div>';
+      (K.length ? '<h4 style="margin:16px 0 2px;color:var(--merah)">Belum dikemas: ' + fmt(K.length) + '</h4><small style="color:var(--abu)">Resinya sudah ada, tapi isinya belum dicek di Isi paket.' + (bisaCetak() ? ' Klik paketnya untuk melihat dan mencetak resinya.' : '') + '</small>' + (bisaCetak() ? '<div style="margin:8px 0 4px"><button type="button" class="tbl pri" id="ckCetakSemua">Cetak ' + fmt(Math.min(K.length, 100)) + ' resi yang belum dikemas</button></div>' : '') + baris(K, t) : '') + '</div>';
   }
   // Satu kalimat keputusan: cocok atau masih kurang berapa.
   function putusan(nb, nk) {
@@ -102,12 +103,43 @@
       '<p class="sb" style="margin:0 0 12px">Data pesanan terakhir ditarik: ' + ['shopee', 'tiktok', 'lazada'].filter(function (p) { return T[p]; }).map(function (p) { return NP[p] + ' ' + jam(T[p]); }).join(', ') + '.' + (D.belumDiatur && (nb || nk) ? ' ' + fmt(D.belumDiatur) + ' pesanan belum diatur pengirimannya, jadi belum dihitung di sini.' : '') + '</p>';
     return h;
   }
+  // ---------- Lihat & cetak ulang resi yang tertinggal (file langsung dari marketplace, tidak disimpan) ----------
+  function bisaCetak() { return !!(window.CetakResi && CetakResi.ambil); }
+  function tutupResi() { var e = document.getElementById('ckResi'); if (e) e.remove(); if (A.resi && A.resi.url) { var u = A.resi.url; setTimeout(function () { URL.revokeObjectURL(u); }, 60000); } A.resi = null; fokus(); }
+  async function bukaResi(L) {
+    if (A.resi || !L.length) return; L = L.slice(0, 100); var R = A.resi = { L: L, n: 0 }; gambarResi();
+    try { var h = await CetakResi.ambil(A.sb, L, function (n) { R.n = n; var e = document.getElementById('ckResiN'); if (e && A.resi === R) e.textContent = fmt(n) + ' dari ' + fmt(L.length); }); R.ok = h.ok; R.gagal = h.gagal; R.url = h.url; }
+    catch (e) { R.ok = []; R.gagal = []; R.galat = e.message; }
+    if (A.resi !== R) { if (R.url) URL.revokeObjectURL(R.url); return; }   // ditutup sebelum selesai
+    gambarResi();
+  }
+  function gambarResi() {
+    var R = A.resi, e = document.getElementById('ckResi'); if (!R) return;
+    if (!e) { e = document.createElement('div'); e.id = 'ckResi'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-label', 'Resi'); e.style.cssText = 'position:fixed;inset:0;z-index:999;background:rgba(12,31,64,.55);display:flex;align-items:center;justify-content:center;padding:16px'; document.body.appendChild(e); }
+    var satu = R.L.length === 1 ? R.L[0] : null, siap = R.ok && R.ok.length;
+    e.innerHTML = '<div style="background:#fff;border-radius:16px;padding:18px;width:min(560px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px"><h3 style="margin:0">' + (satu ? KpSisa.titik(satu.p) + 'Resi ' + esc(satu.resi || satu.no) : fmt(R.L.length) + ' resi yang belum dikemas') + '</h3>' +
+      (satu ? '<p style="margin:0">' + esc((satu.b || []).map(function (y) { return (y.k ? y.k + (y.w ? ' ' + y.w : '') : y.n) + ' ×' + fmt(y.q); }).join(', ')) + '</p>' : '') +
+      (!R.ok ? '<div class="ksg" role="status">Mengambil resi… <span id="ckResiN">0 dari ' + fmt(R.L.length) + '</span></div>' : siap ? '<iframe id="ckResiPdf" title="Pratinjau resi" src="' + R.url + '#toolbar=0&view=FitH" style="width:100%;height:min(58vh,560px);border:1px solid var(--garis);border-radius:10px"></iframe>' : '<div class="msg bad">Resi gagal diambil. ' + esc(R.galat || (R.gagal[0] && R.gagal[0].alasan) || '') + '</div>') +
+      (siap && R.gagal.length ? '<div class="msg bad">' + fmt(R.gagal.length) + ' resi gagal diambil: ' + esc(R.gagal.slice(0, 5).map(function (x) { return x.no + ' (' + x.alasan + ')'; }).join(', ')) + '</div>' : '') +
+      (siap ? '<p class="sb" style="margin:0">Ini resi yang sama, bukan resi baru. Kalau resi lamanya ketemu, buang salah satu.</p>' : '') +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (siap ? '<button type="button" class="tbl pri" id="ckResiCetak">Cetak ' + fmt(R.ok.length) + ' resi</button>' : '') + '<button type="button" class="tbl" id="ckResiTutup">Tutup</button></div></div>';
+    document.getElementById('ckResiTutup').onclick = tutupResi; e.onclick = function (v) { if (v.target === e) tutupResi(); };
+    var c = document.getElementById('ckResiCetak'); if (c) { c.focus(); c.onclick = function () {
+      try { var f = document.getElementById('ckResiPdf').contentWindow; f.focus(); f.print(); } catch (x) { window.open(R.url, '_blank'); }
+      if (R.catat) return; R.catat = true;   // jendela cetak dibuka ulang tidak dihitung dua kali
+      ['shopee', 'tiktok', 'lazada'].forEach(function (p) { var no = R.ok.filter(function (x) { return x.p === p; }).map(function (x) { return x.no; }); if (no.length) A.sb.rpc('kp_cetak_catat', { p_platform: p, p_no: no, p_luar: false }).then(function () { }, function () { }); });
+    }; }
+  }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && A.resi) tutupResi(); });
+
   function gambarBawah() {
     var b = document.getElementById('ckBawah'); if (!b) return gambar();
     b.innerHTML = bawah(); pasangBawah();
   }
   function pasangBawah() {
     A.el.querySelectorAll('[data-ck-toko]').forEach(function (b) { b.onclick = function () { var t = b.getAttribute('data-ck-toko'); A.toko = A.toko === t ? '' : t; gambarBawah(); fokus(); }; });
+    A.el.querySelectorAll('[data-ck-lihat]').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-ck-lihat'); bukaResi(A.data.belum.filter(function (x) { return x.p + '|' + x.no === k; })); }; });
+    var cs = document.getElementById('ckCetakSemua'); if (cs) cs.onclick = function () { bukaResi(pilih('belum').filter(function (x) { return !x.isi; })); };
     A.el.querySelectorAll('[data-ck-tab]').forEach(function (b) { b.onclick = function () { A.tab = b.getAttribute('data-ck-tab'); gambarBawah(); fokus(); }; });
     A.el.querySelectorAll('[data-ck-urung]').forEach(function (b) { b.onclick = async function () {
       if (b.disabled) return; b.disabled = true; var p = b.getAttribute('data-ck-urung').split('|');
@@ -187,7 +219,7 @@
 
   // Kursor hilang dari kotak scan (mis. habis menekan tombol): ketikan scanner tetap diarahkan ke kotak scan.
   document.addEventListener('keydown', function (e) {
-    var i = document.getElementById('ckKode'); if (!i || i.offsetParent === null || e.ctrlKey || e.altKey || e.metaKey || e.key.length !== 1 || e.key === ' ') return;
+    var i = document.getElementById('ckKode'); if (!i || A.resi || i.offsetParent === null || e.ctrlKey || e.altKey || e.metaKey || e.key.length !== 1 || e.key === ' ') return;
     var t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
     i.focus();
   }, true);

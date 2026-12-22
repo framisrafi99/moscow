@@ -41,40 +41,44 @@
     if (window.PDFLib) return Promise.resolve();
     return new Promise(function (ok, gagal) { var s = document.createElement('script'); s.src = 'pdf-lib.min.js?v=1'; s.onload = ok; s.onerror = function () { s.remove(); gagal(new Error('Pembuat PDF gagal dimuat. Periksa internet.')); }; document.head.appendChild(s); });
   }
+  // Ambil file resi untuk daftar pesanan (boleh campur toko) dan gabungkan jadi satu PDF, urut sesuai daftar. Dipakai layar ini dan Cek paket keluar.
+  async function ambil(sb, L, kabar) {
+    var file = {}, gagal = [], potong = [], galat = '', kn = function (p, n) { return p + '|' + n; }, n = 0;
+    TOKO.forEach(function (p) { var T = L.filter(function (x) { return x.p === p; }); for (var i = 0; i < T.length; i += POTONG) potong.push(T.slice(i, i + POTONG)); });
+    var kerja = async function () {
+      while (potong.length) {
+        var g = potong.shift(), p = g[0].p, minta = g.map(function (x) { return x.no; }), r, sisa = [];
+        // Resi yang gagal dicoba lagi otomatis (paling banyak 4 kali): marketplace kadang menolak sesaat atau filenya belum siap.
+        for (var u = 0; u < 4 && minta.length; u++) {
+          if (u) await new Promise(function (x) { setTimeout(x, 1500 * u); });
+          try { r = await sb.functions.invoke('resi-cetak', { body: { platform: p, no: minta } }); } catch (e) { r = { error: e }; }
+          if (r.error || !r.data || !r.data.ok) { galat = (r.data && r.data.pesan) || 'Internet terputus.'; sisa = minta.map(function (n) { return { no: n, alasan: galat }; }); continue; }
+          r.data.file.forEach(function (f) { var k = kn(p, f.no[0]); (file[k] = file[k] || []).push(f); });
+          var tetap = function (x) { return /dibatalkan|belum punya resi|tidak ditemukan/.test(x.alasan) || !!file[kn(p, x.no)]; };
+          r.data.gagal.filter(tetap).forEach(function (x) { gagal.push({ p: p, no: x.no, alasan: alasan(x.alasan) }); });
+          sisa = r.data.gagal.filter(function (x) { return !tetap(x); }); minta = sisa.map(function (x) { return x.no; });
+        }
+        sisa.forEach(function (x) { gagal.push({ p: p, no: x.no, alasan: alasan(x.alasan) }); });
+        n += g.length; if (kabar) kabar(n);
+      }
+    };
+    await Promise.all([muatPdf(), kerja(), kerja()]);
+    var hasil = await PDFLib.PDFDocument.create(), jadi = {};
+    for (var k = 0; k < L.length; k++) for (var m = 0, F = file[kn(L[k].p, L[k].no)] || []; m < F.length; m++) {
+      try { var s = await PDFLib.PDFDocument.load(F[m].pdf, { ignoreEncryption: true }), h = await hasil.copyPages(s, s.getPageIndices()); h.forEach(function (x) { hasil.addPage(x); }); F[m].no.forEach(function (n) { jadi[kn(L[k].p, n)] = 1; }); }
+      catch (e) { gagal.push({ p: L[k].p, no: L[k].no, alasan: 'file resi rusak' }); }
+    }
+    var ok = Object.keys(jadi).map(function (x) { var i = x.indexOf('|'); return { p: x.slice(0, i), no: x.slice(i + 1) }; }).filter(function (x) { return !gagal.some(function (g) { return g.p === x.p && g.no === x.no; }); });
+    return { ok: ok, gagal: gagal, url: ok.length ? URL.createObjectURL(new Blob([await hasil.save()], { type: 'application/pdf' })) : '' };
+  }
   async function siapkan(khusus) {
     if (A.jalan) return;
     var L = Array.isArray(khusus) ? khusus : daftar(A.toko, A.tab).filter(terpilih).slice(0, MAKS); if (!L.length) return;
     var p = L[0].p; A.jalan = { n: 0, dari: L.length, t: 'Mengambil resi dari ' + NP[p] }; A.pesan = null; buang(); gambar();
-    var file = {}, gagal = [], potong = [], galat = '';
-    for (var i = 0; i < L.length; i += POTONG) potong.push(L.slice(i, i + POTONG));
-    var kerja = async function () {
-      while (potong.length) {
-        var g = potong.shift(), minta = g.map(function (x) { return x.no; }), r, sisa = [];
-        // Resi yang gagal dicoba lagi otomatis (paling banyak 4 kali): marketplace kadang menolak sesaat atau filenya belum siap.
-        for (var u = 0; u < 4 && minta.length; u++) {
-          if (u) await new Promise(function (x) { setTimeout(x, 1500 * u); });
-          try { r = await A.sb.functions.invoke('resi-cetak', { body: { platform: p, no: minta } }); } catch (e) { r = { error: e }; }
-          if (r.error || !r.data || !r.data.ok) { galat = (r.data && r.data.pesan) || 'Internet terputus.'; sisa = minta.map(function (n) { return { no: n, alasan: galat }; }); continue; }
-          r.data.file.forEach(function (f) { file[f.no[0]] = file[f.no[0]] || []; file[f.no[0]].push(f); });
-          var tetap = function (x) { return /dibatalkan|belum punya resi|tidak ditemukan/.test(x.alasan) || !!file[x.no]; };
-          r.data.gagal.filter(tetap).forEach(function (x) { gagal.push({ no: x.no, alasan: alasan(x.alasan) }); });
-          sisa = r.data.gagal.filter(function (x) { return !tetap(x); }); minta = sisa.map(function (x) { return x.no; });
-        }
-        sisa.forEach(function (x) { gagal.push({ no: x.no, alasan: alasan(x.alasan) }); });
-        A.jalan.n += g.length; var e = $('crJalan'); if (e) e.textContent = teksJalan();
-      }
-    };
     try {
-      await Promise.all([muatPdf(), kerja(), kerja()]);
-      var hasil = await PDFLib.PDFDocument.create(), jadi = {};
-      for (var k = 0; k < L.length; k++) for (var m = 0; m < (file[L[k].no] || []).length; m++) {
-        var f = file[L[k].no][m];
-        try { var s = await PDFLib.PDFDocument.load(f.pdf, { ignoreEncryption: true }), h = await hasil.copyPages(s, s.getPageIndices()); h.forEach(function (x) { hasil.addPage(x); }); f.no.forEach(function (n) { jadi[n] = 1; }); }
-        catch (e) { gagal.push({ no: L[k].no, alasan: 'file resi rusak' }); }
-      }
-      var no = Object.keys(jadi).filter(function (n) { return !gagal.some(function (g) { return g.no === n; }); });
-      if (no.length) A.hasil = { p: p, ins: L[0].ins, no: no, url: URL.createObjectURL(new Blob([await hasil.save()], { type: 'application/pdf' })), gagal: gagal };
-      else A.pesan = { buruk: true, t: 'Resi gagal diambil. ' + (gagal[0] ? 'Alasan: ' + gagal[0].alasan + '.' : '') };
+      var h = await ambil(A.sb, L, function (n) { A.jalan.n = n; var e = $('crJalan'); if (e) e.textContent = teksJalan(); });
+      if (h.ok.length) A.hasil = { p: p, ins: L[0].ins, no: h.ok.map(function (x) { return x.no; }), url: h.url, gagal: h.gagal };
+      else A.pesan = { buruk: true, t: 'Resi gagal diambil. ' + (h.gagal[0] ? 'Alasan: ' + h.gagal[0].alasan + '.' : '') };
     } catch (e) { A.pesan = { buruk: true, t: 'Resi gagal disiapkan: ' + e.message }; }
     A.jalan = null; gambar(); if (A.hasil) cetak();
   }
@@ -214,7 +218,7 @@
   }
 
   function segarkan() { if (A.el && A.el.offsetParent !== null && !document.hidden && !A.jalan && !A.hasil && !A.atur && !A.el.querySelector('[data-yakin]')) muat(); }
-  window.CetakResi = { segarkan: segarkan, gambar: function (el, sb) {
+  window.CetakResi = { segarkan: segarkan, ambil: ambil, gambar: function (el, sb) {
     A.el = el; A.sb = sb; gambar(); muat();
     // Data disegarkan tiap menit selama halaman terbuka, dan langsung saat ada paket instan baru (kpinstan.js).
     if (!A.detak) A.detak = setInterval(segarkan, 60000);
