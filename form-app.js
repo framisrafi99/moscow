@@ -13,6 +13,7 @@
         // 1 Des 2026: dirapikan. "Barang datang" jadi menu sendiri (dulu tersembunyi di bawah daftar pengajuan, sehingga banyak barang
         // yang sudah dibayar tidak pernah ditandai diterima dan stoknya tidak bertambah).
         { k: 'order', nm: 'Order toko & reseller', ket: 'Order dari toko consignment, Toko Offline, dan reseller. Proses lalu kirim barangnya dari sini.', ik: 'nota', l: ['Order Masuk@.m'], pendek: 'Order' },
+        { k: 'cekkirim', nm: 'Cek kirim', ket: 'Scan barcode resi tiap paket marketplace yang sudah dikemas. Paket yang belum discan berarti belum dikemas atau terlewat.', ik: 'setuju', panel: 'cekkirim', pendek: 'Cek kirim' },
         { k: 'salur', nm: 'Kirim ke saluran', ket: 'Kirim barang dari Gudang Utama ke Kantor Packing, toko, atau consignment.', ik: 'pemasok', l: ['Penyaluran@.m'], pendek: 'Kirim' },
         { k: 'datang', nm: 'Barang datang', ket: 'Barang yang sudah dibayar dan menunggu datang. Saat barangnya sampai dan sudah dicek, tekan Diterima supaya stok bertambah.', ik: 'gudang', l: ['Pengajuan@.m'], ptr: true, pendek: 'Datang' },
         { k: 'kembalitk', nm: 'Pengembalian dari toko', ket: 'Barang salah ambil / tidak laku yang dikirim balik Toko Offline. Cek barangnya lalu tekan Terima supaya stok Gudang Utama bertambah.', ik: 'muat', panel: 'kembali', pendek: 'Retur toko' },
@@ -1405,6 +1406,10 @@
     } else if (mm && mm.panel === 'bbbaru') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.BahanBaru) BahanBaru.gambar(el, M.sb, { nama: C.nama });
+    } else if (mm && mm.panel === 'cekkirim') {
+      // 22 Des 2026: Cek kirim Kantor Packing - scan resi paket yang sudah dikemas (cekkirim.js, sql/339).
+      el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
+      if (window.CekKirim) CekKirim.gambar(el, M.sb);
     } else if (mm && mm.panel === 'label') {
       // 22 Des 2026: cetak label barcode per barang + warna (labelbarcode.js, sql/338).
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');

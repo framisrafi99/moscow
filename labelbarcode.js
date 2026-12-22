@@ -84,6 +84,20 @@
   // Ukuran kertas = satu baris label: tepi + (lebar x jumlah per baris) + jarak di antaranya; tinggi = tinggi satu label.
   function lebarKertas() { return Math.round((A.tepi * 2 + A.kolom * A.lebar + (A.kolom - 1) * A.jarak) * 10) / 10; }
   function ukuranKertas() { var e = document.getElementById('lbKertas'); if (e) e.textContent = 'Ukuran kertas di jendela cetak: ' + String(lebarKertas()).replace('.', ',') + ' × ' + String(A.tinggi).replace('.', ',') + ' mm (satu baris berisi ' + A.kolom + ' label).'; }
+  // Judul label (kode + warna) dimuatkan ke lebar label: huruf dikecilkan dulu (paling kecil 4,5pt), lalu kata terpanjang disingkat 3 huruf.
+  function muatkan(kode, warna, lebarMm, f) {
+    var kata = String(warna || '').split(' ').filter(Boolean), min = Math.min(f, 4.5);
+    var teks = function () { return kode + (kata.length ? ' ' + kata.join(' ') : ''); };
+    var muat = function (fs) { return teks().length * fs * 0.235 <= lebarMm; };
+    while (f > min && !muat(f)) f = Math.round((f - 0.5) * 10) / 10;
+    for (var i = 0; i < 8 && !muat(f); i++) {
+      var p = -1, pj = 3;
+      kata.forEach(function (k, n) { if (k.length > pj) { pj = k.length; p = n; } });
+      if (p < 0) break;
+      kata[p] = kata[p].slice(0, 3);
+    }
+    return { t: teks(), f: f };
+  }
   // Satu halaman = satu baris label. Barcode digambar sebagai SVG; lebar tiap garis dibuat kelipatan titik printer (203 dpi = 0,125 mm)
   // supaya garisnya tajam dan terbaca scanner.
   function halamanCetak() {
@@ -92,6 +106,7 @@
     var kecil = H < 20, adaNama = H >= 22;
     var hTeks = (kecil ? 2.6 : 3.4) + (adaNama ? 2.4 : 0) + (kecil ? 2.2 : 2.8);
     var hBar = Math.max(4, H - hTeks - (kecil ? 1.6 : 3));
+    var fA = kecil ? 5.5 : W >= 40 ? 9 : 7.5;
     Object.keys(A.pilih).sort().forEach(function (bc) {
       var x = peta[bc]; if (!x) return;
       var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -100,7 +115,8 @@
       var titik = [3, 2, 1].filter(function (k) { return modul * k * 0.125 <= W - 4; })[0] || 1;
       var lb = Math.round(modul * titik * 0.125 * 1000) / 1000;
       svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('shape-rendering', 'crispEdges'); svg.removeAttribute('width'); svg.removeAttribute('height'); svg.removeAttribute('style');
-      var satu = '<div class="lb"><div class="a">' + esc(x.k) + (x.w ? ' ' + esc(x.w) : '') + '</div>' + (adaNama ? '<div class="n">' + esc(x.n) + '</div>' : '') +
+      var jd = muatkan(x.k, x.w, W - (kecil ? 1.6 : 4), fA);
+      var satu = '<div class="lb"><div class="a"' + (jd.f !== fA ? ' style="font-size:' + jd.f + 'pt"' : '') + '>' + esc(jd.t) + '</div>' + (adaNama ? '<div class="n">' + esc(x.n) + '</div>' : '') +
         '<div class="b" style="width:' + lb + 'mm">' + svg.outerHTML + '</div><div class="c">' + esc(bc) + '</div></div>';
       for (var i = 0; i < A.pilih[bc]; i++) sel.push(satu);
     });
@@ -109,7 +125,7 @@
       '@page{size:' + lebarKertas() + 'mm ' + H + 'mm;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;color:#000}' +
       '.br{width:' + lebarKertas() + 'mm;height:' + H + 'mm;padding:0 ' + A.tepi + 'mm;display:flex;gap:' + A.jarak + 'mm;overflow:hidden;page-break-after:always;break-after:page}' +
       '.lb{flex:0 0 ' + W + 'mm;width:' + W + 'mm;height:' + H + 'mm;padding:' + (kecil ? '.6mm .8mm' : '1.2mm 2mm') + ';overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}' +
-      '.a{font-size:' + (kecil ? 5.5 : W >= 40 ? 9 : 7.5) + 'pt;font-weight:700;line-height:1.05;white-space:nowrap;overflow:hidden;max-width:100%}' +
+      '.a{font-size:' + fA + 'pt;font-weight:700;line-height:1.05;white-space:nowrap;overflow:hidden;max-width:100%}' +
       '.n{font-size:6pt;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}' +
       '.b{height:' + hBar + 'mm;margin:' + (kecil ? '.3mm 0 .2mm' : '.6mm 0 .3mm') + '}.b svg{width:100%;height:100%;display:block}' +
       '.c{font-size:' + (kecil ? 5 : 7) + 'pt;letter-spacing:.5px;line-height:1}' +
