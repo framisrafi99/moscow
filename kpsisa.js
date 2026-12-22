@@ -18,9 +18,9 @@
   function kotak(D) {
     var penuh = (D.scan || []).length >= 300;   // daftar scan hari ini dibatasi 300 baris, jadi angka per toko tidak ditampilkan kalau lebih
     return '<div class="kp" style="margin:14px 0 12px" role="group" aria-label="Pilih toko">' + TOKO.map(function (t) {
-      var n = sisa(D, t[0]).length, on = S.toko === t[0], su = (D.scan || []).filter(function (x) { return x.p === t[0]; }).length;
+      var L = sisa(D, t[0]), n = L.length, lw = L.filter(function (x) { return x.lewat; }).length, on = S.toko === t[0], su = (D.scan || []).filter(function (x) { return x.p === t[0]; }).length;
       return '<button type="button" class="kt" data-ks-toko="' + t[0] + '" aria-pressed="' + on + '" style="font:inherit;text-align:left;cursor:pointer' + (on ? ';border-color:' + t[2] + ';box-shadow:inset 0 0 0 1px ' + t[2] : '') + '">' +
-        '<span class="l">' + titik(t[0]) + t[1] + '</span><span class="v angka">' + fmt(n) + '</span><span class="k">belum discan' + (penuh ? '' : ' · ' + fmt(su) + ' sudah hari ini') + '</span></button>';
+        '<span class="l">' + titik(t[0]) + t[1] + '</span><span class="v angka">' + fmt(n) + '</span><span class="k">belum discan' + (penuh ? '' : ' · ' + fmt(su) + ' sudah hari ini') + (lw ? '<b style="display:block;color:var(--merah)">' + fmt(lw) + ' terlewat</b>' : '') + '</span></button>';
     }).join('') + '</div>';
   }
   function perProduk(L) {
@@ -31,16 +31,19 @@
   }
   function perPaket(L) {
     return '<table class="tabel"><tbody>' + L.map(function (x) {
-      return '<tr><td><b>' + esc(x.resi || x.no) + '</b><small style="display:block;color:var(--abu)">pesanan ' + esc(x.no) + ' · ' + tglJam(x.w) + '</small><small style="display:block">' + esc((x.b || []).map(function (y) { return namaBarang(y) + ' ×' + fmt(y.q); }).join(', ')) + '</small></td><td class="r" style="vertical-align:top;white-space:nowrap">' + fmt(x.n) + ' barang</td></tr>';
+      return '<tr><td><b>' + esc(x.resi || x.no) + '</b><small style="display:block;color:var(--abu)">pesanan ' + esc(x.no) + ' · resi ' + tglJam(x.w) + '</small><small style="display:block">' + esc((x.b || []).map(function (y) { return namaBarang(y) + ' ×' + fmt(y.q); }).join(', ')) + '</small></td><td class="r" style="vertical-align:top;white-space:nowrap">' + fmt(x.n) + ' barang</td></tr>';
     }).join('') + '</tbody></table>';
   }
   function daftar(D) {
     var T = TOKO.filter(function (t) { return !S.toko || t[0] === S.toko; });
+    var lewat = 0; T.forEach(function (t) { lewat += sisa(D, t[0]).filter(function (x) { return x.lewat; }).length; });
     var tb = function (k, t) { return '<button type="button" class="tbl" data-ks-cara="' + k + '" aria-pressed="' + (S.cara === k) + '"' + (S.cara === k ? ' style="background:var(--navy,#172434);color:#fff;border-color:var(--navy,#172434)"' : '') + '>' + t + '</button>'; };
-    return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px">' + tb('paket', 'Per paket') + tb('produk', 'Per produk') + '</div><div class="ck-gulir" style="max-height:560px;overflow:auto">' + T.map(function (t) {
-      var L = sisa(D, t[0]), pcs = 0; L.forEach(function (x) { (x.b || []).forEach(function (y) { pcs += Number(y.q) || 0; }); });
+    return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px">' + tb('paket', 'Per paket') + tb('produk', 'Per produk') + '</div><div class="ck-gulir" style="max-height:560px;overflow:auto">' + (lewat ? '<div style="border:1px solid var(--merah);border-radius:12px;padding:10px 14px;margin:8px 0 14px"><b style="color:var(--merah)">Terlewat dari hari sebelumnya: ' + fmt(lewat) + ' paket</b><small style="display:block;color:var(--abu)">Resinya dibuat sebelum hari ini, tapi belum discan dan belum diambil kurir. Cari dan kirim lebih dulu.</small>' + grup(true) + '</div><b>Hari ini</b>' : '') + grup(false) + '</div>';
+    function grup(lw) { return T.map(function (t) {
+      var L = sisa(D, t[0]).filter(function (x) { return !!x.lewat === lw; }), pcs = 0; L.forEach(function (x) { (x.b || []).forEach(function (y) { pcs += Number(y.q) || 0; }); });
+      if (lw && !L.length) return '';
       return '<h4 style="margin:14px 0 4px;font-size:15px">' + titik(t[0]) + t[1] + ' <span style="font-weight:500;color:var(--abu)">' + (L.length ? fmt(L.length) + ' paket, ' + fmt(pcs) + ' barang' : 'semua sudah discan') + '</span></h4>' + (L.length ? (S.cara === 'produk' ? perProduk(L) : perPaket(L)) : '');
-    }).join('') + '</div>';
+    }).join(''); }
   }
   function pasang(el, ulang) {
     el.querySelectorAll('[data-ks-toko]').forEach(function (b) { b.onclick = function () { var t = b.getAttribute('data-ks-toko'); S.toko = S.toko === t ? '' : t; ulang(true); }; });
