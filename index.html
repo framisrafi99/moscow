@@ -68,7 +68,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   // Satu link untuk semua: halaman tujuan ditentukan dari peran akun (tabel pengguna), bukan dipilih sendiri.
   var TUJUAN = {
-    gudang: [['Kantor Packing', 'kantorpacking.html', 'Cetak resi, isi paket, cek kirim'], ['Gudang Utama', 'form.html?f=gudang'], ['Absensi', 'absensi.html', 'Absen masuk & pulang, izin']],
+    gudang: [['Gudang Utama', 'form.html?f=gudang'], ['Kantor Packing', 'kantorpacking.html', 'Cetak resi, isi paket, cek kirim'], ['Absensi', 'absensi.html', 'Absen masuk & pulang, izin']],
     purchasing_shopeepay: [['Purchasing', 'form.html?f=purchasing'], ['Gudang Utama', 'form.html?f=gudang'], ['Absensi', 'absensi.html', 'Absen masuk & pulang, izin']],
     produksi: [['Staf Produksi', 'form.html?f=produksi'], ['Absensi', 'absensi.html', 'Absen masuk & pulang, izin']],
     bahan_baku: [['Staf Bahan Baku', 'form.html?f=bahanbaku'], ['Absensi', 'absensi.html', 'Absen masuk & pulang, izin']],
