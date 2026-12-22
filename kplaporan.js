@@ -23,7 +23,7 @@
     var u = ++A.urut, r = rentang(); A.muat = true; A.galat = ''; gambar();
     var z; try { z = await A.sb.rpc('kp_laporan', { p_dari: r[0], p_sampai: r[1] }); } catch (e) { z = { error: { message: 'Internet terputus.' } }; }
     if (u !== A.urut) return;   // sudah pindah tanggal: hasil lama diabaikan
-    A.muat = false; if (z.error) { A.galat = z.error.message; A.d = null; } else A.d = z.data; gambar();
+    A.muat = false; if (z.error) { A.galat = z.error.message; A.d = null; } else { A.d = z.data; var U = Object.keys(NP); A.d.toko.sort(function (x, y) { return U.indexOf(x.p) - U.indexOf(y.p); }); } gambar();
   }
 
   // Baris tabel utama: [nama, kunci, penjelasan]
