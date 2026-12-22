@@ -30,7 +30,7 @@ create or replace function public.barang_barcode_daftar()
 returns json language plpgsql security definer set search_path to 'public' as $$
 declare hasil json;
 begin
-  if coalesce((select public.peran_saya()), '') not in ('manajemen', 'kendali_bisnis', 'produksi') then raise exception 'Akses ditolak.'; end if;
+  if coalesce((select public.peran_saya()), '') not in ('manajemen', 'kendali_bisnis', 'produksi', 'gudang', 'purchasing_shopeepay') then raise exception 'Akses ditolak.'; end if;
   perform pg_advisory_xact_lock(hashtext('barang_barcode'));
   insert into barang_barcode (kode, warna)
   select kode, warna from (
