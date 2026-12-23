@@ -119,7 +119,9 @@ const RUMUS: Record<string, (o: Opsi) => Promise<Isi>> = {
   'md:tpb': async (o) => {
     const bulan = W.TutupBuku.bulanPotret();
     const [bh, gd] = await Promise.all([potretSegar(['md:bh', 'md:bh:lalu'], bulan), potretSegar(['md:gudang'], null)]);
-    return { 'md:tpb': await W.TutupBuku.tpbData(sb, { bulan, bh, gd, mpDb: !!o.mpDb }) };
+    // 24 Des 2026: tutup buku juga selalu menjumlah penjualan marketplace di database (sama dengan laporan bulanan sejak 24 Nov).
+    // Cara lama sering kehabisan tenaga robot (CPU / WORKER_RESOURCE_LIMIT); uji berdampingan 332x dalam 7 hari tanpa gagal.
+    return { 'md:tpb': await W.TutupBuku.tpbData(sb, { bulan, bh, gd, mpDb: true }) };
   },
   'kb:bbr': async () => ({ 'kb:bbr': await W.MdLama.bbrData(sb) }),
   'kb:hrgnaik': async () => ({ 'kb:hrgnaik': await W.MdLama.kbNaik(sb) }),
