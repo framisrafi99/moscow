@@ -57,6 +57,15 @@
   .bar > i { display:block; height:100%; background:var(--biru); }
   .bar > i.ok { background:var(--hijau); }
   .bar > i.w { background:var(--jingga); }
+  /* KPI Media Sosial */
+  .kpi-isian { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
+  .kpi-isian label { display:flex; flex-direction:column; justify-content:space-between; gap:4px; font-size:13px; font-weight:600; color:var(--teks2); }
+  .kpi-tot td { font-weight:800; border-top:2px solid var(--garis); }
+  .kpi-cek { display:flex; flex-direction:column; gap:8px; }
+  .kpi-cek label { display:flex; gap:10px; align-items:flex-start; font-size:14px; line-height:1.4; padding:8px 10px; border:1px solid var(--garis); border-radius:10px; }
+  .kpi-cek label.wajib { border-color:var(--biru); }
+  .kpi-cek input { margin-top:3px; width:18px; height:18px; flex:0 0 auto; }
+  .views-in { width:100px; padding:6px 8px; border:1px solid var(--garis); border-radius:8px; font-size:13.5px; text-align:right; }
   @media print { .tak-cetak { display:none !important; } .cd { break-inside:avoid; } }
 </style>
 </head>
@@ -106,6 +115,40 @@
     <div id="lpIsi"></div>
   </section>
 
+  <section data-bagian="kpi">
+    <div class="cd tak-cetak">
+      <div class="kpl"><h3>Periode KPI</h3><input class="isian" type="month" id="kpBulan" style="width:auto"></div>
+      <div class="baris" style="align-items:center"><span id="kpStatus"></span><span id="kpKunciC" style="margin-left:auto"></span></div>
+    </div>
+    <div id="kpRingkas"></div>
+    <div class="cd"><div class="kpl"><h3>Rincian skor</h3><span class="sb">Poin = capaian x bobot. Skor 85+ Rp500.000 · 70–84 Rp350.000 · 50–69 Rp200.000</span></div><div class="gulir" id="kpTabel"><div class="ksg">Memuat…</div></div></div>
+    <div class="cd">
+      <h3>Isian bulanan</h3>
+      <p class="sb">Diisi petugas media sosial dari Meta Business Suite dan daftar permintaan. Laporan bulanan dikirim mulai tanggal terakhir bulan, paling lambat tanggal 3 bulan berikutnya.</p>
+      <div class="kpi-isian">
+        <label>B1 DM dibalas ≤ 2 jam (%)<input class="isian" type="number" min="0" max="100" step="0.1" inputmode="decimal" id="kpB1"></label>
+        <label>B2 Komentar dibalas ≤ 24 jam (%)<input class="isian" type="number" min="0" max="100" step="0.1" inputmode="decimal" id="kpB2"></label>
+        <label>D2 Followers baru bersih @moscowpaint<input class="isian" type="number" step="1" inputmode="numeric" id="kpFoll"></label>
+        <label>A3 Permintaan foto/desain tepat waktu<input class="isian" type="number" min="0" step="1" inputmode="numeric" id="kpA3t"></label>
+        <label>A3 Total permintaan bulan ini<input class="isian" type="number" min="0" step="1" inputmode="numeric" id="kpA3n"></label>
+      </div>
+      <label class="sb">Catatan (kendala, konten yang batal, dll.)<textarea class="isian" rows="2" id="kpCat"></textarea></label>
+      <div class="baris"><button type="button" class="tbl pri" id="kpSimpan">Simpan isian</button><button type="button" class="tbl" id="kpKirim">Kirim laporan bulanan</button><span class="sb" id="kpKirimInfo"></span></div>
+    </div>
+    <div class="cd">
+      <div class="kpl"><h3>Target bulan ini</h3><span class="sb" id="kpTargetInfo"></span></div>
+      <div class="kpi-isian">
+        <label>Reels per bulan<input class="isian" type="number" min="0" step="1" inputmode="numeric" id="kpTR"></label>
+        <label>Video YouTube per bulan<input class="isian" type="number" min="0" step="1" inputmode="numeric" id="kpTY"></label>
+        <label>Nilai tengah views reels<input class="isian" type="number" min="0" step="1" inputmode="numeric" id="kpTV"></label>
+        <label>Followers baru bersih<input class="isian" type="number" min="0" step="1" inputmode="numeric" id="kpTF"></label>
+      </div>
+      <div id="kpTargetTb"><button type="button" class="tbl pri" id="kpTarget">Simpan target</button></div>
+    </div>
+    <div class="cd"><div class="kpl"><h3>Konten tayang</h3><span class="sb" id="kpJml"></span></div><p class="sb">Isi link, views, dan checklist kualitas setiap konten. Lolos = minimal 7 dari 8 poin, poin 2 dan 3 wajib. Cek manager menggantikan hasil checklist.</p><div class="gulir" id="kpKonten"></div></div>
+    <div class="cd"><h3>Direncanakan tapi belum tayang</h3><p class="sb">Tandai "materi telat" bila materi dari tim belum diserahkan sampai tenggat dan sudah dilaporkan ke manager paling lambat H-1. Konten bertanda ini dikurangi dari target, bukan dihitung gagal.</p><div class="gulir" id="kpRencana"></div></div>
+  </section>
+
   <section data-bagian="tim">
     <div class="cd">
       <div class="kpl"><h3>Anggota tim kreatif</h3><button type="button" class="tbl pri" id="timBaru">Tambah anggota</button></div>
@@ -117,6 +160,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="moscow.js?v=22"></script>
+<script src="pembaruan.js?v=6"></script>
 <script>
 (function () {
   'use strict';
@@ -131,7 +175,20 @@
   // Bobot skor kinerja bulanan (lihat dokumen spesifikasi).
   var BOBOT = { capai: 0.6, tepat: 0.3, revisi: 0.1 };
 
-  var D = { anggota: [], konten: [], target: [], kelola: false, saya: null, email: '' };
+  var JENIS = [['reels', 'Reels'], ['youtube', 'YouTube'], ['foto', 'Foto katalog'], ['desain', 'Desain'], ['lainnya', 'Lainnya']];
+  // Checklist kualitas konten (dokumen KPI Viory). Poin 2 dan 3 wajib.
+  var CEKLIS = [
+    '3 detik pertama langsung menunjukkan hasil, masalah, atau pertanyaan',
+    'Nama produk, varian warna, dan ukuran benar sesuai katalog',
+    'Tidak ada klaim berlebihan atau informasi harga yang salah',
+    'Produk dan logo Moscow atau Kenka terlihat jelas minimal sekali',
+    'Gambar tajam, cahaya cukup, suara jelas, ada teks atau subtitle',
+    'Durasi reels 7–45 detik (kecuali tutorial yang disetujui manager)',
+    'Caption memuat ajakan bertindak dan link atau petunjuk toko',
+    'Topik sesuai merek: cat, repaint, custom, perawatan sepatu, tas, jaket'
+  ];
+  var D = { anggota: [], konten: [], target: [], kelola: false, petugas: false, saya: null, email: '' };
+  var K = { hasil: null, baris: null };
   var S = { filter: 0, kal: bulanIni(), tugas: 0 };
 
   // ----- tanggal (zona waktu toko) -----
@@ -149,6 +206,7 @@
   }
   function namaStatus(s) { for (var i = 0; i < STATUS.length; i++) if (STATUS[i][0] === s) return STATUS[i][1]; return s; }
   function namaPeran(p) { for (var i = 0; i < PERAN.length; i++) if (PERAN[i][0] === p) return PERAN[i][1]; return p; }
+  function namaJenis(j) { for (var i = 0; i < JENIS.length; i++) if (JENIS[i][0] === j) return JENIS[i][1]; return j || 'Reels'; }
   function anggota(id) { for (var i = 0; i < D.anggota.length; i++) if (D.anggota[i].id === id) return D.anggota[i]; return null; }
   function nama(id) { var a = anggota(id); return a ? a.nama : ''; }
   function aktif(peran) { return D.anggota.filter(function (a) { return a.aktif && (!peran || a.peran === peran); }); }
@@ -158,11 +216,21 @@
   // ----- masuk (bingkai bersama) -----
   var OPSI = {
     aplikasi: 'MANAGER KREATIF',
-    izin: function (ctx) {
-      if (['manajemen', 'kreatif_manager', 'kreatif'].indexOf(ctx.peran) === -1) return 'Akun ' + ctx.email + ' tidak punya akses ke Manager Kreatif.';
-      D.kelola = ctx.peran !== 'kreatif'; D.email = String(ctx.email || '').toLowerCase();
-      // Target dan Tim hanya untuk manager: menu dibangun setelah izin, jadi cukup dibuang dari daftar.
+    izin: async function (ctx) {
+      // Petugas media sosial (mis. Viory di Purchasing) boleh masuk tanpa mengganti perannya.
+      var pet = false;
+      try { var rp = await sb.rpc('sosmed_petugas_saya'); pet = !rp.error && rp.data === true; } catch (e) { }
+      var tim = ['manajemen', 'kreatif_manager', 'kreatif'].indexOf(ctx.peran) !== -1;
+      if (!tim && !pet) return 'Akun ' + ctx.email + ' tidak punya akses ke Manager Kreatif.';
+      D.kelola = ctx.peran === 'manajemen' || ctx.peran === 'kreatif_manager'; D.petugas = pet; D.email = String(ctx.email || '').toLowerCase();
+      // Target dan Tim hanya untuk manager; KPI Media Sosial untuk manager dan petugas media sosial.
       if (!D.kelola) OPSI.menu = OPSI.menu.filter(function (m) { return m.k !== 'target' && m.k !== 'tim'; });
+      if (!D.kelola && !D.petugas) OPSI.menu = OPSI.menu.filter(function (m) { return m.k !== 'kpi'; });
+      if (!tim) {
+        // Hanya petugas media sosial: KPI dulu, lalu papan dan kalender untuk melihat jadwal.
+        OPSI.menu = ['kpi', 'papan', 'kalender'].map(function (k) { return OPSI.menu.filter(function (m) { return m.k === k; })[0]; }).filter(Boolean);
+        OPSI.bawah = ['kpi', 'papan', 'kalender', 'lain'];
+      }
       return true;
     },
     menu: [
@@ -170,6 +238,7 @@
       { k: 'kalender', nm: 'Kalender', ik: 'riwayat', judul: 'Kalender produksi' },
       { k: 'tugas', nm: 'Tugas saya', ik: 'setuju' },
       { k: 'laporan', nm: 'Laporan', ik: 'laporan', judul: 'Laporan kinerja' },
+      { k: 'kpi', nm: 'KPI Media Sosial', pendek: 'KPI', ik: 'dasbor', judul: 'KPI Media Sosial' },
       { k: 'target', nm: 'Target', ik: 'dasbor', judul: 'Target harian dan bulanan' },
       { k: 'tim', nm: 'Tim', ik: 'pelanggan', judul: 'Anggota tim' }
     ],
@@ -180,6 +249,7 @@
         var nav = document.querySelector('#mSide nav');
         if (nav) nav.insertAdjacentHTML('beforeend', '<div class="grp">APLIKASI LAIN</div><a class="it" href="master.html">' + Moscow.svg('beranda') + '<span class="nm">Master Data</span></a>');
       }
+      if (window.Pembaruan) window.Pembaruan.pasang('kreatif', ctx.peran);
       muatSemua();
     }
   };
@@ -206,6 +276,7 @@
     var a = [];
     if (k === 'papan' && D.kelola) a.push({ nm: 'Konten baru', ik: 'plus', kelas: 'pri', klik: function () { formKonten(null); } });
     if (k === 'laporan') { a.push({ nm: 'Unduh Excel', ik: 'nota', klik: unduhLaporan }); a.push({ nm: 'Cetak / PDF', ik: 'nota', klik: function () { window.print(); } }); }
+    if (k === 'kpi') a.push({ nm: 'Cetak / PDF', ik: 'nota', klik: function () { window.print(); } });
     a.push({ nm: 'Refresh aplikasi', ik: 'muat', klik: function (b) { Moscow.segarkan(b); } });
     Moscow.aksi(a);
     if (k === 'papan') papan();
@@ -213,6 +284,7 @@
     else if (k === 'tugas') tugas();
     else if (k === 'target') target();
     else if (k === 'laporan') laporan();
+    else if (k === 'kpi') kpi();
     else if (k === 'tim') tim();
   }
 
@@ -254,7 +326,7 @@
       tb = '<button type="button" class="tbl" data-id="' + k.id + '" data-ke="' + maju[0] + '">Lanjut ke ' + esc(maju[1].toLowerCase()) + '</button>';
     }
     return '<div class="kartu-k"><b data-buka="' + k.id + '">' + esc(k.judul) + '</b>' +
-      (k.platform ? '<span><span class="label biru">' + esc(k.platform) + '</span>' + (k.revisi ? ' <span class="label w">' + k.revisi + ' revisi</span>' : '') + '</span>' : (k.revisi ? '<span><span class="label w">' + k.revisi + ' revisi</span></span>' : '')) +
+      '<span><span class="label abu">' + esc(namaJenis(k.jenis)) + '</span>' + (k.platform ? ' <span class="label biru">' + esc(k.platform) + '</span>' : '') + (k.revisi ? ' <span class="label w">' + k.revisi + ' revisi</span>' : '') + '</span>' +
       (orang ? '<small>' + esc(orang) + '</small>' : '') +
       (tgl.length ? '<small class="' + (telat ? 'telat' : '') + '">' + esc(tgl.join(' · ')) + (telat ? ' · terlambat' : '') + '</small>' : '') +
       (k.link_drive ? '<a href="' + esc(k.link_drive) + '" target="_blank" rel="noopener">Buka file di Drive</a>' : '') +
@@ -282,7 +354,8 @@
     var el = document.createElement('div'); el.id = 'dlg';
     el.innerHTML = '<div class="isi" role="dialog" aria-label="Konten"><h3>' + (baru ? 'Konten baru' : esc(x.judul)) + '</h3>' +
       '<label class="sb">Judul / ide konten<input class="isian" data-f="judul" value="' + esc(x.judul || '') + '"' + kunci + '></label>' +
-      '<div class="baris"><label>Platform<select class="isian" data-f="platform"' + kunci + '><option value="">–</option>' + PLATFORM.map(function (p) { return '<option' + (p === x.platform ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
+      '<div class="baris"><label>Jenis<select class="isian" data-f="jenis"' + kunci + '>' + JENIS.map(function (j) { return '<option value="' + j[0] + '"' + (j[0] === (x.jenis || 'reels') ? ' selected' : '') + '>' + j[1] + '</option>'; }).join('') + '</select></label>' +
+      '<label>Platform<select class="isian" data-f="platform"' + kunci + '><option value="">–</option>' + PLATFORM.map(function (p) { return '<option' + (p === x.platform ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
       '<label>Status<select class="isian" data-f="status"' + kunci + '>' + STATUS.map(function (s) { return '<option value="' + s[0] + '"' + (s[0] === x.status ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select></label></div>' +
       '<div class="baris"><label>Talent<select class="isian" data-f="talent_id"' + kunci + '>' + opsiAnggota('talent', x.talent_id) + '</select></label>' +
       '<label>Videografer<select class="isian" data-f="videografer_id"' + kunci + '>' + opsiAnggota('videografer', x.videografer_id) + '</select></label>' +
@@ -291,6 +364,8 @@
       '<label>Tenggat editing<input class="isian" type="date" data-f="tenggat" value="' + esc(x.tenggat || '') + '"' + kunci + '></label>' +
       '<label>Rencana tayang<input class="isian" type="date" data-f="tgl_tayang" value="' + esc(x.tgl_tayang || '') + '"' + kunci + '></label></div>' +
       '<label class="sb">Link folder Google Drive<input class="isian" type="url" data-f="link_drive" placeholder="https://drive.google.com/..." value="' + esc(x.link_drive || '') + '"></label>' +
+      '<div class="baris"><label>Link postingan setelah tayang<input class="isian" type="url" data-f="link_tayang" placeholder="https://www.instagram.com/reel/..." value="' + esc(x.link_tayang || '') + '"></label>' +
+      '<label>Views<input class="isian" type="number" min="0" step="1" inputmode="numeric" data-f="views" value="' + (x.views === null || x.views === undefined ? '' : x.views) + '"></label></div>' +
       '<label class="sb">Catatan / naskah singkat<textarea class="isian" rows="3" data-f="catatan">' + esc(x.catatan || '') + '</textarea></label>' +
       (!baru ? '<div class="sb" id="dlgLog">Memuat riwayat…</div>' : '') +
       '<div id="dlgMsg"></div><div class="aksi-bawah">' + (!baru && D.kelola ? '<button type="button" class="tbl mer kiri" data-a="hapus">Hapus</button>' : '') +
@@ -301,10 +376,13 @@
     if (!baru) riwayat(x.id);
     el.querySelector('[data-a="simpan"]').onclick = async function () {
       var b = this, v = function (f) { return el.querySelector('[data-f="' + f + '"]').value.trim(); };
-      var row = { link_drive: v('link_drive') || null, catatan: v('catatan') || null };
+      var vw = v('views');
+      var row = { link_drive: v('link_drive') || null, catatan: v('catatan') || null, link_tayang: v('link_tayang') || null, views: vw === '' ? null : Math.round(Number(vw)) };
       if (row.link_drive && !/^https:\/\//i.test(row.link_drive)) { salah('Link harus diawali https://'); return; }
+      if (row.link_tayang && !/^https:\/\//i.test(row.link_tayang)) { salah('Link postingan harus diawali https://'); return; }
+      if (row.views !== null && (!isFinite(row.views) || row.views < 0)) { salah('Views harus angka 0 atau lebih.'); return; }
       if (D.kelola) {
-        Object.assign(row, { judul: v('judul'), platform: v('platform') || null, status: v('status'),
+        Object.assign(row, { judul: v('judul'), jenis: v('jenis') || 'reels', platform: v('platform') || null, status: v('status'),
           talent_id: Number(v('talent_id')) || null, videografer_id: Number(v('videografer_id')) || null, editor_id: Number(v('editor_id')) || null,
           tgl_shooting: v('tgl_shooting') || null, tenggat: v('tenggat') || null, tgl_tayang: v('tgl_tayang') || null });
         if (!row.judul) { salah('Judul belum diisi.'); return; }
@@ -527,6 +605,188 @@
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     a.download = 'laporan-kreatif-' + L.ym + '.csv'; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  // ===================== KPI MEDIA SOSIAL =====================
+  // Skor dihitung di database (kpi_sosmed_hitung) supaya angka di HP, laptop, dan laporan selalu sama.
+  function rpAng(n) { return 'Rp' + Number(n || 0).toLocaleString('id-ID'); }
+  function angka(n, d) { if (n === null || n === undefined || n === '') return null; var x = Number(n); return isFinite(x) ? x.toLocaleString('id-ID', { maximumFractionDigits: d === undefined ? 1 : d }) : String(n); }
+  function lolosKonten(k) {
+    if (k.cek_manager) return k.cek_manager === 'lolos';
+    if (!k.ceklis) return null;
+    var n = 0; for (var i = 1; i <= 8; i++) if (k.ceklis[String(i)]) n++;
+    return n >= 7 && !!k.ceklis['2'] && !!k.ceklis['3'];
+  }
+  function kpiKunci() { return !!(K.baris && K.baris.dikunci); }
+
+  $('kpBulan').onchange = function () { kpi(); };
+  async function kpi() {
+    if (!$('kpBulan').value) $('kpBulan').value = bulanIni();
+    var ym = $('kpBulan').value, bulan = ym + '-01';
+    $('kpTabel').innerHTML = '<div class="ksg">Memuat…</div>';
+    var s = await sb.rpc('kpi_sosmed_siapkan', { p_bulan: bulan });
+    if (s.error) { $('kpTabel').innerHTML = '<div class="msg bad">KPI gagal dimuat: ' + esc(s.error.message) + (/does not exist|schema cache/i.test(s.error.message) ? '. Jalankan sql/368_kpi_media_sosial.sql di Supabase.' : '') + '</div>'; return; }
+    var h = await Promise.all([sb.rpc('kpi_sosmed_hitung', { p_bulan: bulan }), sb.from('kpi_sosmed_bulan').select('*').eq('bulan', bulan).maybeSingle()]);
+    if (h[0].error || h[1].error) { $('kpTabel').innerHTML = '<div class="msg bad">KPI gagal dimuat: ' + esc((h[0].error || h[1].error).message) + '</div>'; return; }
+    if ($('kpBulan').value !== ym) return;   // bulan sudah diganti saat menunggu
+    K.hasil = h[0].data; K.baris = h[1].data;
+    kpiTampil(ym);
+  }
+
+  function kpiTampil(ym) {
+    var H = K.hasil, B = K.baris || {}, kunci = kpiKunci();
+    // Status dan kunci
+    $('kpStatus').innerHTML = kunci ? '<span class="label ok">Laporan dikunci</span> <span class="sb">' + esc(tglIndo(tglLokal(B.dikunci_waktu))) + (B.dikunci_oleh ? ' oleh ' + esc(B.dikunci_oleh) : '') + '</span>'
+      : '<span class="label biru">Berjalan</span> <span class="sb">Angka berubah sampai laporan dikunci manager setelah bulan selesai.</span>';
+    $('kpKunciC').innerHTML = D.kelola ? (kunci ? '<button type="button" class="tbl" id="kpBuka">Buka kunci</button>' : '<button type="button" class="tbl pri" id="kpKunci">Kunci laporan bulan ini</button>') : '';
+    if ($('kpKunci')) $('kpKunci').onclick = function () { kpiKunciUbah(true, this); };
+    if ($('kpBuka')) $('kpBuka').onclick = function () { kpiKunciUbah(false, this); };
+
+    // Ringkasan
+    $('kpRingkas').innerHTML = '<div class="kp">' +
+      '<div class="kt"><span class="l">Skor KPI ' + esc(namaBulan(ym)) + '</span><span class="v">' + angka(H.skor) + ' <small style="font-size:14px;color:var(--abu)">/ 100</small></span><span class="k">' + (H.skor >= 85 ? 'Rentang 85–100' : H.skor >= 70 ? 'Rentang 70–84' : H.skor >= 50 ? 'Rentang 50–69' : 'Di bawah 50') + '</span></div>' +
+      '<div class="kt"><span class="l">Bonus skor</span><span class="v">' + rpAng(H.bonus_skor) + '</span><span class="k' + (H.c1_persen !== null && H.c1_persen < 70 ? ' w' : '') + '">' + (H.c1_persen !== null && H.c1_persen < 70 ? 'Dibatasi Rp200.000: konten lolos di bawah 70%' : 'Mengikuti rentang skor') + '</span></div>' +
+      '<div class="kt"><span class="l">Bonus viral</span><span class="v">' + rpAng(H.bonus_viral) + '</span><span class="k">' + (H.viral || 0) + ' reels tembus 100.000 views (maks. 2)</span></div>' +
+      '<div class="kt"><span class="l">Total bonus</span><span class="v">' + rpAng(H.bonus_total) + '</span><span class="k">' + (kunci ? 'Final, dibayar bersama gaji berikutnya' : 'Sementara') + '</span></div></div>';
+
+    // Rincian
+    var ind = H.indikator || [];
+    $('kpTabel').innerHTML = '<table class="tabel"><thead><tr><th>Kode</th><th>Indikator</th><th class="r">Hasil</th><th class="r">Target</th><th class="r">Capaian</th><th class="r">Bobot</th><th class="r">Poin</th></tr></thead><tbody>' +
+      ind.map(function (x) {
+        var su = x.satuan || '', hs = x.hasil === null || x.hasil === undefined ? '<span class="sb">belum ada</span>' : esc(typeof x.hasil === 'number' ? angka(x.hasil) + su : x.hasil);
+        var tg = x.target === null || x.target === undefined ? '<span class="sb">belum diisi</span>' : esc(typeof x.target === 'number' ? angka(x.target) + su : x.target);
+        return '<tr><td><b>' + esc(x.kode) + '</b></td><td>' + esc(x.nama) + (x.catatan ? '<small>' + esc(x.catatan) + '</small>' : '') + '</td><td class="r">' + hs + '</td><td class="r">' + tg + '</td>' +
+          '<td class="r">' + angka(x.capaian) + '%' + bar(Math.round(x.capaian)) + '</td><td class="r">' + x.bobot + '%</td><td class="r"><b>' + angka(x.poin) + '</b></td></tr>';
+      }).join('') + '<tr class="kpi-tot"><td></td><td>Skor total</td><td></td><td></td><td></td><td class="r">100%</td><td class="r">' + angka(H.skor) + '</td></tr></tbody></table>';
+
+    // Isian bulanan
+    function isi(id, v) { $(id).value = v === null || v === undefined ? '' : v; $(id).disabled = kunci; }
+    isi('kpB1', B.b1_persen); isi('kpB2', B.b2_persen); isi('kpFoll', B.followers_baru); isi('kpA3t', B.a3_tepat); isi('kpA3n', B.a3_total); isi('kpCat', B.catatan);
+    $('kpSimpan').disabled = kunci;
+    $('kpKirim').disabled = kunci || !!B.laporan_dikirim;
+    $('kpKirimInfo').textContent = B.laporan_dikirim ? 'Laporan terkirim ' + tglIndo(tglLokal(B.laporan_dikirim)) + (B.laporan_oleh ? ' oleh ' + B.laporan_oleh : '') : 'Batas kirim: ' + tglIndo(H.batas_lapor);
+
+    // Target
+    var bolehTarget = D.kelola && !kunci;
+    ['kpTR', 'kpTY', 'kpTV', 'kpTF'].forEach(function (id) { $(id).disabled = !bolehTarget; });
+    $('kpTR').value = B.target_reels === undefined ? '' : B.target_reels; $('kpTY').value = B.target_youtube === undefined ? '' : B.target_youtube;
+    $('kpTV').value = B.target_views === undefined ? '' : B.target_views; $('kpTF').value = B.target_followers === null || B.target_followers === undefined ? '' : B.target_followers;
+    $('kpTargetTb').hidden = !bolehTarget;
+    $('kpTargetInfo').textContent = D.kelola ? '' : 'Diatur manager kreatif atau manajemen';
+
+    kpiKonten(ym);
+  }
+
+  function kontenTayang(ym) {
+    return D.konten.filter(function (k) { return k.status === 'tayang' && tglLokal(k.ditayangkan).slice(0, 7) === ym; })
+      .sort(function (a, b) { return String(a.ditayangkan).localeCompare(String(b.ditayangkan)); });
+  }
+  function kpiKonten(ym) {
+    var kunci = kpiKunci(), daftar = kontenTayang(ym);
+    var nReels = daftar.filter(function (k) { return k.jenis === 'reels'; }).length, nYt = daftar.filter(function (k) { return k.jenis === 'youtube'; }).length;
+    $('kpJml').textContent = nReels + ' reels · ' + nYt + ' YouTube · ' + (daftar.length - nReels - nYt) + ' lainnya';
+    $('kpKonten').innerHTML = daftar.length ? '<table class="tabel"><thead><tr><th>Tayang</th><th>Konten</th><th class="r">Views</th><th>Checklist</th><th>Cek manager</th></tr></thead><tbody>' + daftar.map(function (k) {
+      var l = lolosKonten(k), hitung = k.jenis === 'reels' || k.jenis === 'youtube';
+      var st = !hitung ? '<span class="sb">tidak dihitung</span>' : l === null ? '<span class="label w">Belum diisi</span>' : l ? '<span class="label ok">Lolos</span>' : '<span class="label no">Tidak lolos</span>';
+      var cm = D.kelola ? '<select class="isian" data-cm="' + k.id + '" style="width:auto"' + (kunci ? ' disabled' : '') + '><option value="">–</option><option value="lolos"' + (k.cek_manager === 'lolos' ? ' selected' : '') + '>Lolos</option><option value="tidak"' + (k.cek_manager === 'tidak' ? ' selected' : '') + '>Tidak lolos</option></select>'
+        : (k.cek_manager ? '<span class="label ' + (k.cek_manager === 'lolos' ? 'ok' : 'no') + '">' + (k.cek_manager === 'lolos' ? 'Lolos' : 'Tidak lolos') + '</span>' : '<span class="sb">–</span>');
+      return '<tr><td style="white-space:nowrap">' + esc(tglIndo(tglLokal(k.ditayangkan))) + '</td><td><b>' + esc(k.judul) + '</b><small>' + esc(namaJenis(k.jenis)) + (k.link_tayang ? ' · <a href="' + esc(k.link_tayang) + '" target="_blank" rel="noopener">buka postingan</a>' : ' · link belum diisi') + '</small></td>' +
+        '<td class="r"><input class="views-in" type="number" min="0" step="1" inputmode="numeric" data-vw="' + k.id + '" value="' + (k.views === null || k.views === undefined ? '' : k.views) + '"' + (kunci ? ' disabled' : '') + '></td>' +
+        '<td>' + st + (hitung ? ' <button type="button" class="tbl kcl" data-ck="' + k.id + '"' + (kunci ? ' disabled' : '') + '>' + (k.ceklis ? 'Ubah' : 'Isi') + '</button>' : '') + '</td><td>' + cm + '</td></tr>';
+    }).join('') + '</tbody></table>' : '<div class="ksg">Belum ada konten tayang di bulan ini. Konten dihitung setelah disetujui manager (status Tayang).</div>';
+    $('kpKonten').querySelectorAll('[data-vw]').forEach(function (i) { i.onchange = function () { simpanViews(Number(i.getAttribute('data-vw')), i); }; });
+    $('kpKonten').querySelectorAll('[data-ck]').forEach(function (b) { b.onclick = function () { formCeklis(cari(b.getAttribute('data-ck'))); }; });
+    $('kpKonten').querySelectorAll('[data-cm]').forEach(function (s) { s.onchange = function () { ubahKonten(Number(s.getAttribute('data-cm')), { cek_manager: s.value || null }, s, 'Cek manager disimpan.'); }; });
+
+    var rencana = D.konten.filter(function (k) { return k.status !== 'tayang' && (k.jenis === 'reels' || k.jenis === 'youtube') && k.tgl_tayang && k.tgl_tayang.slice(0, 7) === ym; })
+      .sort(function (a, b) { return String(a.tgl_tayang).localeCompare(String(b.tgl_tayang)); });
+    $('kpRencana').innerHTML = rencana.length ? '<table class="tabel"><thead><tr><th>Rencana tayang</th><th>Konten</th><th>Status</th><th>Materi telat</th></tr></thead><tbody>' + rencana.map(function (k) {
+      var mt = D.kelola ? '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-mt="' + k.id + '"' + (k.materi_telat ? ' checked' : '') + (kunci ? ' disabled' : '') + '> Materi telat</label>'
+        : (k.materi_telat ? '<span class="label w">Materi telat</span>' : '<span class="sb">–</span>');
+      return '<tr><td style="white-space:nowrap">' + esc(tglIndo(k.tgl_tayang)) + '</td><td><b>' + esc(k.judul) + '</b><small>' + esc(namaJenis(k.jenis)) + '</small></td><td>' + esc(namaStatus(k.status)) + '</td><td>' + mt + '</td></tr>';
+    }).join('') + '</tbody></table>' : '<div class="ksg">Tidak ada reels atau video YouTube yang tertunda di bulan ini.</div>';
+    $('kpRencana').querySelectorAll('[data-mt]').forEach(function (c) { c.onchange = function () { ubahKonten(Number(c.getAttribute('data-mt')), { materi_telat: c.checked }, c, c.checked ? 'Ditandai materi telat: dikurangi dari target.' : 'Tanda materi telat dihapus.'); }; });
+  }
+
+  // Simpan satu perubahan konten, lalu hitung ulang skor. Kontrol dimatikan selama menyimpan supaya tidak terkirim dua kali.
+  async function ubahKonten(id, row, el, ok) {
+    var k = cari(id); if (!k) return;
+    if (el) el.disabled = true;
+    var r = await sb.from('kreatif_konten').update(row).eq('id', id).select().single();
+    if (el) el.disabled = false;
+    if (r.error) { pesan('Gagal menyimpan: ' + r.error.message, false); kpiKonten($('kpBulan').value); return; }
+    Object.assign(k, r.data); if (ok) pesan(ok, true); kpi();
+  }
+  function simpanViews(id, el) {
+    var v = el.value.trim(), n = v === '' ? null : Math.round(Number(v));
+    if (n !== null && (!isFinite(n) || n < 0)) { pesan('Views harus angka 0 atau lebih.', false); return; }
+    ubahKonten(id, { views: n }, el, null);   // tanpa pesan supaya layar tidak lompat ke atas saat mengisi banyak views
+  }
+
+  function formCeklis(k) {
+    if (!k) return;
+    var c = k.ceklis || {}, el = document.createElement('div'); el.id = 'dlg';
+    el.innerHTML = '<div class="isi" role="dialog" aria-label="Checklist kualitas"><h3>Checklist kualitas</h3><div class="sb">' + esc(k.judul) + ' · ' + esc(namaJenis(k.jenis)) + '</div>' +
+      '<div class="kpi-cek">' + CEKLIS.map(function (t, i) {
+        var n = i + 1, wajib = n === 2 || n === 3;
+        return '<label class="' + (wajib ? 'wajib' : '') + '"><input type="checkbox" data-c="' + n + '"' + (c[String(n)] ? ' checked' : '') + '><span><b>' + n + '.</b> ' + esc(t) + (wajib ? ' <span class="label biru">wajib</span>' : '') + '</span></label>';
+      }).join('') + '</div>' +
+      '<label class="sb">Link postingan<input class="isian" type="url" data-f="link_tayang" placeholder="https://www.instagram.com/reel/..." value="' + esc(k.link_tayang || '') + '"></label>' +
+      '<div class="sb" id="ckHasil"></div><div id="dlgMsg"></div><div class="aksi-bawah"><button type="button" class="tbl" data-a="tutup">Tutup</button><button type="button" class="tbl pri" data-a="simpan">Simpan checklist</button></div></div>';
+    document.body.appendChild(el);
+    function baca() { var o = {}; el.querySelectorAll('[data-c]').forEach(function (i) { o[i.getAttribute('data-c')] = i.checked; }); return o; }
+    function info() { var o = baca(), l = lolosKonten({ ceklis: o }), n = Object.keys(o).filter(function (x) { return o[x]; }).length; el.querySelector('#ckHasil').innerHTML = n + ' dari 8 poin terpenuhi · ' + (l ? '<b style="color:var(--hijau)">Lolos</b>' : '<b style="color:var(--merah)">Tidak lolos</b>'); }
+    el.querySelectorAll('[data-c]').forEach(function (i) { i.onchange = info; }); info();
+    el.addEventListener('click', function (e) { if (e.target === el) el.remove(); });
+    el.querySelector('[data-a="tutup"]').onclick = function () { el.remove(); };
+    el.querySelector('[data-a="simpan"]').onclick = async function () {
+      var b = this, link = el.querySelector('[data-f="link_tayang"]').value.trim();
+      if (link && !/^https:\/\//i.test(link)) { el.querySelector('#dlgMsg').innerHTML = '<div class="msg bad">Link harus diawali https://</div>'; return; }
+      b.disabled = true;
+      var r = await sb.from('kreatif_konten').update({ ceklis: baca(), link_tayang: link || null }).eq('id', k.id).select().single();
+      if (r.error) { el.querySelector('#dlgMsg').innerHTML = '<div class="msg bad">Gagal menyimpan: ' + esc(r.error.message) + '</div>'; b.disabled = false; return; }
+      Object.assign(k, r.data); el.remove(); pesan('Checklist disimpan.', true); kpi();
+    };
+  }
+
+  function bacaAngka(id, bulat) { var v = $(id).value.trim(); if (v === '') return null; var n = Number(v); if (!isFinite(n)) return NaN; return bulat ? Math.round(n) : Math.round(n * 100) / 100; }
+  $('kpSimpan').onclick = async function () {
+    var b = this, row = { b1_persen: bacaAngka('kpB1'), b2_persen: bacaAngka('kpB2'), followers_baru: bacaAngka('kpFoll', true), a3_tepat: bacaAngka('kpA3t', true), a3_total: bacaAngka('kpA3n', true), catatan: $('kpCat').value.trim() || null };
+    if ([row.b1_persen, row.b2_persen, row.followers_baru, row.a3_tepat, row.a3_total].some(function (x) { return x !== null && isNaN(x); })) { pesan('Isian harus berupa angka.', false); return; }
+    if ((row.b1_persen !== null && (row.b1_persen < 0 || row.b1_persen > 100)) || (row.b2_persen !== null && (row.b2_persen < 0 || row.b2_persen > 100))) { pesan('Persentase B1 dan B2 harus 0–100.', false); return; }
+    if (row.a3_tepat !== null && row.a3_total !== null && row.a3_tepat > row.a3_total) { pesan('Permintaan tepat waktu tidak boleh lebih dari total permintaan.', false); return; }
+    if ((row.a3_tepat !== null && row.a3_tepat < 0) || (row.a3_total !== null && row.a3_total < 0)) { pesan('Jumlah permintaan tidak boleh minus.', false); return; }
+    b.disabled = true;
+    var r = await sb.from('kpi_sosmed_bulan').update(row).eq('bulan', $('kpBulan').value + '-01').select().single();
+    b.disabled = false;
+    if (r.error) { pesan('Isian gagal disimpan: ' + r.error.message, false); return; }
+    pesan('Isian bulanan disimpan.', true); kpi();
+  };
+  $('kpKirim').onclick = async function () {
+    var b = this, ym = $('kpBulan').value;
+    if (!confirm('Kirim laporan KPI ' + namaBulan(ym) + '? Pastikan isian bulanan, views, dan checklist sudah lengkap. Waktu kirim dicatat sekali dan tidak bisa diulang.')) return;
+    b.disabled = true;
+    var r = await sb.from('kpi_sosmed_bulan').update({ laporan_dikirim: new Date().toISOString() }).eq('bulan', ym + '-01').select().single();
+    if (r.error) { b.disabled = false; pesan('Laporan gagal dikirim: ' + r.error.message, false); return; }
+    pesan('Laporan KPI ' + namaBulan(ym) + ' terkirim.', true); kpi();
+  };
+  $('kpTarget').onclick = async function () {
+    var b = this, row = { target_reels: bacaAngka('kpTR', true), target_youtube: bacaAngka('kpTY', true), target_views: bacaAngka('kpTV', true), target_followers: bacaAngka('kpTF', true) };
+    if (row.target_reels === null || row.target_youtube === null || row.target_views === null) { pesan('Target reels, YouTube, dan views wajib diisi.', false); return; }
+    if ([row.target_reels, row.target_youtube, row.target_views, row.target_followers].some(function (x) { return x !== null && (isNaN(x) || x < 0); })) { pesan('Target harus angka 0 atau lebih.', false); return; }
+    b.disabled = true;
+    var r = await sb.from('kpi_sosmed_bulan').update(row).eq('bulan', $('kpBulan').value + '-01').select().single();
+    b.disabled = false;
+    if (r.error) { pesan('Target gagal disimpan: ' + r.error.message, false); return; }
+    pesan('Target disimpan.', true); kpi();
+  };
+  async function kpiKunciUbah(kunci, b) {
+    var ym = $('kpBulan').value;
+    if (!confirm(kunci ? 'Kunci laporan KPI ' + namaBulan(ym) + '? Skor dan bonus menjadi final dan isian tidak bisa diubah lagi.' : 'Buka kunci laporan KPI ' + namaBulan(ym) + '? Skor akan dihitung ulang dari data terbaru.')) return;
+    b.disabled = true;
+    var r = await sb.rpc('kpi_sosmed_kunci', { p_bulan: ym + '-01', p_kunci: kunci });
+    if (r.error) { b.disabled = false; pesan((kunci ? 'Gagal mengunci: ' : 'Gagal membuka kunci: ') + r.error.message, false); return; }
+    pesan(kunci ? 'Laporan ' + namaBulan(ym) + ' dikunci. Skor dan bonus sudah final.' : 'Kunci laporan ' + namaBulan(ym) + ' dibuka.', true); kpi();
   }
 
   // ===================== TIM =====================

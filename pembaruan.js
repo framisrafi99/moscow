@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   var NAMA = { gudang: 'Gudang Utama', produksi: 'Staf Produksi', bahanbaku: 'Produksi Bahan Baku', purchasing: 'Purchasing', akunting: 'Accounting',
-    payroll: 'Payroll', mike: 'Kendali Bisnis', toko: 'Form Toko', packing: 'Kantor Packing' };
+    payroll: 'Payroll', mike: 'Kendali Bisnis', toko: 'Form Toko', packing: 'Kantor Packing', kreatif: 'Manager Kreatif' };
   var S = { app: '', peran: '', list: [], baca: 0 };
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function kunci() { return 'pembaruanDibaca:' + S.app; }

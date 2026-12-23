@@ -23,9 +23,11 @@ begin
   loop
     execute format('alter table public.pengguna drop constraint %I', c.conname);
   end loop;
+  -- 23 Des 2026: daftar disamakan dengan database (staf dan konsultan_pajak ikut), supaya menjalankan
+  -- ulang file ini tidak menolak akun peran staf. Tabel sudah terpasang lewat sql/368_kpi_media_sosial.sql.
   alter table public.pengguna add constraint pengguna_peran_check check (peran in (
     'manajemen', 'kendali_bisnis', 'accounting', 'gudang', 'purchasing_shopeepay', 'produksi',
-    'bahan_baku', 'payroll', 'toko', 'kreatif_manager', 'kreatif')) not valid;
+    'bahan_baku', 'payroll', 'toko', 'staf', 'kreatif_manager', 'kreatif', 'konsultan_pajak')) not valid;
 end $$;
 
 -- 2. Siapa boleh membuka dan siapa boleh mengelola.

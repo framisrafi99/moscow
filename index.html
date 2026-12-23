@@ -88,7 +88,7 @@
       ['Purchasing', 'form.html?f=purchasing'], ['Gudang Utama', 'form.html?f=gudang'], ['Kantor Packing', 'kantorpacking.html', 'Pesanan & resi, kemas paket, cek keluar'],
       ['Reseller', 'master.html#jual', 'Order reseller di Master Data › Toko & reseller'],
       ['Staf Produksi', 'form.html?f=produksi'], ['Staf Bahan Baku', 'form.html?f=bahanbaku'],
-      ['#Lainnya'], ['Payroll', 'form.html?f=payroll'], ['Konsultan pajak', 'konsultan.html', 'Halaman yang dilihat konsultan pajak'], ['Absensi', 'absensi.html', 'Halaman absen staf'], ['Form accounting', 'form.html?f=akunting'], ['Stok semua lokasi', 'stok.html'], ['Kendali Bisnis', 'form.html?f=mike', 'Khusus Mike dan Junior']]
+      ['#Lainnya'], ['Payroll', 'form.html?f=payroll'], ['Konsultan pajak', 'konsultan.html', 'Halaman yang dilihat konsultan pajak'], ['Absensi', 'absensi.html', 'Halaman absen staf'], ['Form accounting', 'form.html?f=akunting'], ['Stok semua lokasi', 'stok.html'], ['Manager Kreatif', 'kreatif.html', 'Konten tim kreatif dan KPI media sosial'], ['Kendali Bisnis', 'form.html?f=mike', 'Khusus Mike dan Junior']]
   };
   M.logoPutih(); $('ilus').outerHTML = M.ILUS; $('aksesIk').outerHTML = M.KUNCI_IK;
   // Google menolak masuk dari browser di dalam aplikasi (WhatsApp, Instagram, Facebook, LINE, TikTok di Android/iPhone).
@@ -137,10 +137,14 @@
   async function periksa(sesi) {
     $('tMasuk').hidden = true; M.muat('Memeriksa akses…');
     var tiga = await Promise.all([sb.rpc('peran_saya'), sb.rpc('lingkup_saya').then(function (x) { return x; }, function () { return { data: null }; }),
-      sb.from('pengguna').select('nama').eq('email', sesi.user.email).maybeSingle().then(function (x) { return x; }, function () { return { data: null }; })]), r = tiga[0];
+      sb.from('pengguna').select('nama').eq('email', sesi.user.email).maybeSingle().then(function (x) { return x; }, function () { return { data: null }; }),
+      sb.rpc('sosmed_petugas_saya').then(function (x) { return x; }, function () { return { data: null }; })]), r = tiga[0];
     if (r.error) { layarMasuk('Tidak bisa memeriksa akses: ' + r.error.message); return; }
     var peran = r.data, l = (tiga[1] && tiga[1].data) || null;
     var daftar = TUJUAN[peran];
+    // 23 Des 2026: petugas media sosial (mis. Viory) mendapat KPI Media Sosial tanpa mengganti perannya.
+    if (daftar && tiga[3] && tiga[3].data === true && !daftar.some(function (d) { return d[1] && d[1].indexOf('kreatif.html') === 0; }))
+      daftar = daftar.concat([['KPI Media Sosial', 'kreatif.html#kpi', 'Konten, checklist, dan skor KPI']]);
     if (!daftar) {
       // Staf baru: boleh mengajukan pendaftaran absensi (harus disetujui manajemen).
       M.muat(false); $('akses').hidden = true; $('inapp').hidden = true; $('mStatus').hidden = true;
