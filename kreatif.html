@@ -642,12 +642,17 @@
     if ($('kpKunci')) $('kpKunci').onclick = function () { kpiKunciUbah(true, this); };
     if ($('kpBuka')) $('kpBuka').onclick = function () { kpiKunciUbah(false, this); };
 
-    // Ringkasan
-    $('kpRingkas').innerHTML = '<div class="kp">' +
+    // Ringkasan. Alasan bonus dibatasi: checklist belum diisi, atau konten lolos di bawah 70%.
+    var catBonus = H.baseline ? 'Data awal, bonus mulai Januari 2027'
+      : (H.skor < 50 ? 'Skor di bawah 50'
+      : (!H.n_cek_isi && H.c1_persen !== null ? 'Dibatasi Rp200.000: checklist kualitas belum diisi'
+      : (H.c1_persen !== null && H.c1_persen < 70 ? 'Dibatasi Rp200.000: konten lolos di bawah 70%' : 'Mengikuti rentang skor')));
+    var catW = !H.baseline && H.skor >= 50 && H.c1_persen !== null && H.c1_persen < 70;
+    $('kpRingkas').innerHTML = (H.baseline ? '<div class="msg ok" style="margin-bottom:12px">Bulan ini data awal (baseline) sebelum KPI berlaku. Skor dihitung sebagai pembanding, bonus dan sanksi mulai Januari 2027.</div>' : '') + '<div class="kp">' +
       '<div class="kt"><span class="l">Skor KPI ' + esc(namaBulan(ym)) + '</span><span class="v">' + angka(H.skor) + ' <small style="font-size:14px;color:var(--abu)">/ 100</small></span><span class="k">' + (H.skor >= 85 ? 'Rentang 85–100' : H.skor >= 70 ? 'Rentang 70–84' : H.skor >= 50 ? 'Rentang 50–69' : 'Di bawah 50') + '</span></div>' +
-      '<div class="kt"><span class="l">Bonus skor</span><span class="v">' + rpAng(H.bonus_skor) + '</span><span class="k' + (H.c1_persen !== null && H.c1_persen < 70 ? ' w' : '') + '">' + (H.c1_persen !== null && H.c1_persen < 70 ? 'Dibatasi Rp200.000: konten lolos di bawah 70%' : 'Mengikuti rentang skor') + '</span></div>' +
-      '<div class="kt"><span class="l">Bonus viral</span><span class="v">' + rpAng(H.bonus_viral) + '</span><span class="k">' + (H.viral || 0) + ' reels tembus 100.000 views (maks. 2)</span></div>' +
-      '<div class="kt"><span class="l">Total bonus</span><span class="v">' + rpAng(H.bonus_total) + '</span><span class="k">' + (kunci ? 'Final, dibayar bersama gaji berikutnya' : 'Sementara') + '</span></div></div>';
+      '<div class="kt"><span class="l">Bonus skor</span><span class="v">' + rpAng(H.bonus_skor) + '</span><span class="k' + (catW ? ' w' : '') + '">' + esc(catBonus) + '</span></div>' +
+      '<div class="kt"><span class="l">Bonus viral</span><span class="v">' + rpAng(H.bonus_viral) + '</span><span class="k">' + (H.viral || 0) + ' reels tembus 100.000 views' + (H.baseline ? ' (data awal)' : ' (maks. 2)') + '</span></div>' +
+      '<div class="kt"><span class="l">Total bonus</span><span class="v">' + rpAng(H.bonus_total) + '</span><span class="k">' + (H.baseline ? 'Tidak ada bonus di bulan data awal' : kunci ? 'Final, dibayar bersama gaji berikutnya' : 'Sementara') + '</span></div></div>';
 
     // Rincian
     var ind = H.indikator || [];

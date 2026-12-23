@@ -333,10 +333,16 @@ begin
   -- Konten lolos checklist di bawah 70%: bonus skor paling tinggi Rp200.000.
   if c1p is not null and c1p < 70 then bonus := least(bonus, 200000); end if;
   viral := least(n_viral, 2) * 100000;
+  -- Sebelum Januari 2027 hanya data awal (baseline): skor tetap dihitung, bonus tidak berlaku.
+  if b < date '2027-01-01' then bonus := 0; viral := 0; end if;
 
   return jsonb_build_object(
     'bulan', b, 'dikunci', coalesce(r.dikunci, false), 'skor', skor, 'bonus_skor', bonus, 'bonus_viral', viral, 'bonus_total', bonus + viral,
-    'c1_persen', round(c1p, 1), 'batas_lapor', batas_lapor, 'laporan_dikirim', r.laporan_dikirim,
+    'c1_persen', round(c1p, 1), 'baseline', b < date '2027-01-01',
+    'n_cek_isi', (select count(*) from public.kreatif_konten kk where kk.status = 'tayang' and kk.jenis in ('reels', 'youtube')
+                  and (kk.ditayangkan at time zone 'Asia/Makassar')::date >= b and (kk.ditayangkan at time zone 'Asia/Makassar')::date < akhir
+                  and (kk.ceklis is not null or kk.cek_manager is not null)),
+    'batas_lapor', batas_lapor, 'laporan_dikirim', r.laporan_dikirim,
     'indikator', jsonb_build_array(
       jsonb_build_object('kode', 'A1', 'nama', 'Reels tayang sesuai kalender', 'hasil', n_reels, 'target', greatest(t_reels - batal_reels, 0), 'catatan', case when batal_reels > 0 then batal_reels || ' batal karena materi telat' end, 'capaian', round(a1, 1), 'bobot', 15, 'poin', p[1]),
       jsonb_build_object('kode', 'A2', 'nama', 'Video YouTube tayang', 'hasil', n_yt, 'target', greatest(t_yt - batal_yt, 0), 'capaian', round(a2, 1), 'bobot', 5, 'poin', p[2]),
