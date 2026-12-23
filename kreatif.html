@@ -65,6 +65,10 @@
   .kpi-cek label { display:flex; gap:10px; align-items:flex-start; font-size:14px; line-height:1.4; padding:8px 10px; border:1px solid var(--garis); border-radius:10px; }
   .kpi-cek label.wajib { border-color:var(--biru); }
   .kpi-cek input { margin-top:3px; width:18px; height:18px; flex:0 0 auto; }
+  .ig-baris { display:flex; flex-wrap:wrap; gap:6px 18px; align-items:center; font-size:13.5px; }
+  .ig-token { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; }
+  .ig-token input { flex:1 1 260px; }
+  .views-oto { font-variant-numeric:tabular-nums; }
   .views-in { width:100px; padding:6px 8px; border:1px solid var(--garis); border-radius:8px; font-size:13.5px; text-align:right; }
   @media print { .tak-cetak { display:none !important; } .cd { break-inside:avoid; } }
 </style>
@@ -120,6 +124,7 @@
       <div class="kpl"><h3>Periode KPI</h3><input class="isian" type="month" id="kpBulan" style="width:auto"></div>
       <div class="baris" style="align-items:center"><span id="kpStatus"></span><span id="kpKunciC" style="margin-left:auto"></span></div>
     </div>
+    <div class="cd tak-cetak" id="kpIg"><div class="ksg">Memuat sambungan Instagram…</div></div>
     <div id="kpRingkas"></div>
     <div class="cd"><div class="kpl"><h3>Rincian skor</h3><span class="sb">Poin = capaian x bobot. Skor 85+ Rp500.000 · 70–84 Rp350.000 · 50–69 Rp200.000</span></div><div class="gulir" id="kpTabel"><div class="ksg">Memuat…</div></div></div>
     <div class="cd">
@@ -222,7 +227,7 @@
       try { var rp = await sb.rpc('sosmed_petugas_saya'); pet = !rp.error && rp.data === true; } catch (e) { }
       var tim = ['manajemen', 'kreatif_manager', 'kreatif'].indexOf(ctx.peran) !== -1;
       if (!tim && !pet) return 'Akun ' + ctx.email + ' tidak punya akses ke Manager Kreatif.';
-      D.kelola = ctx.peran === 'manajemen' || ctx.peran === 'kreatif_manager'; D.petugas = pet; D.email = String(ctx.email || '').toLowerCase();
+      D.kelola = ctx.peran === 'manajemen' || ctx.peran === 'kreatif_manager'; D.manajemen = ctx.peran === 'manajemen'; D.petugas = pet; D.email = String(ctx.email || '').toLowerCase();
       // Target dan Tim hanya untuk manager; KPI Media Sosial untuk manager dan petugas media sosial.
       if (!D.kelola) OPSI.menu = OPSI.menu.filter(function (m) { return m.k !== 'target' && m.k !== 'tim'; });
       if (!D.kelola && !D.petugas) OPSI.menu = OPSI.menu.filter(function (m) { return m.k !== 'kpi'; });
@@ -624,13 +629,61 @@
     if (!$('kpBulan').value) $('kpBulan').value = bulanIni();
     var ym = $('kpBulan').value, bulan = ym + '-01';
     $('kpTabel').innerHTML = '<div class="ksg">Memuat…</div>';
+    var igJ = kpiIg();
     var s = await sb.rpc('kpi_sosmed_siapkan', { p_bulan: bulan });
     if (s.error) { $('kpTabel').innerHTML = '<div class="msg bad">KPI gagal dimuat: ' + esc(s.error.message) + (/does not exist|schema cache/i.test(s.error.message) ? '. Jalankan sql/368_kpi_media_sosial.sql di Supabase.' : '') + '</div>'; return; }
     var h = await Promise.all([sb.rpc('kpi_sosmed_hitung', { p_bulan: bulan }), sb.from('kpi_sosmed_bulan').select('*').eq('bulan', bulan).maybeSingle()]);
     if (h[0].error || h[1].error) { $('kpTabel').innerHTML = '<div class="msg bad">KPI gagal dimuat: ' + esc((h[0].error || h[1].error).message) + '</div>'; return; }
     if ($('kpBulan').value !== ym) return;   // bulan sudah diganti saat menunggu
     K.hasil = h[0].data; K.baris = h[1].data;
+    await igJ;
     kpiTampil(ym);
+  }
+
+  // ----- Sambungan Instagram: views dan followers otomatis (sql/369, Edge Function ig-tarik) -----
+  var IG = null;
+  function jamLokal(t) { return t ? new Date(t).toLocaleString('id-ID', { timeZone: TZ, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–'; }
+  async function kpiIg() {
+    var r = await sb.rpc('ig_status');
+    if (r.error) { $('kpIg').innerHTML = '<div class="msg bad">Status Instagram gagal dimuat: ' + esc(r.error.message) + (/does not exist|schema cache/i.test(r.error.message) ? '. Jalankan sql/369_instagram_otomatis.sql.' : '') + '</div>'; return; }
+    IG = r.data || {};
+    var h = '<div class="kpl"><h3>Sambungan Instagram</h3>' + (IG.terhubung ? (IG.gagal ? '<span class="label no">Gagal</span>' : '<span class="label ok">Tersambung</span>') : '<span class="label abu">Belum tersambung</span>') + '</div>';
+    if (IG.terhubung) {
+      var sisa = IG.berlaku_sampai ? Math.round((new Date(IG.berlaku_sampai) - Date.now()) / 864e5) : null;
+      h += '<div class="ig-baris">' + (IG.username ? '<span><b>@' + esc(IG.username) + '</b></span>' : '') +
+        (IG.followers !== null && IG.followers !== undefined ? '<span>Followers <b>' + angka(IG.followers) + '</b></span>' : '') +
+        '<span class="sb">Diambil ' + esc(jamLokal(IG.terakhir_tarik)) + ' · otomatis tiap 6 jam</span>' +
+        (sisa !== null && sisa <= 10 ? '<span class="label w">Token habis ' + sisa + ' hari lagi</span>' : '') + '</div>' +
+        '<p class="sb">' + esc(IG.hasil || '') + '. Views reels yang link-nya sudah diisi dan followers baru terisi sendiri, tidak perlu diketik.</p>' +
+        (IG.gagal ? '<div class="msg bad">Pengambilan terakhir gagal. ' + (D.manajemen ? 'Bila token kedaluwarsa, buat token baru lalu simpan di bawah.' : 'Kabari manajemen Moscow Supplies.') + '</div>' : '') +
+        (IG.belum_tercatat ? '<div class="msg w" style="margin-top:8px">' + IG.belum_tercatat + ' reels di Instagram (60 hari terakhir) belum tercatat di aplikasi. Isi link postingannya di konten yang sesuai.</div>' : '') +
+        (D.kelola ? '<div class="baris" style="margin-top:10px"><button type="button" class="tbl" id="igTarik">Ambil sekarang</button>' + (D.manajemen ? '<button type="button" class="tbl" id="igGanti">Ganti token</button>' : '') + '</div>' : '');
+    } else {
+      h += '<p class="sb">Views dan followers masih diisi manual. Setelah tersambung, keduanya diambil otomatis dari Instagram @moscowpaint.</p>' +
+        (D.manajemen ? '' : '<p class="sb">Penyambungan dilakukan manajemen Moscow Supplies.</p>');
+    }
+    if (D.manajemen) h += '<div class="ig-token" id="igForm"' + (IG.terhubung ? ' hidden' : '') + '><input class="isian" type="password" autocomplete="off" id="igToken" placeholder="Tempel token akses Instagram"><button type="button" class="tbl pri" id="igSimpan">Simpan token</button>' +
+      '<span class="sb" style="flex-basis:100%">Token hanya disimpan di server dan tidak bisa dilihat lagi dari aplikasi. Jangan kirim token lewat chat.</span></div>';
+    $('kpIg').innerHTML = h;
+    if ($('igGanti')) $('igGanti').onclick = function () { $('igForm').hidden = !$('igForm').hidden; };
+    if ($('igSimpan')) $('igSimpan').onclick = async function () {
+      var b = this, t = $('igToken').value.trim();
+      if (t.length < 40) { pesan('Token terlalu pendek. Salin ulang dari halaman Meta for Developers.', false); return; }
+      b.disabled = true;
+      var x = await sb.rpc('ig_simpan_token', { p_token: t });
+      b.disabled = false;
+      if (x.error) { pesan('Token gagal disimpan: ' + x.error.message, false); return; }
+      $('igToken').value = '';
+      pesan('Token disimpan. Data Instagram sedang diambil, muat ulang dalam 1 menit.', true);
+      setTimeout(function () { kpiIg(); }, 15000);
+    };
+    if ($('igTarik')) $('igTarik').onclick = async function () {
+      var b = this; b.disabled = true;
+      var x = await sb.rpc('ig_tarik_sekarang');
+      if (x.error) { b.disabled = false; pesan('Gagal: ' + x.error.message, false); return; }
+      pesan((x.data && x.data.pesan) || 'Sedang mengambil data.', true);
+      setTimeout(function () { kpi(); }, 20000);
+    };
   }
 
   function kpiTampil(ym) {
@@ -667,6 +720,7 @@
     // Isian bulanan
     function isi(id, v) { $(id).value = v === null || v === undefined ? '' : v; $(id).disabled = kunci; }
     isi('kpB1', B.b1_persen); isi('kpB2', B.b2_persen); isi('kpFoll', B.followers_baru); isi('kpA3t', B.a3_tepat); isi('kpA3n', B.a3_total); isi('kpCat', B.catatan);
+    if (IG && IG.terhubung) { $('kpFoll').disabled = true; $('kpFoll').title = 'Diisi otomatis dari Instagram'; } else $('kpFoll').title = '';
     $('kpSimpan').disabled = kunci;
     $('kpKirim').disabled = kunci || !!B.laporan_dikirim;
     $('kpKirimInfo').textContent = B.laporan_dikirim ? 'Laporan terkirim ' + tglIndo(tglLokal(B.laporan_dikirim)) + (B.laporan_oleh ? ' oleh ' + B.laporan_oleh : '') : 'Batas kirim: ' + tglIndo(H.batas_lapor);
@@ -696,7 +750,8 @@
       var cm = D.kelola ? '<select class="isian" data-cm="' + k.id + '" style="width:auto"' + (kunci ? ' disabled' : '') + '><option value="">–</option><option value="lolos"' + (k.cek_manager === 'lolos' ? ' selected' : '') + '>Lolos</option><option value="tidak"' + (k.cek_manager === 'tidak' ? ' selected' : '') + '>Tidak lolos</option></select>'
         : (k.cek_manager ? '<span class="label ' + (k.cek_manager === 'lolos' ? 'ok' : 'no') + '">' + (k.cek_manager === 'lolos' ? 'Lolos' : 'Tidak lolos') + '</span>' : '<span class="sb">–</span>');
       return '<tr><td style="white-space:nowrap">' + esc(tglIndo(tglLokal(k.ditayangkan))) + '</td><td><b>' + esc(k.judul) + '</b><small>' + esc(namaJenis(k.jenis)) + (k.link_tayang ? ' · <a href="' + esc(k.link_tayang) + '" target="_blank" rel="noopener">buka postingan</a>' : ' · link belum diisi') + '</small></td>' +
-        '<td class="r"><input class="views-in" type="number" min="0" step="1" inputmode="numeric" data-vw="' + k.id + '" value="' + (k.views === null || k.views === undefined ? '' : k.views) + '"' + (kunci ? ' disabled' : '') + '></td>' +
+        '<td class="r">' + (k.ig_media_id ? '<span class="views-oto">' + (k.views === null || k.views === undefined ? '–' : angka(k.views)) + '</span><small>otomatis</small>'
+          : '<input class="views-in" type="number" min="0" step="1" inputmode="numeric" data-vw="' + k.id + '" value="' + (k.views === null || k.views === undefined ? '' : k.views) + '"' + (kunci ? ' disabled' : '') + '>') + '</td>' +
         '<td>' + st + (hitung ? ' <button type="button" class="tbl kcl" data-ck="' + k.id + '"' + (kunci ? ' disabled' : '') + '>' + (k.ceklis ? 'Ubah' : 'Isi') + '</button>' : '') + '</td><td>' + cm + '</td></tr>';
     }).join('') + '</tbody></table>' : '<div class="ksg">Belum ada konten tayang di bulan ini. Konten dihitung setelah disetujui manager (status Tayang).</div>';
     $('kpKonten').querySelectorAll('[data-vw]').forEach(function (i) { i.onchange = function () { simpanViews(Number(i.getAttribute('data-vw')), i); }; });
