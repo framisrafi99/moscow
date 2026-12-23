@@ -1,4 +1,4 @@
--- 350 (24 Des 2026): pesan Penjaga sistem di grup Telegram hanya saat ada masalah, ditambah satu laporan harian.
+-- 365 (24 Des 2026): pesan Penjaga sistem di grup Telegram hanya saat ada masalah, ditambah satu laporan harian.
 -- Permintaan Iqbal: "kalau aman dan berjalan normal cukup laporan sehari sekali", supaya pesan yang masuk jelas artinya:
 --   * pesan masalah (langsung): status 'mendesak' kapan saja; 'diperbaiki' / 'perlu_keputusan' pada jam 08.00–22.59 WITA.
 --   * laporan harian 08.35 WITA: "sistem sehat" bila 24 jam terakhir normal, atau rangkuman yang diperbaiki / masih perlu keputusan
