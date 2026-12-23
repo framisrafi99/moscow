@@ -201,9 +201,9 @@ create trigger kreatif_konten_kpi before insert or update on public.kreatif_kont
 -- 4. Target dan isian bulanan ---------------------------------------------------------
 create table if not exists public.kpi_sosmed_bulan (
   bulan date primary key check (extract(day from bulan) = 1),
-  target_reels int not null default 30 check (target_reels >= 0),
+  target_reels int not null default 35 check (target_reels >= 0),
   target_youtube int not null default 4 check (target_youtube >= 0),
-  target_views int not null default 3600 check (target_views >= 0),
+  target_views int not null default 4500 check (target_views >= 0),
   target_followers int check (target_followers is null or target_followers >= 0),
   b1_persen numeric(5, 2) check (b1_persen is null or b1_persen between 0 and 100),
   b2_persen numeric(5, 2) check (b2_persen is null or b2_persen between 0 and 100),
@@ -256,20 +256,21 @@ drop trigger if exists kpi_sosmed_bulan_jaga on public.kpi_sosmed_bulan;
 create trigger kpi_sosmed_bulan_jaga before insert or update on public.kpi_sosmed_bulan
   for each row execute function public.kpi_sosmed_bulan_jaga();
 
--- Baris bulan dibuat otomatis dengan target bertahap (Jan 2027: 30 reels, Feb: 35, Mar dst.: 40
--- bila konten lolos checklist bulan sebelumnya minimal 90%, kalau tidak tetap 35).
+-- Baris bulan dibuat otomatis dengan target bertahap (23 Des 2026, dinaikkan atas permintaan Iqbal):
+-- Jan 2027: 35 reels / 4.500 views, Feb: 38 / 4.700, Mar dst.: 40 / 5.000 bila konten lolos checklist
+-- bulan sebelumnya minimal 90%, kalau tidak 38. Bulan sebelum Jan 2027 = data awal tanpa bonus.
 create or replace function public.kpi_sosmed_siapkan(p_bulan date) returns void
 language plpgsql security definer set search_path = public as $$
 declare b date := date_trunc('month', p_bulan)::date; tr int; tv int; c1 numeric;
 begin
   if not public.kreatif_boleh() then raise exception 'Tidak punya akses.'; end if;
   if exists (select 1 from public.kpi_sosmed_bulan where bulan = b) then return; end if;
-  if b <= date '2027-01-01' then tr := 30; tv := 3600;
-  elsif b = date '2027-02-01' then tr := 35; tv := 4000;
+  if b <= date '2027-01-01' then tr := 35; tv := 4500;
+  elsif b = date '2027-02-01' then tr := 38; tv := 4700;
   else
-    tv := 4000;
+    tv := 5000;
     c1 := ((public.kpi_sosmed_hitung((b - interval '1 month')::date)) -> 'c1_persen')::numeric;
-    tr := case when coalesce(c1, 0) >= 90 then 40 else 35 end;
+    tr := case when coalesce(c1, 0) >= 90 then 40 else 38 end;
   end if;
   perform set_config('moscow.kpi_kunci', '1', true);
   insert into public.kpi_sosmed_bulan (bulan, target_reels, target_views) values (b, tr, tv) on conflict (bulan) do nothing;
@@ -291,9 +292,9 @@ begin
   if not public.kreatif_boleh() then raise exception 'Tidak punya akses.'; end if;
   select * into r from public.kpi_sosmed_bulan where bulan = b;
   if found and r.dikunci and r.hasil is not null then return r.hasil; end if;
-  t_reels := coalesce(r.target_reels, case when b <= date '2027-01-01' then 30 when b = date '2027-02-01' then 35 else 40 end);
+  t_reels := coalesce(r.target_reels, case when b <= date '2027-01-01' then 35 when b = date '2027-02-01' then 38 else 40 end);
   t_yt := coalesce(r.target_youtube, 4);
-  t_views := coalesce(r.target_views, case when b <= date '2027-01-01' then 3600 else 4000 end);
+  t_views := coalesce(r.target_views, case when b <= date '2027-01-01' then 4500 when b = date '2027-02-01' then 4700 else 5000 end);
   t_foll := r.target_followers;
 
   with k as (
