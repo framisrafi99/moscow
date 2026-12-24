@@ -306,6 +306,18 @@
     var pertama = O.menu.filter(function (x) { return !x.grup && !x.href; })[0].k;
     buka(O.menu.some(function (x) { return x.k === awal; }) ? awal : pertama, true);
     if (O.siap) O.siap(ctx);
+    kotakMasuk(ctx);
+  }
+
+  // 25 Des 2026: kotak masuk per bagian (ikon lonceng + pita pesan baru) di semua aplikasi. Isinya: kotakmasuk.js, sql/387.
+  function kotakMasuk(ctx) {
+    try {
+      if (window.KotakMasuk) { window.KotakMasuk.pasang(ctx); return; }
+      if (document.getElementById('kmJs')) return;
+      var s = document.createElement('script'); s.id = 'kmJs'; s.src = 'kotakmasuk.js?v=1';
+      s.onload = function () { if (window.KotakMasuk) window.KotakMasuk.pasang(ctx); };
+      document.head.appendChild(s);
+    } catch (x) { }
   }
 
   window.Moscow = {
