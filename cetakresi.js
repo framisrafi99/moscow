@@ -3,10 +3,12 @@
    Pesanan yang sudah punya resi -> pilih -> file resi diambil langsung dari marketplace (Edge Function resi-cetak) -> digabung jadi satu PDF -> cetak.
    Atur pengiriman: Shopee lewat Edge Function shopee-kirim (sql/353), Tokopedia & Lazada lewat kirim-atur (sql/354). Yang belum dibuka diatur di Master Online.
    Paket instan / same-day (diambil ojek online) selalu dipisah di kotak sendiri, tidak ikut daftar dan tidak ikut tercetak bersama resi biasa.
+   Shopee Kilat (24 Des 2026): paket reservasi Pengiriman Kilat, dikirim ke gudang Shopee sebelum ada pembeli; data kp_kilat, file dari Edge Function kilat-cetak.
+   Cetak ulang dari scan (24 Des 2026): scan resi -> pesanannya muncul -> tekan cetak (rpc kp_cetak_cari).
    File resi tidak disimpan; hanya nomor pesanan yang dicatat sudah dicetak (kp_cetak, sql/352).
    ===================================================================== */
 (function () {
-  var TOKO = ['shopee', 'tiktok', 'lazada'], NP = { shopee: 'Shopee', tiktok: 'Tokopedia', lazada: 'Lazada' }, MAKS = 100, POTONG = 10;
+  var TOKO = ['shopee', 'kilat', 'tiktok', 'lazada'], NP = { shopee: 'Shopee', kilat: 'Shopee Kilat', tiktok: 'Tokopedia', lazada: 'Lazada' }, MAKS = 100, POTONG = 10;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n) { return Math.round(Number(n) || 0).toLocaleString('id-ID'); }
   function $(i) { return document.getElementById(i); }
@@ -44,7 +46,7 @@
   // ---------- Daftar barang ----------
   // 24 Des 2026: file resi Tokopedia & Lazada hanya label, tanpa isi pesanan. Daftar barangnya dibuat di sini dari data pesanan (kode, varian, jumlah; tanpa data pembeli).
   function pakaiDaftar() { try { return localStorage.getItem('crDaftar') !== 'tidak'; } catch (e) { return true; } }
-  function perluDaftar(p) { return p !== 'shopee' && pakaiDaftar(); }
+  function perluDaftar(p) { return p !== 'shopee' && p !== 'kilat' && pakaiDaftar(); }   // label Shopee sudah memuat isi pesanan
   function huruf(t) { return String(t == null ? '' : t).replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/[^\x20-\x7E\xA1-\xFF]/g, ' ').replace(/\s+/g, ' ').trim(); }
   // Nama barang memakai nama kita (kode -> nama), bukan judul marketplace yang panjang. Varian marketplace ditambahkan hanya kalau isinya belum terwakili; "Default" dibuang.
   async function muatNama(sb) {
@@ -135,7 +137,7 @@
         // Resi yang gagal dicoba lagi otomatis (paling banyak 4 kali): marketplace kadang menolak sesaat atau filenya belum siap.
         for (var u = 0; u < 4 && minta.length; u++) {
           if (u) await new Promise(function (x) { setTimeout(x, 1500 * u); });
-          try { r = await sb.functions.invoke('resi-cetak', { body: { platform: p, no: minta } }); } catch (e) { r = { error: e }; }
+          try { r = await sb.functions.invoke(p === 'kilat' ? 'kilat-cetak' : 'resi-cetak', { body: { platform: p, no: minta } }); } catch (e) { r = { error: e }; }
           if (r.error || !r.data || !r.data.ok) { galat = (r.data && r.data.pesan) || 'Internet terputus.'; sisa = minta.map(function (n) { return { no: n, alasan: galat }; }); continue; }
           r.data.file.forEach(function (f) { var k = kn(p, f.no[0]); (file[k] = file[k] || []).push(f); });
           var tetap = function (x) { return /dibatalkan|belum punya resi|tidak ditemukan/.test(x.alasan) || !!file[kn(p, x.no)]; };
@@ -196,6 +198,27 @@
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="tbl pri" id="crSelesai" style="background:#1c7a41;border-color:#1c7a41">Sudah keluar semua</button><button type="button" class="tbl" id="crLagi">Buka jendela cetak lagi</button><a class="tbl" href="' + h.url + '" target="_blank" rel="noopener" style="text-decoration:none">Buka file PDF</a><button type="button" class="tbl" id="crBatal">Batal</button></div>' +
       (h.tanpa ? '<p style="margin:12px 0 0;color:var(--merah)"><b>' + fmt(h.tanpa) + ' daftar barang gagal dibuat.</b> Resinya tetap tercetak; lihat isinya di menu Kemas paket.</p>' : '') +
       (h.gagal.length ? '<p style="margin:12px 0 0;color:var(--merah)"><b>' + fmt(h.gagal.length) + ' resi gagal diambil</b> dan tetap ada di tab Siap cetak:</p><ul style="margin:4px 0 0;padding-left:18px">' + h.gagal.slice(0, 10).map(function (g) { return '<li>' + esc(g.no) + ': ' + esc(g.alasan) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+  }
+  // ---------- Cetak ulang dari scan ----------
+  async function cariUlang(kode) {
+    kode = String(kode || '').trim(); if (!kode || A.cariJalan) return; A.cariJalan = true; A.ulang = null; A.kode = kode; gambar();
+    var r = await rpc('kp_cetak_cari', { p_kode: kode }); A.cariJalan = false; A.kode = ''; if ($('crKode')) $('crKode').value = '';
+    if (r.error) A.ulang = { galat: 'Pencarian gagal: ' + r.error.message }; else if (!r.data.ok) A.ulang = { galat: r.data.pesan }; else A.ulang = { kode: r.data.kode, persis: r.data.persis, L: r.data.hasil };
+    gambar(); fokusCari();
+  }
+  function fokusCari() { var i = $('crKode'); if (i && !i.disabled) try { i.focus({ preventScroll: true }); } catch (e) { } }
+  // Satu resi bisa memuat beberapa pesanan (digabung marketplace): dicetak sekaligus, sekali tekan.
+  function grupUlang() { var G = [], I = {}; ((A.ulang && A.ulang.L) || []).forEach(function (x) { var k = x.p + '|' + (x.resi || x.no); if (!I[k]) { I[k] = []; G.push(I[k]); } I[k].push(x); }); return G; }
+  function kotakUlang(mati) {
+    var U = A.ulang, h = '<div class="cd"><div class="kpl"><h3>Cetak ulang resi</h3><span class="sb">resi rusak: scan barcodenya · resi hilang: ketik 5 huruf/angka terakhir nomor resi atau pesanan</span></div><div style="display:flex;gap:8px;flex-wrap:wrap"><input class="isian" id="crKode" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Scan atau ketik nomor resi" placeholder="Scan resi di sini" value="' + esc(A.kode || '') + '" style="flex:1 1 240px;margin:0"' + (A.cariJalan ? ' disabled' : '') + mati + '><button type="button" class="tbl" id="crCari"' + (A.cariJalan ? ' disabled' : '') + mati + '>' + (A.cariJalan ? 'Mencari…' : 'Cari') + '</button></div>';
+    if (U && U.galat) h += '<div class="msg bad" style="margin:10px 0 0">' + esc(U.galat) + '</div>';
+    else if (U && !U.L.length) h += '<div class="msg bad" style="margin:10px 0 0"><b>' + esc(U.kode) + '</b> tidak ditemukan. Kalau resinya baru dibuat, tekan "Ambil resi terbaru" lalu scan lagi.</div>';
+    else if (U) h += (U.persis ? '' : '<p style="margin:10px 0 0">Cocokkan dulu isi dan nomornya sebelum mencetak.</p>') + '<table class="tabel" style="margin-top:8px"><tbody>' + grupUlang().map(function (g, i) {
+      var x = g[0], batal = g.every(function (y) { return y.tahap === 'batal'; });
+      return '<tr><td>' + KpSisa.titik(x.p) + '<b>' + esc(NP[x.p]) + '</b>' + (x.ins ? ' <b style="color:#b45309">' + esc(KpSisa.namaIns(x)) + '</b>' : '') + '<b style="display:block;font-size:16px">' + esc(g.map(isiBarang).join(', ')) + '</b><small style="display:block;color:var(--abu)">' + (x.resi ? 'resi ' + esc(x.resi) + ' · ' : '') + (x.p === 'kilat' ? 'reservasi ' : 'pesanan ') + esc(g.map(function (y) { return y.no; }).join(', ')) + (x.cetak ? ' · terakhir dicetak ' + wita(x.cetak) + (x.coleh ? ' ' + esc(x.coleh) : '') : '') + '</small>' +
+        (x.tahap === 'jalan' ? '<small style="display:block;color:#b45309;font-weight:700">Paket ini sudah tercatat diambil kurir. Pastikan paketnya memang masih di sini.</small>' : '') + '</td><td class="r" style="vertical-align:middle">' +
+        (batal ? '<b style="color:var(--merah)">DIBATALKAN, jangan dikirim</b>' : !x.resi ? '<b>Belum punya resi</b>' : bisa(x.p) ? '<button type="button" class="tbl pri" data-cr-ulang="' + i + '"' + mati + '>Cetak ulang</button>' : '<b>Cetak lewat Master Online</b>') + '</td></tr>'; }).join('') + '</tbody></table>';
+    return h + '</div>';
   }
   // ---------- Minta pickup Shopee ----------
   function hariTgl(t) { var d = new Date((Number(t) + 8 * 3600) * 1000); return ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][d.getUTCDay()] + ' ' + d.getUTCDate() + '/' + (d.getUTCMonth() + 1); }
@@ -266,10 +289,11 @@
     if (!A.d || !A.c) { A.el.innerHTML = A.galat ? '<div class="msg bad">Data gagal dimuat: ' + esc(A.galat) + '</div>' : '<div class="ksg">Memuat resi…</div>'; return; }
     // Belum ada resi tapi ada pesanan yang belum diatur: langsung buka tab itu supaya layar tidak terlihat kosong.
     if (!A.tabPilih && A.tab === 'belum' && !daftar(A.toko, 'belum').length && belumDiatur(A.toko).length) A.tab = 'atur';
+    var ki = $('crKode'), kf = ki && document.activeElement === ki; if (ki && !A.cariJalan) A.kode = ki.value;
     var gl = A.el.querySelector('[data-cr-gulir]'), gs = gl ? gl.scrollTop : 0;
     var L = isiTab(), n = L.filter(terpilih).length, bd = belumDiatur(A.toko).length, bdLain = TOKO.reduce(function (a, p) { return a + (bisaAtur(p) ? 0 : belumDiatur(p).length); }, 0), kunci = !!(A.jalan || A.hasil || A.atur), ak = 'background:var(--navy,#172434);color:#fff;border-color:var(--navy,#172434)', mati = kunci ? ' disabled' : '';
     var h = (A.galat ? '<div class="msg bad">Sebagian data gagal dimuat, jadi angka di bawah bisa kurang. Tekan "Ambil resi terbaru". (' + esc(A.galat) + ')</div>' : '') + (A.pesan ? '<div class="msg ' + (A.pesan.buruk ? 'bad' : 'ok') + '">' + esc(A.pesan.t) + '</div>' : '') +
-      (A.jalan ? '<div class="msg tunggu"><b id="crJalan" role="status">' + esc(teksJalan()) + '</b></div>' : '') + kotakHasil() + kotakAtur() + kotakInstan(mati) +
+      (A.jalan ? '<div class="msg tunggu"><b id="crJalan" role="status">' + esc(teksJalan()) + '</b></div>' : '') + kotakHasil() + kotakAtur() + kotakUlang(mati) + kotakInstan(mati) +
       '<div class="kp" style="margin:0 0 12px" role="group" aria-label="Pilih toko">' + TOKO.map(function (p) {
         var on = A.toko === p; return '<button type="button" class="kt" data-cr-toko="' + p + '" aria-pressed="' + on + '"' + mati + ' style="font:inherit;text-align:left;cursor:pointer' + (on ? ';border-color:var(--navy,#172434);box-shadow:inset 0 0 0 1px var(--navy,#172434)' : '') + '"><span class="l">' + KpSisa.titik(p) + NP[p] + '</span><span class="v angka">' + fmt(daftar(p, 'belum').length) + '</span><span class="k">' + (bisa(p) ? 'siap cetak' : 'cetak lewat Master Online dulu') + (belumDiatur(p).length ? ' · ' + fmt(belumDiatur(p).length) + ' pesanan baru' : '') + '</span></button>';
       }).join('') + '</div>' +
@@ -281,7 +305,7 @@
       var baca = A.tab === 'atur' && !bisaAtur(A.toko);   // pengiriman toko ini belum dibuka dari aplikasi: hanya daftar
       h += baca ? '<div class="msg tunggu">Atur pengiriman pesanan ini di Master Online. Setelah itu resinya pindah sendiri ke tab 2. Siap cetak.</div>' : '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">' + (A.jalan ? '' :
         (A.tab === 'atur' ? '<button type="button" class="tbl pri" id="crAtur"' + (n && !kunci ? '' : ' disabled') + '>' + teksAtur(n) + '</button>' : bisa(A.toko) ? '<button type="button" class="tbl pri" id="crCetak"' + (n && !kunci ? '' : ' disabled') + '>' + (A.tab === 'sudah' ? 'Cetak ulang ' : 'Cetak ') + fmt(Math.min(n, MAKS)) + ' resi</button>' : '') +
-        (A.tab === 'belum' ? '<button type="button" class="tbl" id="crTandai"' + (n && !kunci ? '' : ' disabled') + '>Tandai sudah dicetak</button>' : '') + (A.tab === 'sudah' ? '<button type="button" class="tbl" id="crDaftarSaja"' + (n && !kunci ? '' : ' disabled') + '>Cetak daftar barang saja</button>' : '') + (A.tab !== 'atur' && A.toko !== 'shopee' ? '<label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="crPakai"' + (pakaiDaftar() ? ' checked' : '') + mati + '> Sertakan daftar barang</label>' : '') + '<label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="crSemua"' + (n === L.length ? ' checked' : '') + mati + '> Pilih semua</label>' + (A.tab !== 'atur' && n > MAKS ? '<span class="sb">paling banyak ' + MAKS + ' sekali cetak</span>' : '') + (A.tab === 'atur' && mode(A.toko) === 'uji' ? '<span class="sb">Uji coba: hanya 1 pesanan sekali atur, dan hanya akun manajemen.</span>' : '')) + '</div>';
+        (A.tab === 'belum' ? '<button type="button" class="tbl" id="crTandai"' + (n && !kunci ? '' : ' disabled') + '>Tandai sudah dicetak</button>' : '') + (A.tab === 'sudah' ? '<button type="button" class="tbl" id="crDaftarSaja"' + (n && !kunci ? '' : ' disabled') + '>Cetak daftar barang saja</button>' : '') + (A.tab !== 'atur' && A.toko !== 'shopee' && A.toko !== 'kilat' ? '<label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="crPakai"' + (pakaiDaftar() ? ' checked' : '') + mati + '> Sertakan daftar barang</label>' : '') + '<label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="crSemua"' + (n === L.length ? ' checked' : '') + mati + '> Pilih semua</label>' + (A.tab !== 'atur' && n > MAKS ? '<span class="sb">paling banyak ' + MAKS + ' sekali cetak</span>' : '') + (A.tab === 'atur' && mode(A.toko) === 'uji' ? '<span class="sb">Sementara 1 pesanan sekali atur.</span>' : '')) + '</div>';
       h += '<div data-cr-gulir style="max-height:560px;overflow:auto"><table class="tabel"><tbody>' + L.map(function (x) {
           var c = cetakan(x), k = esc(x.p + '|' + x.no);
           return '<tr>' + (baca ? '' : '<td style="width:34px;vertical-align:top"><input type="checkbox" data-cr-p="' + k + '"' + (terpilih(x) ? ' checked' : '') + mati + ' aria-label="Pilih ' + esc(x.resi || x.no) + '"></td>') + '<td><b>' + esc(isiBarang(x)) + '</b><small style="display:block;color:var(--abu)">' + (x.resi ? 'resi ' + esc(x.resi) + ' · ' + wita(x.w) : 'pesanan ' + esc(x.no) + ' · masuk ' + wita(x.w) + (x.eks ? ' · ' + esc(x.eks) : '') + (x.batas ? ' · kirim sebelum ' + wita(x.batas) : '')) + (x.lewat ? ' · <b style="color:var(--merah)">dari hari sebelumnya</b>' : '') + (c ? ' · ' + (c.kali ? 'dicetak ' + (c.kali > 1 ? fmt(c.kali) + ' kali, terakhir ' : '') : 'ditandai ') + wita(c.w) + (c.oleh ? ' ' + esc(c.oleh) : '') : '') + '</small></td></tr>';
@@ -289,6 +313,10 @@
     }
     A.el.innerHTML = h + '</div>';
     gl = A.el.querySelector('[data-cr-gulir]'); if (gl) gl.scrollTop = gs;
+    if (kf) fokusCari();
+    if ($('crKode')) $('crKode').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); cariUlang(this.value); } };
+    if ($('crCari')) $('crCari').onclick = function () { cariUlang($('crKode').value); };
+    A.el.querySelectorAll('[data-cr-ulang]').forEach(function (b) { b.onclick = function () { var g = grupUlang()[+b.getAttribute('data-cr-ulang')]; if (g) { A.ulang = null; siapkan(g); } }; });
     if ($('crAtur')) $('crAtur').onclick = function () { mulaiAtur(L.filter(terpilih)); };
     if ($('crAturYa')) $('crAturYa').onclick = function () { this.disabled = true; jalankanAtur(); };
     if ($('crAturBatal')) $('crAturBatal').onclick = function () { A.atur = null; gambar(); };

@@ -7,7 +7,7 @@
    Data: rpc kp_isi_buka, kp_isi_selesai, kp_isi_catat_salah, kp_isi_hari (sql/349), kp_isi_ulang (sql/358), barang_barcode_daftar (sql/338).
    ===================================================================== */
 (function () {
-  var NP = { tiktok: 'Tokopedia', shopee: 'Shopee', lazada: 'Lazada' };
+  var NP = { tiktok: 'Tokopedia', shopee: 'Shopee', kilat: 'Shopee Kilat', lazada: 'Lazada' };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n) { return Math.round(Number(n) || 0).toLocaleString('id-ID'); }
   function jam(ts) { var d = new Date(ts); return isNaN(d) ? '–' : new Date(d.getTime() + 8 * 3600e3).toISOString().slice(11, 16); }
