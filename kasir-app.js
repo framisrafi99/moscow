@@ -5,7 +5,7 @@
   function $(i) { return document.getElementById(i); }
 
   var D = { toko: '', items: [], setelan: {} };
-  var S = { cart: [], stok: {}, stokW: {}, stokOk: false, nota: [], sibuk: false, token: tok(), terakhir: null, metode: '' };
+  var S = { cart: [], stok: {}, stokW: {}, stokOk: false, nota: [], sibuk: false, token: tok(), terakhir: null, metode: '', pel: [] };
   var IDX = {};
 
   function tok() { return String(Date.now()) + '-' + Math.random().toString(36).slice(2, 12); }
@@ -32,8 +32,8 @@
       if (!r.data) return 'Akun ' + ctx.email + ' tidak punya akses kasir.';
       D.toko = r.data; return true;
     },
-    menu: [{ k: 'kasir', nm: 'Kasir', judul: 'Nota baru' }, { k: 'nota', nm: 'Nota per hari' }, { k: 'atur', nm: 'Pengaturan nota', ik: 'atur' }],
-    pindah: function (k) { $('bilah').hidden = k !== 'kasir' || !S.cart.length; if (k === 'nota' && D.items.length) muatNota(); },
+    menu: [{ k: 'kasir', nm: 'Kasir', judul: 'Nota baru' }, { k: 'nota', nm: 'Nota per hari' }, { k: 'pelanggan', nm: 'Pelanggan' }, { k: 'atur', nm: 'Pengaturan nota', ik: 'atur' }],
+    pindah: function (k) { $('bilah').hidden = k !== 'kasir' || !S.cart.length; if (k === 'nota' && D.items.length) muatNota(); if (k === 'pelanggan' && D.toko) muatPel(); },
     siap: function (ctx) {
       document.querySelector('#mHead .ey').textContent = 'KASIR · ' + D.toko.toUpperCase();
       if (ctx.peran === 'manajemen') {
@@ -50,6 +50,7 @@
       }
       if (D.toko === 'Consignment Renon') {   // 25 Nov 2026: uang Renon dipegang Renon, disetor lewat bagi hasil
         $('ksKetTunai').textContent = 'Dipegang admin Renon'; $('ksKetQris').textContent = 'Masuk rekening Renon';
+        $('ksLbPembeli').textContent = 'Nama pembeli (boleh kosong)'; $('ksLbWa').textContent = 'Nomor WA pembeli (boleh kosong)'; $('ksTanpaWaL').hidden = true;
         $('ksPetunjuk').textContent = 'Setiap nota langsung tercatat sebagai report penjualan Renon. Re-stock, biaya, stok, return, dan hitung stok tetap lewat Form toko.';
       }
       mulai();
@@ -67,7 +68,7 @@
     D.items.forEach(function (b) { IDX[b.k] = b; });
     D.setelan = (h[1].data && h[1].data.data) || {};
     siapkan();
-    muatStok(); muatNota();
+    muatStok(); muatNota(); muatPel();
   }
 
   // Sama dengan bacaBarangOrder_(true) di sistem lama.
@@ -258,7 +259,7 @@
   function arsipSimpan() {
     if (!D.toko) return;
     if (!S.cart.length) { lokal(kunciArsip(), null); return; }
-    lokal(kunciArsip(), JSON.stringify({ w: Date.now(), cart: S.cart, token: S.token, tgl: $('ksTgl').value, pembeli: $('ksPembeli').value,
+    lokal(kunciArsip(), JSON.stringify({ w: Date.now(), cart: S.cart, token: S.token, tgl: $('ksTgl').value, pembeli: $('ksPembeli').value, wa: $('ksWa').value, tanpaWa: $('ksTanpaWa').checked,
       ongkir: $('ksOngkir').value, bayar: $('ksBayar').value, semua: $('ksSemua').checked, metode: S.metode }));
   }
   function arsipBaca() {
@@ -268,7 +269,7 @@
     if (!cart.length) return;
     S.cart = cart; if (a.token) S.token = a.token;
     if (a.tgl) $('ksTgl').value = a.tgl;
-    $('ksPembeli').value = a.pembeli || ''; $('ksOngkir').value = a.ongkir || ''; $('ksBayar').value = a.bayar || '';
+    $('ksPembeli').value = a.pembeli || ''; $('ksWa').value = a.wa || ''; $('ksTanpaWa').checked = !!a.tanpaWa; aturWa(); $('ksOngkir').value = a.ongkir || ''; $('ksBayar').value = a.bayar || '';
     $('ksSemua').checked = !!a.semua; $('ksSemuaL').className = 'disc' + (a.semua ? ' on' : '');
     pilihMetode(a.metode);
     var jam = new Date(a.w), teks = ('0' + jam.getHours()).slice(-2) + ':' + ('0' + jam.getMinutes()).slice(-2);
@@ -276,10 +277,10 @@
       '<button type="button" class="btn dua kecil" id="ksBuangArsip">Buang isi nota ini</button></div>';
     $('ksBuangArsip').onclick = function () { kosongkan(); pesan('Isi nota yang dipulihkan sudah dibuang.', true); };
   }
-  ['ksPembeli', 'ksOngkir', 'ksBayar', 'ksTgl'].forEach(function (id) { $(id).addEventListener('input', arsipSimpan); });
+  ['ksPembeli', 'ksWa', 'ksTanpaWa', 'ksOngkir', 'ksBayar', 'ksTgl'].forEach(function (id) { $(id).addEventListener('input', arsipSimpan); });
   function kosongkan() {
     S.cart = []; S.token = tok(); pilihMetode('');
-    $('ksBayar').value = ''; $('ksOngkir').value = ''; $('ksPembeli').value = '';
+    $('ksBayar').value = ''; $('ksOngkir').value = ''; $('ksPembeli').value = ''; $('ksWa').value = ''; $('ksTanpaWa').checked = false; aturWa();
     $('ksSemua').checked = false; $('ksSemuaL').className = 'disc';
     gambarCart(); gambarHasil();
   }
@@ -304,6 +305,12 @@
     if (!S.cart.length) { pesan('Belum ada barang di nota.', false); return; }
     if (!kasir) { pesan('Isi nama kasir terlebih dahulu.', false); $('ksKasir').focus(); return; }
     if (!S.metode) { pesan('Pilih metode bayar: Tunai atau QRIS.', false); return; }
+    var nama = $('ksPembeli').value.trim(), wa = $('ksWa').value.trim(), tanpaWa = $('ksTanpaWa').checked;
+    if (/offline/i.test(D.toko)) {
+      if (nama.length < 2) { pesan('Isi nama pembeli.', false); $('ksPembeli').focus(); return; }
+      if (!wa && !tanpaWa) { pesan('Isi nomor WA pembeli, atau centang "Pembeli tidak memberi nomor".', false); $('ksWa').focus(); return; }
+    }
+    if (wa && !waRapi(wa)) { pesan('Nomor WA tidak valid. Contoh: 081234567890.', false); $('ksWa').focus(); return; }
     var t = hitung(), bayarTeks = $('ksBayar').value, bayar = Number(bayarTeks);
     if ($('ksOngkir').value !== '' && !(Number($('ksOngkir').value) >= 0)) { pesan('Ongkos kirim tidak valid.', false); return; }
     if (bayarTeks !== '' && isFinite(bayar) && bayar < t.akhir) { pesan('Uang diterima kurang dari total.', false); return; }
@@ -312,7 +319,7 @@
     kunci(true); pesan('', true);
     var r;
     try {
-      r = await sb.rpc('kasir_simpan', { p: { toko: D.toko, tanggal: $('ksTgl').value, kasir: kasir, pembeli: $('ksPembeli').value,
+      r = await sb.rpc('kasir_simpan', { p: { toko: D.toko, tanggal: $('ksTgl').value, kasir: kasir, pembeli: nama, wa: wa, tanpa_wa: tanpaWa ? 'ya' : '',
         metode: S.metode, ongkir: t.ongkir, token: S.token, items: items } });
     } catch (e) { r = { error: e }; }
     kunci(false);
@@ -324,14 +331,14 @@
     if (bayarTeks !== '' && isFinite(bayar)) S.terakhir.bayar = bayar;
     kosongkan(); tampilStruk();
     pesan(h.pesan, true);
-    $('ksTglNota').value = $('ksTgl').value; muatNota(); muatStok();
+    $('ksTglNota').value = $('ksTgl').value; muatNota(); muatStok(); muatPel();
     if (denganCetak) cetak();
   }
   $('ksSimpan').onclick = function () { simpan(false); };
   $('ksSimpanCetak').onclick = function () { simpan(true); };
 
   function notaDari(x) {
-    return { no: x.no_nota, t: x.tanggal, jam: x.jam, kasir: x.kasir, pembeli: x.pembeli || '', metode: x.metode, ongkir: Number(x.ongkir) || 0,
+    return { no: x.no_nota, t: x.tanggal, jam: x.jam, kasir: x.kasir, pembeli: x.pembeli || '', wa: x.wa || '', metode: x.metode, ongkir: Number(x.ongkir) || 0,
       items: x.items || [], bruto: Number(x.bruto), diskon: Number(x.diskon), total: Number(x.total), status: x.status, baru: true };
   }
   function akhirNota(n) { return n.total + (Number(n.ongkir) || 0); }
@@ -370,9 +377,10 @@
       if (n.metode === 'Tunai') tunai += akhirNota(n); else if (n.metode === 'QRIS') qris += akhirNota(n);
       var lbl = n.metode ? '<span class="label ' + n.metode.toLowerCase() + '">' + esc(n.metode) + '</span>' : '<span class="label tanpa">tanpa metode</span>';
       if (n.baru && n.status === 'menunggu') lbl += '<span class="label antre" title="Masuk ke Google Sheets paling lambat 10 menit">antre ke sheet</span>';
-      h += '<div class="nt"><div><b>' + esc(n.no) + '</b>' + lbl + '<small>' + esc(n.jam) + ' · ' + esc(n.kasir) + (n.pembeli ? ' · ' + esc(n.pembeli) : '') + ' · ' + n.items.length + ' barang' + (n.ongkir ? ' · ongkir ' + rp(n.ongkir) : '') + '</small></div>' +
+      h += '<div class="nt"><div><b>' + esc(n.no) + '</b>' + lbl + '<small>' + esc(n.jam) + ' · ' + esc(n.kasir) + (n.pembeli ? ' · ' + esc(n.pembeli) : '') + (n.wa ? ' · ' + esc(waTampil(n.wa)) : '') + ' · ' + n.items.length + ' barang' + (n.ongkir ? ' · ongkir ' + rp(n.ongkir) : '') + '</small></div>' +
         '<div class="kanan"><b class="angka">' + rp(akhirNota(n)) + '</b><br><button type="button" class="btn dua kecil" data-nota="' + j + '">Cetak ulang</button>' +
-        (n.baru && n.t >= geserHari(hariIni(), -3) ? ' <button type="button" class="btn dua kecil" data-ubah="' + j + '">Ubah ongkir / bayar</button>' : '') + '</div></div>';
+        (n.baru && n.t >= geserHari(hariIni(), -3) ? ' <button type="button" class="btn dua kecil" data-ubah="' + j + '">Ubah ongkir / bayar</button>' : '') +
+        (n.baru ? ' <button type="button" class="btn dua kecil" data-pmb="' + j + '">' + (n.pembeli ? 'Ubah pembeli' : 'Isi pembeli') + '</button>' : '') + '</div></div><div data-pmbf="' + j + '"></div>';
     });
     $('ringkasHari').textContent = S.nota.length ? S.nota.length + ' nota · ' + rp(total + ongkir) : '';
     $('ksNota').innerHTML = S.nota.length
@@ -411,6 +419,87 @@
     S.terakhir = S.nota[j]; tampilStruk(); cetak();
   });
 
+  // ----- pembeli & pelanggan (24 Des 2026) -----
+  // sama dengan _wa_rapi di database: 0812.. / 812.. / +62 812.. -> 62812..; nomor luar negeri diawali +
+  function waRapi(v) {
+    var s = String(v || '').trim(), d = s.replace(/\D/g, '');
+    if (!s || /[a-z]/i.test(s)) return '';
+    if (s.charAt(0) !== '+') { if (d.slice(0, 2) === '00') d = d.slice(2); else if (d.charAt(0) === '0') d = '62' + d.slice(1); else if (d.charAt(0) === '8') d = '62' + d; }
+    if (d.slice(0, 3) === '620') d = '62' + d.slice(3);
+    if (!/^[1-9]\d{8,14}$/.test(d) || (d.slice(0, 2) === '62' && !/^62[2-9]\d{7,11}$/.test(d)) || /(\d)\1{6}/.test(d)) return '';
+    return d;
+  }
+  function waTampil(w) { w = String(w || ''); return w.slice(0, 2) === '62' ? '0' + w.slice(2) : (w ? '+' + w : ''); }
+  function aturWa() {
+    var x = $('ksTanpaWa').checked; $('ksWa').disabled = x; if (x) $('ksWa').value = '';
+    $('ksTanpaWaL').className = 'centang' + (x ? ' on' : ''); infoPel();
+  }
+  function infoPel() {
+    var el = $('ksPelInfo'), nm = $('ksPembeli').value.trim().toLowerCase(), wa = waRapi($('ksWa').value), angka = $('ksWa').value.replace(/\D/g, '').replace(/^(0|62)/, ''), h = '';
+    var ada = wa ? S.pel.filter(function (p) { return p.wa === wa; })[0] : null;
+    if (ada) h = '<div class="petunjuk"><b>Sudah terdaftar</b> sebagai ' + esc(ada.nama) + ' · ' + fmt(ada.n) + ' nota · ' + rp(ada.total) + ' · terakhir ' + tglIndo(ada.akhir) + '</div>';
+    else {
+      var c = S.pel.filter(function (p) { return (nm.length >= 2 && !wa && p.nama.toLowerCase().indexOf(nm) !== -1) || (angka.length >= 4 && p.wa.indexOf(angka) !== -1); }).slice(0, 5);
+      if (c.length) h = '<div class="petunjuk">Pelanggan yang mirip, tekan untuk memilih:</div><div class="aksi" style="margin-top:0">' + c.map(function (p) {
+        return '<button type="button" class="btn dua kecil" style="flex:0 1 auto;padding:9px 12px;font-size:13px" data-pel="' + esc(p.wa) + '">' + esc(p.nama) + ' · ' + esc(waTampil(p.wa)) + '</button>'; }).join('') + '</div>';
+      else if (wa) h = '<div class="petunjuk"><b>Pelanggan baru.</b> Otomatis masuk daftar pelanggan saat nota disimpan.</div>';
+    }
+    el.innerHTML = h;
+  }
+  $('ksPembeli').addEventListener('input', infoPel); $('ksWa').addEventListener('input', infoPel);
+  $('ksWa').addEventListener('change', function () {
+    var wa = waRapi(this.value), ada = S.pel.filter(function (p) { return p.wa === wa; })[0];
+    if (wa && ada && !$('ksPembeli').value.trim()) { $('ksPembeli').value = ada.nama; arsipSimpan(); infoPel(); }
+  });
+  $('ksTanpaWa').addEventListener('change', function () { aturWa(); arsipSimpan(); });
+  $('ksPelInfo').addEventListener('click', function (e) {
+    var w = e.target.getAttribute ? e.target.getAttribute('data-pel') : null, p = S.pel.filter(function (x) { return x.wa === w; })[0];
+    if (!p) return;
+    $('ksTanpaWa').checked = false; $('ksPembeli').value = p.nama; aturWa(); $('ksWa').value = waTampil(p.wa); infoPel(); arsipSimpan();
+  });
+  async function muatPel() {
+    var r; try { r = await sb.rpc('kasir_pelanggan', { p_toko: D.toko }); } catch (e) { r = { error: e }; }
+    if (r.error || !r.data || !r.data.ok) { if (!S.pel.length) $('ksPelDaftar').innerHTML = '<div class="petunjuk">Daftar pelanggan gagal dimuat. Periksa internet lalu buka lagi menu ini.</div>'; return; }
+    S.pel = r.data.list || []; gambarPel(); infoPel();
+  }
+  function gambarPel() {
+    var q = $('ksPelCari').value.trim().toLowerCase(), qa = q.replace(/\D/g, '').replace(/^(0|62)/, '');
+    var a = S.pel.filter(function (p) { return !q || p.nama.toLowerCase().indexOf(q) !== -1 || (qa.length >= 3 && p.wa.indexOf(qa) !== -1); });
+    $('ksPelJml').textContent = S.pel.length ? fmt(S.pel.length) + ' pelanggan' : '';
+    $('ksPelDaftar').innerHTML = a.slice(0, 200).map(function (p) {
+      return '<div class="nt"><div><b>' + esc(p.nama) + '</b><small>' + esc(waTampil(p.wa)) + ' · terakhir ' + tglIndo(p.akhir) + '</small></div>' +
+        '<div class="kanan"><b class="angka">' + rp(p.total) + '</b><small>' + fmt(p.n) + ' nota</small><a class="btn dua kecil" style="display:inline-block;margin-top:4px;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/' + esc(p.wa) + '">Chat WA</a></div></div>';
+    }).join('') || '<div class="petunjuk">' + (S.pel.length ? 'Tidak ada pelanggan yang cocok.' : 'Belum ada pelanggan. Isi nama dan nomor WA saat membuat nota, pelanggan otomatis masuk ke sini.') + '</div>';
+    if (a.length > 200) $('ksPelDaftar').innerHTML += '<div class="petunjuk">Menampilkan 200 dari ' + fmt(a.length) + '. Pakai pencarian untuk mempersempit.</div>';
+  }
+  $('ksPelCari').addEventListener('input', gambarPel);
+  // isi pembeli pada nota yang sudah disimpan
+  $('ksNota').addEventListener('click', async function (e) {
+    var g = function (a) { return e.target.getAttribute ? e.target.getAttribute(a) : null; }, j = g('data-pmb'), f;
+    if (j !== null && S.nota[j]) {
+      f = document.querySelector('[data-pmbf="' + j + '"]');
+      if (f.innerHTML) { f.innerHTML = ''; return; }
+      f.innerHTML = '<div class="baris"><label>Nama pembeli<input class="isian" maxlength="60" data-f="nama" value="' + esc(S.nota[j].pembeli) + '"></label>' +
+        '<label>Nomor WA (boleh kosong)<input class="isian" type="tel" maxlength="20" data-f="wa" value="' + esc(waTampil(S.nota[j].wa)) + '"></label></div>' +
+        '<div class="aksi" style="margin:0 0 10px"><button type="button" class="btn" data-pmbs="' + j + '">Simpan pembeli</button></div>';
+      f.querySelector('[data-f="nama"]').focus(); return;
+    }
+    j = g('data-pmbs'); if (j === null || !S.nota[j]) return;
+    f = document.querySelector('[data-pmbf="' + j + '"]');
+    var nama = f.querySelector('[data-f="nama"]').value.trim(), wa = f.querySelector('[data-f="wa"]').value.trim();
+    if (nama.length < 2) { alertNota(f, 'Isi nama pembeli.'); return; }
+    if (wa && !waRapi(wa)) { alertNota(f, 'Nomor WA tidak valid. Contoh: 081234567890.'); return; }
+    e.target.disabled = true;
+    var r; try { r = await sb.rpc('kasir_isi_pembeli', { p: { toko: D.toko, no_nota: S.nota[j].no, nama: nama, wa: wa } }); } catch (x) { r = { error: x }; }
+    e.target.disabled = false;
+    if (r.error || !r.data || !r.data.ok) { alertNota(f, (r.data && r.data.pesan) || 'Gagal terhubung. Periksa internet lalu simpan lagi.'); return; }
+    S.nota[j] = notaDari(r.data.nota); gambarNota(); muatPel();
+  });
+  function alertNota(f, t) {
+    var m = f.querySelector('.msg'); if (!m) { m = document.createElement('div'); m.className = 'msg bad'; f.insertBefore(m, f.firstChild); }
+    m.textContent = t;
+  }
+
   // ----- struk (sama dengan kasir lama) -----
   function setelanForm() {
     var hf = $('ksHuruf').value;
@@ -428,7 +517,8 @@
       '<div class="b"><span>No</span><span>' + esc(n.no) + '</span></div>' +
       '<div class="b"><span>Tanggal</span><span>' + tglIndo(n.t) + (n.jam ? ' ' + esc(n.jam) : '') + '</span></div>' +
       '<div class="b"><span>Kasir</span><span>' + esc(n.kasir) + '</span></div>' +
-      (n.pembeli ? '<div class="b"><span>Pembeli</span><span>' + esc(n.pembeli) + '</span></div>' : '') + '<div class="g"></div>';
+      (n.pembeli ? '<div class="b"><span>Pembeli</span><span>' + esc(n.pembeli) + '</span></div>' : '') +
+      (n.wa ? '<div class="b"><span>WA</span><span>' + esc(waTampil(n.wa)) + '</span></div>' : '') + '<div class="g"></div>';
     n.items.forEach(function (it) {
       var kotor = it.q * it.h;
       h += '<div class="n">' + esc(it.n) + (it.w ? ' - ' + esc(it.w) : '') + (st.kode === 'ya' && it.k ? ' (' + esc(it.k) + ')' : '') + '</div>' +
@@ -479,7 +569,7 @@
     if (st.kontak) out.push(tengah(potong(st.kontak)));
     out.push(garis);
     out.push(kk('No', n.no)); out.push(kk('Tanggal', tglIndo(n.t) + (n.jam ? ' ' + n.jam : '')));
-    out.push(kk('Kasir', n.kasir || '')); if (n.pembeli) out.push(kk('Pembeli', n.pembeli));
+    out.push(kk('Kasir', n.kasir || '')); if (n.pembeli) out.push(kk('Pembeli', n.pembeli)); if (n.wa) out.push(kk('WA', waTampil(n.wa)));
     out.push(garis);
     n.items.forEach(function (it) {
       var kotor = it.q * it.h;
@@ -522,7 +612,7 @@
       items.push({ k: b.k, n: b.n, w: b.w.length ? b.w[0] : '', q: q, h: b.h, d: d, tot: tot }); bruto += q * b.h; total += tot;
     }
     var akhir = total + 10000;
-    return { no: (D.toko === 'Consignment Renon' ? 'RN' : 'TO') + '-CONTOH', t: hariIni(), jam: '10:30', kasir: st.kasir || 'Nama kasir', pembeli: 'Nama pembeli', metode: 'Tunai', items: items,
+    return { no: (D.toko === 'Consignment Renon' ? 'RN' : 'TO') + '-CONTOH', t: hariIni(), jam: '10:30', kasir: st.kasir || 'Nama kasir', pembeli: 'Nama pembeli', wa: '6281234567890', metode: 'Tunai', items: items,
       bruto: bruto, diskon: bruto - total, total: total, ongkir: 10000, bayar: Math.ceil(akhir / 50000) * 50000 };
   }
   function tampilContoh() { if ($('ksSetPrevC').hidden) return; $('ksSetPrev').className = kelasStruk(); $('ksSetPrev').innerHTML = strukHtml(contohNota()); }

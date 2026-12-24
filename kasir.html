@@ -91,6 +91,7 @@
   details.kartu summary::after { content:"Buka"; float:right; font-weight:500; color:var(--langit-tua); font-size:13px; }
   details.kartu[open] summary::after { content:"Tutup"; }
   details.kartu[open] summary { margin-bottom:10px; }
+  .centang.on { background:#e4f2fa; border-color:var(--langit); color:var(--langit-tua); }
   .centang { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; padding:8px 10px; border:1px solid var(--garis); border-radius:10px; background:#fff; margin:4px 6px 2px 0; }
 
   /* Struk */
@@ -131,8 +132,13 @@
       <div class="baris">
         <label>Tanggal<input class="isian" type="date" id="ksTgl"></label>
         <label>Nama kasir<input class="isian" type="text" id="ksKasir" maxlength="40" placeholder="Wajib diisi"></label>
-        <label>Nama pembeli (boleh kosong)<input class="isian" type="text" id="ksPembeli" maxlength="60"></label>
       </div>
+      <div class="baris">
+        <label><span id="ksLbPembeli">Nama pembeli</span><input class="isian" type="text" id="ksPembeli" maxlength="60" autocomplete="off"></label>
+        <label><span id="ksLbWa">Nomor WA pembeli</span><input class="isian" type="tel" id="ksWa" maxlength="20" autocomplete="off" placeholder="mis. 081234567890"></label>
+      </div>
+      <label class="centang" id="ksTanpaWaL"><input type="checkbox" id="ksTanpaWa"> Pembeli tidak memberi nomor</label>
+      <div id="ksPelInfo"></div>
     </section>
 
     <section class="kartu">
@@ -180,6 +186,13 @@
     </section>
 
   </section>
+  <section data-bagian="pelanggan">
+    <section class="kartu">
+      <h2>Pelanggan <small id="ksPelJml"></small></h2>
+      <div class="baris"><label>Cari<input class="isian" type="search" id="ksPelCari" placeholder="Nama atau nomor WA" autocomplete="off"></label></div>
+      <div id="ksPelDaftar"><div class="petunjuk">Memuat…</div></div>
+    </section>
+  </section>
   <section data-bagian="atur">
     <div class="kartu">
       <h2>Pengaturan nota</h2>
@@ -212,6 +225,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="moscow.js?v=22"></script>
-<script src="kasir-app.js?v=7"></script>
+<script src="kasir-app.js?v=8"></script>
 </body>
 </html>
