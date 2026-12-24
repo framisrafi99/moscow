@@ -29,7 +29,7 @@
       { grup: 'KANTOR PACKING' },
       { k: 'cekkirim', nm: 'Cek paket keluar', ik: 'setuju' },
       { grup: 'PENJUALAN' },
-      { k: 'jual', nm: 'Toko & reseller', ik: 'toko' }, { k: 'riwayat', nm: 'Riwayat laporan toko', pendek: 'Riwayat' }, { k: 'pasar', nm: 'Marketplace', ik: 'kasir', bagian: 'jual' }, { k: 'upload', nm: 'Upload marketplace', pendek: 'Upload', ik: 'nota' }, { k: 'bagi', nm: 'Bagi hasil', ik: 'harga', bagian: 'jual' },
+      { k: 'jual', nm: 'Toko & reseller', ik: 'toko' }, { k: 'riwayat', nm: 'Riwayat laporan toko', pendek: 'Riwayat' }, { k: 'pasar', nm: 'Marketplace', ik: 'kasir', bagian: 'jual' }, { k: 'upload', nm: 'Upload marketplace', pendek: 'Upload', ik: 'nota' }, { k: 'iklan', nm: 'Hasil iklan', ik: 'dasbor', pendek: 'Iklan' }, { k: 'bagi', nm: 'Bagi hasil', ik: 'harga', bagian: 'jual' },
       { grup: 'KEUANGAN' },
       { k: 'uang', nm: 'Accounting' }, { k: 'buku', nm: 'Pembukuan per form', pendek: 'Pembukuan', ik: 'laporan' }, { k: 'laporan', nm: 'Laporan konsultan pajak', ik: 'laporan' },
       { grup: 'SISTEM' },
@@ -60,6 +60,7 @@
     ],
     bawah: ['beranda', 'setuju', 'gudang', 'uang', 'lain'],
     pindah: function (k, m) { document.documentElement.classList.toggle('m-bx', k === 'beranda');
+      if (k === 'iklan' && window.Iklan) Iklan.muat($('bIklan'), sb);
       if (k === 'upload') gambarUpload(); if (k === 'buku' && window.Buku) Buku.gambar($('bBuku'), { sb: sb }); if (k === 'laporan' && window.LaporanPajak && !LaporanPajak.dimuat) { LaporanPajak.dimuat = true; LaporanPajak.gambar($('bLaporan'), { sb: sb }); } if ($('lamaJudul')) $('lamaJudul').textContent = m.nm + ' masih di Master Data lama'; if (KEL_JUAL[k]) { J.kel = k; if (KEL_JUAL[k].indexOf(J.bagian) === -1) J.bagian = KEL_JUAL[k][0]; if (!J.mulai) { J.mulai = true; siapJual(); } else { gambarJual(); gambarJualIsi(); } } if (k === 'label' && window.LabelBarcode) LabelBarcode.gambar($('bLabel'), sb); if (k === 'cekkirim' && window.CekKirim) CekKirim.gambar($('bCekKirim'), sb); if (k === 'riwayat' && !RW.mulai) { RW.mulai = true; siapRiwayat(); } if (k === 'atur' && !AT.mulai) { AT.mulai = true; muatAtur(); } if (k === 'jaga' && window.PenjagaSistem) window.PenjagaSistem.gambar($('bJaga'), { sb: sb }); },
     siap: function (ctx) {
       // 2 Des 2026 (SQL 258): jumlah permintaan baru dari konsultan pajak di menu "Konsultan pajak".

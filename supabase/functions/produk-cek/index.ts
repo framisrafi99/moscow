@@ -1,13 +1,13 @@
-// produk-cek: alat periksa, HANYA MEMBACA data produk & kategori di 3 toko (GET ke jalur yang terdaftar saja).
+// produk-cek: alat periksa, HANYA MEMBACA data produk, kategori & laporan iklan di 3 toko (GET ke jalur yang terdaftar saja).
 //   GET ?cek=<kunci shopee>&p=shopee|tiktok|lazada&j=<jalur>&q=<param json>
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const json = (isi: unknown, status = 200) => new Response(JSON.stringify(isi), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 const BOLEH: Record<string, RegExp> = {
-  shopee: /^\/api\/v2\/(product\/(get_item_base_info|get_item_extra_info|get_model_list|get_attribute_tree|get_category|get_brand_list|category_recommend|get_item_limit)|logistics\/get_channel_list|shop\/get_warehouse_detail)$/,
-  tiktok: /^\/(product\/202309\/(products\/\d+|categories\/\d+\/(attributes|rules)|categories|prerequisites)|logistics\/202309\/warehouses|authorization\/202309\/shops)$/,
-  lazada: /^\/(product\/item\/get|category\/attributes\/get|category\/tree\/get|product\/category\/suggestion\/get|product\/seller\/item\/limit)$/,
+  shopee: /^\/api\/v2\/(product\/(get_item_base_info|get_item_extra_info|get_model_list|get_attribute_tree|get_category|get_brand_list|category_recommend|get_item_limit)|logistics\/get_channel_list|shop\/get_warehouse_detail|ads\/get_(total_balance|shop_toggle_info|all_cpc_ads_daily_performance|product_campaign_daily_performance|product_level_campaign_id_list|product_level_campaign_setting_info|gms_campaign_performance|gms_item_performance)|ams\/get_(shop_performance|product_performance))$/,
+  tiktok: /^\/(product\/202309\/(products\/\d+|categories\/\d+\/(attributes|rules)|categories|prerequisites)|logistics\/202309\/warehouses|authorization\/202309\/shops|analytics\/2024\d\d\/(shop|shop_products)\/performance)$/,
+  lazada: /^\/(product\/item\/get|category\/attributes\/get|category\/tree\/get|product\/category\/suggestion\/get|product\/seller\/item\/limit|sponsor\/solutions\/(report\/(getReportOverview|getDiscoveryReportCampaign)|campaign\/searchCampaignList))$/,
 };
 async function atur(k: string) { const { data } = await db.from("mp_api_atur").select("nilai").eq("kunci", k).maybeSingle(); return data?.nilai ?? null; }
 async function hmac(kunci: string, pesan: string) {

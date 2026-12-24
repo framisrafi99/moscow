@@ -88,6 +88,7 @@
         { k: 'beranda', nm: 'Beranda', ik: 'beranda', panel: 'kberanda', pendek: 'Beranda' },
         { k: 'putus', nm: 'Perlu keputusan', ket: 'Semua yang menunggu keputusan Mike. Tekan salah satu untuk membukanya.', ik: 'setuju', panel: 'kputus', pendek: 'Keputusan' },
         { k: 'profit', nm: 'Profit bulanan', ket: 'Omzet, biaya, dan profit bersih per bulan, dengan catatan.', ik: 'uang', panel: 'kprofit', pendek: 'Profit' },
+        { k: 'iklan', nm: 'Hasil iklan', ket: 'Biaya iklan Shopee dan Tokopedia, hasilnya, dan saran dari datanya.', ik: 'dasbor', panel: 'kiklan', pendek: 'Iklan' },
         { k: 'impor', nm: 'Impor', ket: 'Barang impor dari ACC, dibayar, dalam perjalanan, sampai diterima gudang.', ik: 'purch', panel: 'kimpor' },
         { k: 'gaji', nm: 'Payroll', ket: 'Proses gaji staf, kasbon, dan kirim slip gaji lewat WA.', ik: 'uang', panel: 'kgaji', pendek: 'Gaji' },
         { k: 'hpp', nm: 'HPP & harga jual', ket: 'HPP, harga jual, dan margin per barang. Barang baru diisi harga jualnya di sini.', ik: 'harga', l: ['HPP & Harga@#kbTabs'], pendek: 'HPP' },
@@ -1406,6 +1407,9 @@
     } else if (mm && mm.panel === 'khargatoko') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.HargaToko) HargaToko.gambar(el, M.sb);
+    } else if (mm && mm.panel === 'kiklan') {
+      el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
+      if (window.Iklan) Iklan.muat(el, M.sb);
     } else if (mm && mm.panel === 'kprofit') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.ProfitBulanan) ProfitBulanan.muat(el, M.sb, { nama: C.nama || (C.peran === 'kendali_bisnis' ? 'Mike' : '') });
