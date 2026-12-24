@@ -104,7 +104,7 @@
   function kartu(H, D) {
     var R = saran(H, D), B = R.B, c = B.ini, l = B.lalu, T = (H.tt || []).filter(function (x) { return x.b === H.bulan; })[0], T0 = (H.tt || []).filter(function (x) { return x.b === B.bl; })[0], af = Number((H.aff || {})[H.bulan]) || 0, bn = 'dibanding 1–' + B.akhir + ' ' + BLN[Number(B.bl.slice(5)) - 1];
     var kt = function (n, v, s) { return '<div><div class="n">' + n + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div></div>'; };
-    return '<div class="ik-kop"><div><p>Kesimpulan ' + esc(nm(H.bulan)) + (B.jalan ? ' sampai ' + esc(tgl(H.sampai)) : '') + '</p><h2>' + R.putusan + '</h2></div><div class="dt">Data iklan ditarik otomatis<br>tiap pagi dari Shopee</div></div>' +
+    return '<div class="ik-kop"><div><p>Kesimpulan ' + esc(nm(H.bulan)) + (B.jalan ? ' sampai ' + esc(tgl(H.sampai)) : '') + '</p><h2>' + R.putusan + '</h2></div><div class="dt">Data iklan ditarik otomatis<br>setiap halaman dibuka</div></div>' +
       '<div class="ik-kpi">' + kt('Biaya iklan Shopee', jt(c.b), 'termasuk PPN 11%<br>' + tb(beda(c.b, l.b), true) + ' ' + bn) + kt('Penjualan toko Shopee', c.s ? jt(c.s) : '–', c.s ? tb(beda(c.s, l.s)) + ' ' + bn : 'belum ada di sistem') +
       kt('Biaya iklan dari penjualan', c.s ? persen(R.rasio * 100) : '–', (R.rl ? 'bulan lalu ' + persen(R.rl * 100) : '') + (af && c.s ? '<br>dengan affiliate ' + persen((c.b + af) / c.s * 100) : '')) +
       kt('Iklan Tokopedia', T ? jt(T.biaya) : '–', T ? persen(T.jual ? T.biaya / T.jual * 100 : 0) + ' dari penjualan' + (T0 && T0.jual ? '<br>bulan lalu ' + persen(T0.biaya / T0.jual * 100) : '') : 'data mulai Oktober') + '</div>' +
@@ -121,7 +121,8 @@
       '<p class="sb" style="margin:8px 0 0"><b>Hasil per Rp1</b> = penjualan yang dicatat Shopee dari iklan dibagi biayanya. <b>Batas tidak rugi</b> dihitung dari harga, HPP, dan potongan Shopee' + (P[0] && P[0].pot ? ' (rata-rata ' + persen(P[0].pot * 100) + ')' : '') + ', belum termasuk gaji dan biaya lain. Angka Shopee cenderung terlalu bagus, jadi pakai untuk membandingkan produk, bukan untuk menghitung laba.</p>';
   }
 
-  var CSS = '.ik-sr{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:14px;font-size:14px}.ik-sr li::marker{font-weight:800}.ik-sr p{margin:3px 0 0;color:var(--teks2)}.ik-sr .lk{color:inherit}#ikProduk .ik-t th:nth-child(2){text-align:left}@media (max-width:700px){.ik-kop .dt{text-align:left!important}}.ik details>summary{cursor:pointer;font-weight:800;font-size:16px;padding:4px 0}' +
+  var CSS = '.ik-kini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.ik-kini .n{font-size:12.5px;color:var(--abu);font-weight:600}.ik-kini .v{font-size:20px;font-weight:800;margin-top:2px}.ik-kini .s{font-size:12px;color:var(--abu);margin-top:2px}@media (max-width:900px){.ik-kini{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:520px){.ik-kini .v{font-size:17px}}.ik-hd{display:inline-block;width:8px;height:8px;border-radius:50%;background:#1E9E5A;margin-right:6px}.ik-pt{border-top:1px solid var(--garis);padding-top:12px;display:flex;flex-direction:column;gap:2px;font-size:14px}.ik-pt span{font-size:12.5px;color:var(--abu)}' +
+    '.ik-sr{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:14px;font-size:14px}.ik-sr li::marker{font-weight:800}.ik-sr p{margin:3px 0 0;color:var(--teks2)}.ik-sr .lk{color:inherit}#ikProduk .ik-t th:nth-child(2){text-align:left}@media (max-width:700px){.ik-kop .dt{text-align:left!important}}.ik details>summary{cursor:pointer;font-weight:800;font-size:16px;padding:4px 0}' +
     '.ik{--ikN:#0C1F40;display:flex;flex-direction:column;gap:16px}' +
     '.ik-kop{background:var(--ikN);color:#fff;border-radius:18px;padding:20px 22px;display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:flex-end}' +
     '.ik-kop h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em}.ik-kop p{margin:4px 0 0;font-size:13px;color:#B9C6DB}.ik-kop .dt{font-size:12.5px;color:#B9C6DB;text-align:right}.ik-kop .dt b{color:#fff}' +
@@ -195,6 +196,34 @@
     pilih(L.length ? M.indexOf(lalu) : M.length - 1);
   }
 
+  // ---------- Angka hari ini, langsung (24 Des 2026) ----------
+  // Saat halaman dibuka: tampilkan data terakhir dulu, minta tarikan baru ke Shopee, lalu ganti angkanya begitu datang. Selama halaman terbuka diulang tiap 5 menit.
+  var HD = { n: 0, waktu: null, kini: null, hasil: null, D: null };
+  function jm(w) { return w ? new Date(Date.parse(w) + 8 * 3600e3).toISOString().slice(11, 16) : '–'; }
+  async function tanya(sb, n, a) { try { var r = await sb.rpc(n, a); return r.error || !r.data || !r.data.ok ? { salah: (r.error && r.error.message) || (r.data && r.data.pesan) || 'coba lagi' } : r.data; } catch (e) { return { salah: 'Internet terputus.' }; } }
+  function kiniHtml(K, st) {
+    if (!K) return ''; var i = K.iklan, d = beda(K.toko, K.toko_kemarin), ang = function (n, v, s) { return '<div><div class="n">' + n + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div></div>'; };
+    return '<div class="kpl"><h3>Hari ini</h3><span class="sb" role="status">' + (st === 'jalan' ? 'Mengambil angka terbaru dari Shopee…' : st ? '<span style="color:#B42318">' + esc(st) + '</span> Data terakhir jam ' + jm(K.ditarik) : '<i class="ik-hd"></i>Diperbarui jam ' + jm(K.ditarik) + ' WITA') + '</span></div>' +
+      '<div class="ik-kini">' + ang('Biaya iklan Shopee', i ? rpL(i.b) : 'Rp 0', K.rata ? 'rata-rata sehari penuh ' + rpL(K.rata) : '') +
+      ang('Penjualan toko Shopee', rpL(K.toko), d == null ? '' : tb(d) + ' dari kemarin jam yang sama') +
+      ang('Penjualan yang dicatat dari iklan', i ? rpL(i.j) : 'Rp 0', 'masih bertambah sampai 7 hari') + ang('Klik iklan', i ? Math.round(i.k).toLocaleString('id-ID') : '0', i && i.k ? rpL(i.b / i.k) + ' per klik' : '') + '</div>';
+  }
+  function hidup(el, sb, gambarKini, segarHasil) {
+    var id = ++HD.n, ada = function () { return id === HD.n && document.body.contains(el); }; clearTimeout(HD.waktu);
+    async function putar() {
+      if (!ada()) return; if (document.hidden) { HD.waktu = setTimeout(putar, 5000); return; }
+      var K = await tanya(sb, 'iklan_kini'); if (!ada()) return;
+      if (K.salah) { gambarKini(HD.kini, K.salah); HD.waktu = setTimeout(putar, 60000); return; }
+      HD.kini = K; gambarKini(K, 'jalan'); var S = await tanya(sb, 'iklan_segarkan'), t0 = K.ditarik, p0 = K.ditarik_produk, st = '', beres = !S.hari;
+      if (S.salah) st = S.salah;
+      for (var c = 0; ada() && !beres && c < 12; c++) { await new Promise(function (ok) { setTimeout(ok, 2500); }); var B = await tanya(sb, 'iklan_kini'); if (!B.salah) { HD.kini = B; if (B.ditarik !== t0) beres = true; } }
+      if (!ada()) return; if (!beres && !st) st = 'Shopee belum menjawab.'; gambarKini(HD.kini, st);
+      if (S.produk && segarHasil) { for (c = 0; ada() && c < 10; c++) { await new Promise(function (ok) { setTimeout(ok, 2500); }); B = await tanya(sb, 'iklan_kini'); if (!B.salah && B.ditarik_produk !== p0) break; } if (ada()) await segarHasil(); }
+      if (ada()) HD.waktu = setTimeout(putar, 5 * 60000);
+    }
+    putar();
+  }
+
   window.Iklan = {
     muat: async function (el, sb) {
       if (!el.querySelector('.ik')) el.innerHTML = '<div class="ksg">Memuat data iklan…</div>';
@@ -202,7 +231,7 @@
       var salah = function (x) { return x.error || !x.data || !x.data.ok ? (x.error && x.error.message) || (x.data && x.data.pesan) || 'coba lagi' : ''; };
       if (salah(H) && salah(r)) { el.innerHTML = '<div class="msg bad">Data iklan gagal dimuat: ' + esc(salah(H)) + '</div>'; return; }
       var D = salah(r) ? null : olah(r.data), hs = salah(H) ? null : H.data;
-      el.innerHTML = '<style>' + CSS + '</style><div class="ik"><div id="ikAtas" class="ik"></div><div class="cd" id="ikProduk"' + (hs ? '' : ' hidden') + '></div><div class="cd"' + (D ? '' : ' hidden') + '><details id="ikRiwayat"><summary>Rincian biaya per bulan dan per minggu</summary><div id="ikLama" style="margin-top:12px"></div></details></div></div>';
+      el.innerHTML = '<style>' + CSS + '</style><div class="ik"><div class="cd" id="ikKini"' + (HD.kini ? '' : ' hidden') + '>' + kiniHtml(HD.kini, 'jalan') + '</div><div id="ikAtas" class="ik"></div><div class="cd" id="ikProduk"' + (hs ? '' : ' hidden') + '></div><div class="cd"' + (D ? '' : ' hidden') + '><details id="ikRiwayat"><summary>Rincian biaya per bulan dan per minggu</summary><div id="ikLama" style="margin-top:12px"></div></details></div></div>';
       if (D) gambar(document.getElementById('ikLama'), r.data);
       var atas = function () { document.getElementById('ikAtas').innerHTML = hs ? kartu(hs, D) : '<div class="msg bad">Hasil iklan gagal dimuat: ' + esc(salah(H)) + '</div>'; };
       var isi = function () {
@@ -211,6 +240,20 @@
         document.getElementById('ikBulan').onchange = async function () { var s = this; s.disabled = true; var z = await Promise.resolve(sb.rpc('iklan_hasil', { p_bulan: s.value })).catch(function () { return { error: { message: 'Internet terputus.' } }; }); if (salah(z)) { s.disabled = false; s.value = hs.bulan; return; } hs = z.data; SAR = ''; atas(); isi(); };
       };
       atas(); isi();
+      hidup(el, sb, function (K, st) { var k = document.getElementById('ikKini'); if (k && K) { k.hidden = false; k.innerHTML = kiniHtml(K, st); } }, async function () {
+        if (!hs) return; var z = await tanya(sb, 'iklan_hasil', { p_bulan: hs.bulan }); if (z.salah || z.bulan !== hs.bulan || !document.getElementById('ikProduk')) return;
+        var g = document.querySelector('#ikProduk .gulir'), y = g ? g.scrollTop : 0; hs = z; atas(); isi(); g = document.querySelector('#ikProduk .gulir'); if (g) g.scrollTop = y;
+      });
+    },
+    // Ringkasan di Beranda aplikasi Mike: angka hari ini + kesimpulan, tekan untuk membuka halaman lengkap.
+    ringkas: async function (el, sb, buka) {
+      var gb = function (K, st) {
+        if (!document.body.contains(el) || !K) return; el.hidden = false; var H = HD.hasil, R = H ? saran(H, null) : null;
+        el.innerHTML = '<style>' + CSS + '</style><div class="cd ik">' + kiniHtml(K, st).replace('<h3>Hari ini</h3>', '<h3>Iklan hari ini</h3>') + (R ? '<div class="ik-pt"><b>' + esc(R.putusan) + '</b><span>Bulan ini biaya iklan Shopee ' + jt(R.B.ini.b) + ', ' + persen(R.rasio * 100) + ' dari penjualan toko</span></div>' : '') + '<button type="button" class="tbl pri" style="align-self:flex-start">Lihat hasil iklan</button></div>';
+        el.querySelector('button').onclick = buka;
+      };
+      gb(HD.kini, 'jalan'); var kini = null, stk = 'jalan'; hidup(el, sb, function (K, st) { kini = K; stk = st; gb(K, st); });
+      var h = await tanya(sb, 'iklan_hasil'); if (!h.salah) { HD.hasil = h; gb(kini || HD.kini, stk); }
     }
   };
 })();

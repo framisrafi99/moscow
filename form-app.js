@@ -1460,6 +1460,8 @@
       menuAkun: [{ nm: 'Refresh aplikasi', klik: function () { M.segarkan(); } }, { nm: 'Profit bulanan', k: 'laporan' }, { nm: 'HPP & harga jual', k: 'hpp' },
         { nm: 'Keluar / ganti akun', klik: function () { M.sb.auth.signOut({ scope: 'local' }).then(function () { location.href = 'index.html'; }); } }]
     });
+    // 24 Des 2026: hasil iklan hari ini, diperbarui dari Shopee setiap aplikasi dibuka (iklan.js, sql/382)
+    var kp = el.querySelector('.bh-head'); if (kp && window.Iklan && Iklan.ringkas) { var ir = document.createElement('div'); ir.id = 'ikRingkas'; ir.hidden = true; ir.style.margin = '0 0 18px'; kp.insertAdjacentElement('afterend', ir); Iklan.ringkas(ir, M.sb, function () { ke('iklan'); }); }
   }
   function ukur() {
     var fr = C.frame; if (!fr || fr.hidden) return;
