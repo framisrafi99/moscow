@@ -46,9 +46,55 @@
   function pakaiDaftar() { try { return localStorage.getItem('crDaftar') !== 'tidak'; } catch (e) { return true; } }
   function perluDaftar(p) { return p !== 'shopee' && pakaiDaftar(); }
   function huruf(t) { return String(t == null ? '' : t).replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/[^\x20-\x7E\xA1-\xFF]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  // Nama barang memakai nama kita (kode -> nama), bukan judul marketplace yang panjang. Varian marketplace ditambahkan hanya kalau isinya belum terwakili; "Default" dibuang.
+  async function muatNama(sb) {
+    if (A.nama) return; try { var r = await sb.rpc('barang_barcode_daftar'); if (!r.error && Array.isArray(r.data)) { var N = {}; r.data.forEach(function (x) { N[x.k] = x.n; }); A.nama = N; } } catch (e) { }
+  }
+  function namaBarang(b) {
+    var v = /^default$/i.test(String(b.v || '').trim()) ? '' : String(b.v || '').trim(), n = b.k && A.nama && A.nama[b.k]; if (!n) return { t: v ? v + ' - ' + b.n : b.n, k: b.k || '' };
+    var t = n + (b.w ? ' ' + b.w : ''), ada = t.toLowerCase(), kurang = v.toLowerCase().split(/[^a-z0-9]+/).some(function (k) { return k && ada.indexOf(k) < 0; }); return { t: t + (v && kurang ? ' (' + v + ')' : ''), k: b.k };
+  }
+  function muatUkur() {
+    if (window.pdfjsLib) return Promise.resolve(true);
+    return new Promise(function (ok) { var s = document.createElement('script'); s.src = 'pdfjs.min.js?v=1'; s.onload = function () { try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdfjs.worker.min.js?v=1'; ok(true); } catch (e) { ok(false); } }; s.onerror = function () { s.remove(); ok(false); }; document.head.appendChild(s); });
+  }
+  // Ukur ruang kosong di bagian bawah label (satuan titik PDF). Halaman digambar di memori hanya untuk mencari baris terakhir yang ada tintanya; tidak disimpan. 0 = tidak bisa dipakai.
+  async function ruangKosong(isi) {
+    var dok = null;
+    try {
+      if (!window.pdfjsLib) return 0; dok = await window.pdfjsLib.getDocument({ data: Uint8Array.from(atob(isi), function (c) { return c.charCodeAt(0); }), isEvalSupported: false }).promise;
+      if (dok.numPages !== 1) return 0; var h = await dok.getPage(1); if (h.rotate) return 0;
+      var sk = 1.5, vp = h.getViewport({ scale: sk }), kv = document.createElement('canvas'); kv.width = Math.ceil(vp.width); kv.height = Math.ceil(vp.height);
+      var g = kv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, kv.width, kv.height); await h.render({ canvasContext: g, viewport: vp }).promise;
+      var D = g.getImageData(0, 0, kv.width, kv.height).data, br = kv.height - 1, l = kv.width * 4, ada = false;
+      for (; br >= 0 && !ada; br--) for (var i = br * l, z = i + l; i < z; i += 4) if (D[i] < 235 || D[i + 1] < 235 || D[i + 2] < 235) { ada = true; break; }
+      kv.width = 0; return ada ? (kv.height - 2 - br) / sk : 0;   // halaman yang terbaca kosong dianggap gagal diukur
+    } catch (e) { return 0; } finally { if (dok) try { dok.destroy(); } catch (e) { } }
+  }
+  async function huruf2(doc) { return doc._crF || (doc._crF = { b: await doc.embedFont(PDFLib.StandardFonts.HelveticaBold), n: await doc.embedFont(PDFLib.StandardFonts.Helvetica) }); }
+  // Tulis daftar barang di ruang kosong label yang sama. Huruf dicoba dari besar ke kecil, lalu dua kolom; paling kecil 8,5 titik supaya tetap terbaca. false = tidak muat.
+  async function tulisDiLabel(doc, hal, L, kosong) {
+    var F = await huruf2(doc), uk = hal.getSize(), bx = hal.getCropBox(), M = 12, atas = kosong - 7, bawah = 9, B = []; if (bx.x || bx.y || kosong < 34) return false;
+    L.forEach(function (x) { (x.b || []).forEach(function (b) { var n = namaBarang(b); B.push({ q: +b.q || 0, t: huruf((n.k ? n.k + ' ' : '') + n.t) }); }); }); if (!B.length) return false;
+    var tot = B.reduce(function (n, b) { return n + b.q; }, 0), jd = 'ISI PESANAN: ' + fmt(B.length) + ' jenis, ' + fmt(tot) + ' pcs', hit = PDFLib.rgb(0, 0, 0), putih = PDFLib.rgb(1, 1, 1);
+    var bagi = function (t, u, w) { var O = [''], i = 0; t.split(' ').forEach(function (k) { var g = O[i] ? O[i] + ' ' + k : k; if (F.b.widthOfTextAtSize(g, u) <= w || !O[i]) O[i] = g; else { O.push(k); i++; } }); return O.some(function (z) { return F.b.widthOfTextAtSize(z, u) > w; }) ? null : O; };
+    var C = [[14, 1], [13, 1], [12, 1], [11, 1], [10, 1], [9.5, 1], [9, 1], [10, 2], [9.5, 2], [9, 2], [8.5, 1], [8.5, 2]];
+    for (var c = 0; c < C.length; c++) {
+      var u = C[c][0], kol = C[c][1], sela = 8, lw = (uk.width - 2 * M - (kol - 1) * sela) / kol, qw = u * 2.1, tb = u * 1.16, tj = Math.min(11, u + 1), ruang = atas - bawah - tj - 7, O = [], muat = true, K = [[]], y = 0;
+      for (var i = 0; i < B.length && muat; i++) { var T = bagi(B[i].t, u, lw - qw - 4); if (!T) { muat = false; break; } var t = T.length * tb + u * .34; if (t > ruang) { muat = false; break; } if (y + t > ruang) { if (K.length === kol) { muat = false; break; } K.push([]); y = 0; } K[K.length - 1].push({ b: B[i], T: T, t: t }); y += t; }
+      if (!muat) continue;
+      hal.drawText(jd, { x: M, y: atas - tj, size: tj, font: F.b, color: hit }); hal.drawLine({ start: { x: M, y: atas - tj - 3 }, end: { x: uk.width - M, y: atas - tj - 3 }, thickness: .8, color: hit });
+      K.forEach(function (R, ki) { var x = M + ki * (lw + sela), yy = atas - tj - 7; R.forEach(function (z) { var q = fmt(z.b.q) + 'x', qu = Math.min(u, u * (qw - 3) / F.b.widthOfTextAtSize(q, u)), dasar = yy - u;
+        if (z.b.q > 1) hal.drawRectangle({ x: x, y: dasar - u * .26, width: qw, height: u * 1.24, color: hit });
+        hal.drawText(q, { x: x + (qw - F.b.widthOfTextAtSize(q, qu)) / 2, y: dasar, size: qu, font: F.b, color: z.b.q > 1 ? putih : hit });
+        z.T.forEach(function (s, si) { hal.drawText(s, { x: x + qw + 4, y: dasar - si * tb, size: u, font: F.b, color: hit }); }); yy -= z.t; }); });
+      return true;
+    }
+    return false;
+  }
   // Tiap panggilan mulai di halaman baru (dipasangkan dengan resinya). Beberapa pesanan dalam satu panggilan mengalir di satu halaman supaya hemat kertas.
   async function tulisDaftar(doc, L, ukuran) {
-    var F = doc._crF || (doc._crF = { b: await doc.embedFont(PDFLib.StandardFonts.HelveticaBold), n: await doc.embedFont(PDFLib.StandardFonts.Helvetica) });
+    var F = await huruf2(doc);
     var W = ukuran[0], H = ukuran[1], M = 12, hit = PDFLib.rgb(0, 0, 0), hal = null, y = 0;
     var potong = function (t, f, u, w, maks) {
       var K = huruf(t).split(' '), B = [''], i = 0; K.forEach(function (k) { while (f.widthOfTextAtSize(k, u) > w && k.length > 1) { var c = k.length; while (c > 1 && f.widthOfTextAtSize(k.slice(0, c), u) > w) c--; if (B[i]) { B.push(''); i++; } B[i] = k.slice(0, c); B.push(''); i++; k = k.slice(c); } var g = B[i] ? B[i] + ' ' + k : k; if (f.widthOfTextAtSize(g, u) <= w) B[i] = g; else { B.push(k); i++; } });
@@ -65,7 +111,7 @@
       var x = L[i], B = x.b || []; if (y - 30 - 34 < M) baru(); else if (i) y -= 10;
       kepala(x);
       for (var j = 0; j < B.length; j++) {
-        var b = B[j], xt = M + 40, w = W - M - xt, T = potong(b.v || b.n, F.b, 12, w, 2), S = potong((b.k ? b.k + '  ' : '') + (b.v ? b.n : ''), F.n, 8.5, w, 1), t2 = 5 + T.length * 13.5 + S.length * 10.5 + 3, q2 = fmt(b.q) + 'x';
+        var b = B[j], xt = M + 40, w = W - M - xt, nb = namaBarang(b), T = potong((nb.k ? nb.k + ' ' : '') + nb.t, F.b, 12, w, 3), S = nb.t === b.n ? [] : potong(b.n, F.n, 8.5, w, 1), t2 = 5 + T.length * 13.5 + S.length * 10.5 + 3, q2 = fmt(b.q) + 'x';
         if (y - t2 < M) { baru(); kepala(x, true); }
         if (+b.q > 1) hal.drawRectangle({ x: M, y: y - 21, width: 34, height: 18, color: hit });   // jumlah lebih dari 1 dibuat mencolok
         hal.drawText(q2, { x: M + (34 - F.b.widthOfTextAtSize(q2, 13)) / 2, y: y - 16.5, size: 13, font: F.b, color: +b.q > 1 ? PDFLib.rgb(1, 1, 1) : hit });
@@ -76,7 +122,7 @@
   }
   async function daftarSaja(L) {
     if (A.jalan || !L.length) return; A.jalan = { n: 0, dari: L.length, t: 'Menyiapkan daftar barang' }; A.pesan = null; gambar();
-    try { await muatPdf(); var d = await PDFLib.PDFDocument.create(); await tulisDaftar(d, L, [283, 425]); var u = URL.createObjectURL(new Blob([await d.save()], { type: 'application/pdf' })); A.jalan = null; A.pesan = { t: 'Daftar barang ' + fmt(L.length) + ' pesanan siap. Pilih printer dan kertas resi di jendela cetak. Cocokkan nomor resinya dengan resi yang sudah tercetak.' }; gambar(); cetakUrl(u); setTimeout(function () { URL.revokeObjectURL(u); }, 600000); }
+    try { await Promise.all([muatPdf(), muatNama(A.sb)]); var d = await PDFLib.PDFDocument.create(); await tulisDaftar(d, L, [283, 425]); var u = URL.createObjectURL(new Blob([await d.save()], { type: 'application/pdf' })); A.jalan = null; A.pesan = { t: 'Daftar barang ' + fmt(L.length) + ' pesanan siap. Pilih printer dan kertas resi di jendela cetak. Cocokkan nomor resinya dengan resi yang sudah tercetak.' }; gambar(); cetakUrl(u); setTimeout(function () { URL.revokeObjectURL(u); }, 600000); }
     catch (e) { A.jalan = null; A.pesan = { buruk: true, t: 'Daftar barang gagal dibuat: ' + e.message }; gambar(); }
   }
   // Ambil file resi untuk daftar pesanan (boleh campur toko) dan gabungkan jadi satu PDF, urut sesuai daftar. Dipakai layar ini dan Cek paket keluar.
@@ -100,19 +146,23 @@
         n += g.length; if (kabar) kabar(n);
       }
     };
-    await Promise.all([muatPdf(), kerja(), kerja()]);
-    var hasil = await PDFLib.PDFDocument.create(), jadi = {}, tanpa = 0;
+    var pd = L.some(function (x) { return perluDaftar(x.p); });
+    await Promise.all([muatPdf(), pd ? muatUkur() : null, pd ? muatNama(sb) : null, kerja(), kerja()]);
+    var hasil = await PDFLib.PDFDocument.create(), jadi = {}, tanpa = 0, lembar = 0;
     for (var k = 0; k < L.length; k++) for (var m = 0, F = file[kn(L[k].p, L[k].no)] || []; m < F.length; m++) {
       try { var s = await PDFLib.PDFDocument.load(F[m].pdf, { ignoreEncryption: true }), h = await hasil.copyPages(s, s.getPageIndices()); h.forEach(function (x) { hasil.addPage(x); }); F[m].no.forEach(function (n) { jadi[kn(L[k].p, n)] = 1; });
         if (m === F.length - 1 && perluDaftar(L[k].p)) {   // satu paket bisa memuat beberapa pesanan: semua isinya ditulis
           var nn = {}; F.forEach(function (f) { f.no.forEach(function (n) { nn[n] = 1; }); });
-          var isi = L.filter(function (x) { return x.p === L[k].p && nn[x.no] && (x.b || []).length; }), uk = h[0] ? h[0].getSize() : null, kecil = uk && uk.width <= uk.height && uk.width < 330 && uk.width > 200;
-          if (isi.length) try { await tulisDaftar(hasil, isi, kecil ? [uk.width, uk.height] : [283, 425]); } catch (e) { tanpa++; }
+          var isi = L.filter(function (x) { return x.p === L[k].p && nn[x.no] && (x.b || []).length; }), uk = h[0] ? h[0].getSize() : null, kecil = uk && uk.width <= uk.height && uk.width < 330 && uk.width > 200, dl = false;
+          // Satu label untuk satu paket: tulis di ruang kosongnya. Tidak muat, atau pesanannya dipecah beberapa paket: lembar sendiri.
+          if (isi.length && kecil && F.length === 1 && h.length === 1) try { dl = await tulisDiLabel(hasil, h[0], isi, await ruangKosong(F[m].pdf)); } catch (e) { dl = false; }
+          if (isi.length && !dl) lembar++;
+          if (isi.length && !dl) try { await tulisDaftar(hasil, isi, kecil ? [uk.width, uk.height] : [283, 425]); } catch (e) { tanpa++; }
         } }
       catch (e) { gagal.push({ p: L[k].p, no: L[k].no, alasan: 'file resi rusak' }); }
     }
     var ok = Object.keys(jadi).map(function (x) { var i = x.indexOf('|'); return { p: x.slice(0, i), no: x.slice(i + 1) }; }).filter(function (x) { return !gagal.some(function (g) { return g.p === x.p && g.no === x.no; }); });
-    return { ok: ok, gagal: gagal, tanpa: tanpa, url: ok.length ? URL.createObjectURL(new Blob([await hasil.save()], { type: 'application/pdf' })) : '' };
+    return { ok: ok, gagal: gagal, tanpa: tanpa, lembar: lembar, url: ok.length ? URL.createObjectURL(new Blob([await hasil.save()], { type: 'application/pdf' })) : '' };
   }
   async function siapkan(khusus) {
     if (A.jalan) return;
@@ -120,7 +170,7 @@
     var p = L[0].p; A.jalan = { n: 0, dari: L.length, t: 'Mengambil resi dari ' + NP[p] }; A.pesan = null; buang(); gambar();
     try {
       var h = await ambil(A.sb, L, function (n) { A.jalan.n = n; var e = $('crJalan'); if (e) e.textContent = teksJalan(); });
-      if (h.ok.length) A.hasil = { p: p, ins: L[0].ins, no: h.ok.map(function (x) { return x.no; }), url: h.url, gagal: h.gagal, tanpa: h.tanpa };
+      if (h.ok.length) A.hasil = { p: p, ins: L[0].ins, no: h.ok.map(function (x) { return x.no; }), url: h.url, gagal: h.gagal, tanpa: h.tanpa, lembar: h.lembar };
       else A.pesan = { buruk: true, t: 'Resi gagal diambil. ' + (h.gagal[0] ? 'Alasan: ' + h.gagal[0].alasan + '.' : '') };
     } catch (e) { A.pesan = { buruk: true, t: 'Resi gagal disiapkan: ' + e.message }; }
     A.jalan = null; gambar(); if (A.hasil) cetak();
@@ -142,7 +192,7 @@
 
   function kotakHasil() {
     var h = A.hasil; if (!h) return '';
-    return '<div class="cd" style="border:2px solid #2e9e5b"><h3 style="margin:0 0 4px">' + fmt(h.no.length) + ' resi ' + (h.ins ? 'INSTAN ' : '') + NP[h.p] + ' siap dicetak</h3><p style="margin:0 0 10px">Di jendela cetak, pilih printer resi dan ukuran kertas resinya.' + (perluDaftar(h.p) ? ' Setiap resi diikuti lembar daftar barangnya.' : '') + ' Setelah keluar semua, tekan tombol hijau.</p>' +
+    return '<div class="cd" style="border:2px solid #2e9e5b"><h3 style="margin:0 0 4px">' + fmt(h.no.length) + ' resi ' + (h.ins ? 'INSTAN ' : '') + NP[h.p] + ' siap dicetak</h3><p style="margin:0 0 10px">Di jendela cetak, pilih printer resi dan ukuran kertas resinya.' + (perluDaftar(h.p) ? ' Daftar barang ada di bagian bawah label.' + (h.lembar ? ' ' + fmt(h.lembar) + ' pesanan barangnya banyak, jadi daftarnya di lembar berikutnya.' : '') : '') + ' Setelah keluar semua, tekan tombol hijau.</p>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="tbl pri" id="crSelesai" style="background:#1c7a41;border-color:#1c7a41">Sudah keluar semua</button><button type="button" class="tbl" id="crLagi">Buka jendela cetak lagi</button><a class="tbl" href="' + h.url + '" target="_blank" rel="noopener" style="text-decoration:none">Buka file PDF</a><button type="button" class="tbl" id="crBatal">Batal</button></div>' +
       (h.tanpa ? '<p style="margin:12px 0 0;color:var(--merah)"><b>' + fmt(h.tanpa) + ' daftar barang gagal dibuat.</b> Resinya tetap tercetak; lihat isinya di menu Kemas paket.</p>' : '') +
       (h.gagal.length ? '<p style="margin:12px 0 0;color:var(--merah)"><b>' + fmt(h.gagal.length) + ' resi gagal diambil</b> dan tetap ada di tab Siap cetak:</p><ul style="margin:4px 0 0;padding-left:18px">' + h.gagal.slice(0, 10).map(function (g) { return '<li>' + esc(g.no) + ': ' + esc(g.alasan) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
