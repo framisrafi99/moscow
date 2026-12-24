@@ -9,7 +9,11 @@
 // =====================================================================
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const IG = 'https://graph.instagram.com';
+// Dua jenis token: system user portofolio (EAA..., host graph.facebook.com) atau Instagram Login (IG..., host graph.instagram.com).
+// Aplikasi Meta baru (Des 2026) hanya mendapat jenis pertama.
+const FB = 'https://graph.facebook.com/v25.0', IG_HOST = 'https://graph.instagram.com';
+const AKUN = 'moscowpaint';
+let IG = FB;
 const HARI_MEDIA = 90;
 function kunciServer(): string {
   const satu = Deno.env.get('SUPABASE_SECRET_KEY');
@@ -51,29 +55,59 @@ async function viewsDari(id: string): Promise<number | null> {
   } catch (_) { return null; } // sebagian jenis postingan tidak punya insights views
 }
 
+// Id akun Instagram @moscowpaint dari aset yang ditugaskan ke system user (langsung, atau lewat Page).
+async function cariAkun(): Promise<string> {
+  // deno-lint-ignore no-explicit-any
+  const ada: any[] = [];
+  let galat = '';
+  try { ada.push(...((await ambil('/me/assigned_instagram_accounts', { fields: 'id,username', limit: '50' })).data || [])); } catch (e) { galat = String((e as Error)?.message || e); }
+  if (!ada.some((x) => x.username === AKUN)) {
+    try {
+      const d = await ambil('/me/accounts', { fields: 'instagram_business_account{id,username}', limit: '50' });
+      // deno-lint-ignore no-explicit-any
+      (d.data || []).forEach((x: any) => { if (x.instagram_business_account) ada.push(x.instagram_business_account); });
+    } catch (e) { galat = galat || String((e as Error)?.message || e); }
+  }
+  const x = ada.find((y) => y.username === AKUN);
+  if (!x) throw new Error('Akun @' + AKUN + ' belum terbaca oleh token ini. Tugaskan akun Instagram dan Page-nya ke system user.' + (galat ? ' (' + galat + ')' : ''));
+  return String(x.id);
+}
+
 async function tarik() {
   const s = await sb.from('ig_sambungan').select('token,token_disimpan,token_berlaku_sampai').eq('id', 1).maybeSingle();
   if (s.error) throw new Error(s.error.message);
   if (!s.data || !s.data.token) return { lewat: 'belum ada token' };
   TOKEN = s.data.token;
+  const lewatFb = !/^IG/.test(TOKEN);
+  IG = lewatFb ? FB : IG_HOST;
 
   // Perpanjang token (boleh bila token sudah berumur >= 24 jam).
   let tokenBaru = '', berlaku: number | null = null;
   const sisa = s.data.token_berlaku_sampai ? new Date(s.data.token_berlaku_sampai).getTime() - Date.now() : 0;
   const umur = s.data.token_disimpan ? Date.now() - new Date(s.data.token_disimpan).getTime() : 0;
-  if (sisa < 15 * 864e5 && umur > 864e5) {
+  if (!lewatFb && sisa < 15 * 864e5 && umur > 864e5) {
     try {
       const r = await ambil('/refresh_access_token', { grant_type: 'ig_refresh_token' });
       if (r.access_token) { tokenBaru = r.access_token; berlaku = Number(r.expires_in) || null; TOKEN = tokenBaru; }
     } catch (_) { /* dicoba lagi pada tarik berikutnya */ }
   }
 
-  const me = await ambil('/me', { fields: 'user_id,username,followers_count,media_count' });
+  // Token system user: catat masa berlaku sebenarnya (0 = tidak kedaluwarsa), lalu cari akun Instagram yang ditugaskan.
+  let akar = '/me';
+  if (lewatFb) {
+    try {
+      const d = await ambil('/debug_token', { input_token: TOKEN });
+      const habis = Number(d.data?.expires_at) || 0;
+      await sb.from('ig_sambungan').update({ token_berlaku_sampai: habis ? new Date(habis * 1000).toISOString() : null }).eq('id', 1);
+    } catch (_) { /* tidak wajib */ }
+    akar = '/' + await cariAkun();
+  }
+  const me = await ambil(akar, { fields: lewatFb ? 'id,username,followers_count,media_count' : 'user_id,username,followers_count,media_count' });
 
   // deno-lint-ignore no-explicit-any
   const media: any[] = [];
   const batas = Date.now() - HARI_MEDIA * 864e5;
-  let d = await ambil('/me/media', { fields: 'id,shortcode,permalink,media_product_type,media_type,timestamp,like_count,comments_count,caption', limit: '50' });
+  let d = await ambil(akar + '/media', { fields: 'id,shortcode,permalink,media_product_type,media_type,timestamp,like_count,comments_count,caption', limit: '50' });
   for (let hal = 0; hal < 8; hal++) {
     let lewat = false;
     for (const m of d.data || []) {
