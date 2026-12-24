@@ -176,12 +176,13 @@
     if ($('kppSimpan')) $('kppSimpan').onclick = simpan; tombol();
   }
   function gambar() {
-    var D = A.d, T = [['semua', 'Semua barang', Object.keys(D.baris.reduce(function (m, x) { m[x.k] = 1; return m; }, {})).length], ['janggal', 'Harga janggal', saring('janggal').length], ['beda', 'Beda antar toko', saring('beda').length], ['belum', 'Belum dipasangkan', D.belum.length], ['riwayat', 'Riwayat harga', D.riwayat.length]].concat(window.KpBaru && bisaUbah() ? [['baru', 'Produk baru']] : []);
+    var D = A.d, T = [['semua', 'Semua barang', Object.keys(D.baris.reduce(function (m, x) { m[x.k] = 1; return m; }, {})).length], ['janggal', 'Harga janggal', saring('janggal').length], ['beda', 'Beda antar toko', saring('beda').length], ['belum', 'Belum dipasangkan', D.belum.length], ['riwayat', 'Riwayat harga', D.riwayat.length]].concat(window.KpBaru && bisaUbah() ? [['baru', 'Produk baru']] : [], window.KpFoto ? [['foto', 'Ganti foto']] : []);
     A.el.innerHTML = (A.pesan ? '<div class="msg ' + (A.pesan.buruk ? 'bad' : 'ok') + '">' + esc(A.pesan.t) + '</div>' : '') +
       '<div class="cd"><div class="kpl"><h3>Produk & harga</h3><span class="sb">satu pintu untuk 3 toko</span></div><div role="group" aria-label="Pilih daftar" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px">' + T.map(function (t) { var on = A.tab === t[0]; return '<button type="button" class="tbl" data-kpp-tab="' + t[0] + '" aria-pressed="' + on + '"' + (on ? ' style="background:var(--navy,#172434);color:#fff;border-color:var(--navy,#172434)"' : '') + '>' + t[1] + (t[2] == null ? '' : ' (' + fmt(t[2]) + ')') + '</button>'; }).join('') + '</div>' +
-      (A.tab === 'baru' ? '<div id="kppBaru"></div></div>' : '<input class="isian" type="search" id="kppCari" placeholder="Cari kode, nama, atau warna" aria-label="Cari barang" value="' + esc(A.cari) + '" style="max-width:340px;margin:0 0 10px"><div id="kppTabel"></div></div>') +
+      (A.tab === 'baru' || A.tab === 'foto' ? '<div id="kppBaru"></div></div>' : '<input class="isian" type="search" id="kppCari" placeholder="Cari kode, nama, atau warna" aria-label="Cari barang" value="' + esc(A.cari) + '" style="max-width:340px;margin:0 0 10px"><div id="kppTabel"></div></div>') +
       '<p class="sb">Harga dan stok toko ditarik tiap pagi: ' + TOKO.filter(function (t) { return D.ditarik[t[0]]; }).map(function (t) { return t[1] + ' ' + jam(D.ditarik[t[0]]); }).join(', ') + '. Stok asli = Kantor Packing + Gudang utama.' + (D.hpp ? ' Selisih = harga toko terendah dikurangi HPP, belum dikurangi potongan toko dan iklan.' : '') + ' Stok toko masih diatur Master Online.</p>';
     A.el.querySelectorAll('[data-kpp-tab]').forEach(function (b) { b.onclick = function () { A.tab = b.getAttribute('data-kpp-tab'); A.pesan = null; gambar(); }; });
+    if (A.tab === 'foto') return KpFoto.gambar($('kppBaru'), A.sb, A.d);
     if (A.tab === 'baru') return KpBaru.gambar($('kppBaru'), A.sb, A.d);
     $('kppCari').oninput = function () { A.cari = this.value; isiTabel(); };
     isiTabel();
