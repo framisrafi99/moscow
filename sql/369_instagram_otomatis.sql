@@ -257,3 +257,17 @@ $c$);
 
 insert into public.sql_terpasang (file, dipasang, cara) values ('369_instagram_otomatis.sql', now(), 'Claude')
 on conflict (file) do nothing;
+
+-- 5. Dua angka views: views = tanpa iklan (dipakai KPI), views_total = termasuk iklan/boost dan Facebook (pembanding) ----
+alter table public.ig_media add column if not exists views_total int;
+create or replace function public.ig_simpan_total(p jsonb) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  update ig_media m set views_total = (x ->> 'views_total')::int
+  from jsonb_array_elements(coalesce(p, '[]'::jsonb)) x
+  where m.id = x ->> 'id' and (x ->> 'views_total') is not null;
+  get diagnostics n = row_count; return n;
+end $$;
+revoke all on function public.ig_simpan_total(jsonb) from public, anon, authenticated;
+grant execute on function public.ig_simpan_total(jsonb) to service_role;

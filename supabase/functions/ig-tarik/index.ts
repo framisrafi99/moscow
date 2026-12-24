@@ -45,11 +45,11 @@ async function ambil(path: string, q: Record<string, string> = {}): Promise<any>
 function shortcodeDari(link: string) { const m = String(link || '').match(/\/(?:reels?|p|tv)\/([A-Za-z0-9_-]+)/); return m ? m[1] : null; }
 
 // deno-lint-ignore no-explicit-any
-async function viewsDari(id: string): Promise<number | null> {
+async function viewsDari(id: string, metrik = 'views'): Promise<number | null> {
   try {
-    const d = await ambil('/' + id + '/insights', { metric: 'views' });
+    const d = await ambil('/' + id + '/insights', { metric: metrik });
     // deno-lint-ignore no-explicit-any
-    const m = (d.data || []).find((x: any) => x.name === 'views');
+    const m = (d.data || []).find((x: any) => x.name === metrik);
     const v = m && (m.values ? m.values[0]?.value : m.total_value?.value);
     return typeof v === 'number' ? v : null;
   } catch (_) { return null; } // sebagian jenis postingan tidak punya insights views
@@ -130,6 +130,8 @@ async function tarik() {
     const grup = perlu.slice(i, i + 5);
     const hasil = await Promise.all(grup.map((m) => viewsDari(m.id)));
     grup.forEach((m, j) => { m.views = hasil[j]; });
+    // total_views (termasuk iklan dan Facebook) hanya tersedia di graph.facebook.com.
+    if (lewatFb) { const tot = await Promise.all(grup.map((m) => viewsDari(m.id, 'total_views'))); grup.forEach((m, j) => { m.views_total = tot[j]; }); }
   }
 
   return {
@@ -150,5 +152,9 @@ Deno.serve(async (req) => {
   if (p.lewat) return json({ ok: true, lewat: p.lewat });
   const r = await sb.rpc('ig_simpan_hasil', { p });
   if (r.error) return json({ ok: false, pesan: r.error.message }, 500);
+  if (p.ok) {
+    const t = await sb.rpc('ig_simpan_total', { p: p.media.filter((m: { views_total?: number | null }) => typeof m.views_total === 'number').map((m: { id: string; views_total: number }) => ({ id: m.id, views_total: m.views_total })) });
+    if (t.error) p.pesan = 'views_total: ' + t.error.message;
+  }
   return json({ ok: !!p.ok, hasil: r.data, pesan: p.pesan || null, media: p.media ? p.media.length : 0 });
 });
