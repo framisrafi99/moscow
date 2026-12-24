@@ -52,7 +52,7 @@
   }
   function namaBarang(b) {
     var v = /^default$/i.test(String(b.v || '').trim()) ? '' : String(b.v || '').trim(), n = b.k && A.nama && A.nama[b.k]; if (!n) return { t: v ? v + ' - ' + b.n : b.n, k: b.k || '' };
-    var t = n + (b.w ? ' ' + b.w : ''), ada = t.toLowerCase(), kurang = v.toLowerCase().split(/[^a-z0-9]+/).some(function (k) { return k && ada.indexOf(k) < 0; }); return { t: t + (v && kurang ? ' (' + v + ')' : ''), k: b.k };
+    var w = /ochre/i.test(v) && /^gold yellow$/i.test(b.w || '') ? 'OCHRE' : b.w, t = n + (w ? ' ' + w : ''), ada = t.toLowerCase(), kurang = v.toLowerCase().split(/[^a-z0-9]+/).some(function (k) { return k && ada.indexOf(k) < 0; }); return { t: t + (v && kurang ? ' (' + v + ')' : ''), k: b.k };
   }
   function muatUkur() {
     if (window.pdfjsLib) return Promise.resolve(true);
@@ -74,7 +74,7 @@
   async function huruf2(doc) { return doc._crF || (doc._crF = { b: await doc.embedFont(PDFLib.StandardFonts.HelveticaBold), n: await doc.embedFont(PDFLib.StandardFonts.Helvetica) }); }
   // Tulis daftar barang di ruang kosong label yang sama. Huruf dicoba dari besar ke kecil, lalu dua kolom; paling kecil 8,5 titik supaya tetap terbaca. false = tidak muat.
   async function tulisDiLabel(doc, hal, L, kosong) {
-    var F = await huruf2(doc), uk = hal.getSize(), bx = hal.getCropBox(), M = 12, atas = kosong - 7, bawah = 9, B = []; if (bx.x || bx.y || kosong < 34) return false;
+    var F = await huruf2(doc), uk = hal.getSize(), bx = hal.getCropBox(), M = 20, atas = kosong - 7, bawah = 9, B = []; if (bx.x || bx.y || kosong < 34) return false;
     L.forEach(function (x) { (x.b || []).forEach(function (b) { var n = namaBarang(b); B.push({ q: +b.q || 0, t: huruf((n.k ? n.k + ' ' : '') + n.t) }); }); }); if (!B.length) return false;
     var tot = B.reduce(function (n, b) { return n + b.q; }, 0), jd = 'ISI PESANAN: ' + fmt(B.length) + ' jenis, ' + fmt(tot) + ' pcs', hit = PDFLib.rgb(0, 0, 0), putih = PDFLib.rgb(1, 1, 1);
     var bagi = function (t, u, w) { var O = [''], i = 0; t.split(' ').forEach(function (k) { var g = O[i] ? O[i] + ' ' + k : k; if (F.b.widthOfTextAtSize(g, u) <= w || !O[i]) O[i] = g; else { O.push(k); i++; } }); return O.some(function (z) { return F.b.widthOfTextAtSize(z, u) > w; }) ? null : O; };
