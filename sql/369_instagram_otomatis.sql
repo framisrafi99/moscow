@@ -176,6 +176,8 @@ begin
   return jsonb_build_object('ok', true, 'media', n_media, 'konten', n_konten, 'belum_tercatat', n_belum);
 end $$;
 revoke all on function public.ig_simpan_hasil(jsonb) from public, anon, authenticated;
+grant execute on function public.ig_simpan_hasil(jsonb) to service_role;  -- hanya Edge Function ig-tarik
+grant select, update on public.ig_sambungan to service_role;
 
 -- 3. Panggil robot sekarang (dipakai jadwal dan tombol) ---------------------------------
 create or replace function public._ig_panggil() returns void
