@@ -12,7 +12,7 @@
   function jam(w) { var d = new Date(Date.parse(w) + 8 * 3600e3).toISOString(); return d.slice(8, 10) + '/' + d.slice(5, 7) + ' ' + d.slice(11, 16); }
   function titik(p) { var t = TOKO.filter(function (x) { return x[0] === p; })[0]; return '<span aria-hidden="true" style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:' + t[2] + '"></span>'; }
   var A = { el: null, sb: null, d: null, tab: 'semua', cari: '', buka: {}, isi: {}, pesan: null, sibuk: false, u: null };
-  function mode(p) { return (A.d.ubah || {})[p] || ''; }   // '' = belum dibuka | uji = hanya manajemen, berhenti di toko pertama yang gagal | ya
+  function mode(p) { return (A.d.ubah || {})[p] || ''; }   // '' = belum dibuka | uji = berhenti di toko pertama yang gagal | ya
   function bisaUbah() { return TOKO.some(function (t) { return mode(t[0]); }); }
 
   async function muat() {
@@ -117,7 +117,7 @@
       isi += '<p class="sb" style="margin:0">HPP ' + (U.hpp ? 'Rp ' + fmt(U.hpp) : 'belum ada') + ' · harga di Master Data ' + (U.hj ? 'Rp ' + fmt(U.hj) : '–') + '</p>' +
         '<label style="font-weight:700">Harga baru (Rp)<input class="isian" id="kppUHarga" type="text" inputmode="numeric" autocomplete="off" value="' + (U.harga ? fmt(U.harga) : '') + '" style="font-size:22px;font-weight:800;margin:4px 0 0"></label>' +
         '<div>' + TOKO.map(function (t) { var o = U.toko[t[0]], V = varian(t[0]), H = V.map(function (y) { return +y.h; }), a = Math.min.apply(0, H), z = Math.max.apply(0, H); return '<label style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--garis)' + (o.ada && o.m ? '' : ';color:var(--abu)') + '"><input type="checkbox" data-kpp-utoko="' + t[0] + '"' + (o.c ? ' checked' : '') + (o.ada && o.m ? '' : ' disabled') + '><span style="flex:1">' + titik(t[0]) + t[1] + '<small style="display:block;color:var(--abu)">' + (!o.ada ? 'tidak dijual atau belum dipasangkan' : !o.m ? 'belum dibuka, ubah di Master Online' : fmt(V.length) + ' varian') + '</small></span>' + (o.ada ? '<b>' + fmt(a) + (z > a ? '–' + fmt(z) : '') + '</b>' : '') + '</label>'; }).join('') + '</div>' +
-        (Object.keys(U.toko).some(function (p) { return U.toko[p].m === 'uji'; }) ? '<p class="sb" style="margin:0">Masa uji: hanya akun manajemen. Kalau satu toko gagal, toko berikutnya tidak dikirim.</p>' : '') +
+        (Object.keys(U.toko).some(function (p) { return U.toko[p].m === 'uji'; }) ? '<p class="sb" style="margin:0">Kalau satu toko gagal, toko berikutnya tidak dikirim.</p>' : '') +
         '<div id="kppURingkas"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="tbl pri" id="kppUKirim" disabled>Ubah harga di toko</button><button type="button" class="tbl" id="kppUTutup">Batal</button></div>';
     }
     e.innerHTML = '<div style="background:#fff;border-radius:16px;padding:18px;width:min(520px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px">' + isi + '</div>';
