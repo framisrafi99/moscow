@@ -128,6 +128,22 @@
       (R.riwayat.length ? '<h4 style="margin:0 0 4px;font-size:15px">Perubahan iklan</h4>' + R.riwayat.slice(0, 10).map(function (x) { return '<div style="padding:8px 0;border-top:1px solid var(--garis);font-size:13.5px"><b>' + (x.aksi === 'keluar' ? 'Dikeluarkan' : 'Dimasukkan lagi') + ': ' + esc((x.kode || '').split(', ').slice(0, 3).join(', ')) + '</b> ' + esc(String(x.nama || '').slice(0, 60)) + '<small style="display:block;color:var(--abu)">' + tgl(new Date(Date.parse(x.w) + 8 * 3600e3).toISOString()) + ' ' + jm(x.w) + ' · ' + esc(x.oleh || '') + ' · <span' + (x.hasil === 'ok' ? '' : ' style="color:#B42318"') + '>' + (HS[x.hasil] || esc(x.hasil)) + '</span>' + (x.pesan ? '. ' + esc(x.pesan) : '') + '</small>' + (bd(x) ? '<small style="display:block">' + bd(x) + '</small>' : '') + '</div>'; }).join('') : '') +
       (R.keluar.length ? '<details style="border-top:1px solid var(--garis);padding-top:10px"><summary style="font-size:15px">Produk di luar iklan (' + R.keluar.length + ')</summary><p class="sb" style="margin:4px 0">Tidak ikut iklan otomatis toko Shopee.</p>' + R.keluar.map(function (x) { return '<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--garis);font-size:13.5px"><span><b>' + esc((x.kode || '').split(', ').slice(0, 3).join(', ')) + '</b> ' + esc(String(x.nama).slice(0, 70)) + '</span>' + (R.boleh ? '<button type="button" class="tbl" style="padding:6px 10px;font-size:12.5px;white-space:nowrap" data-ik-atur="' + esc(x.id) + '" data-a="masuk"' + (AT.jalan ? ' disabled' : '') + '>' + (AT.jalan === x.id ? 'Mengirim…' : 'Masukkan lagi') + '</button>' : '') + '</div>'; }).join('') + '</details>' : '');
   }
+  // ---------- Peringatan (24 Des 2026, sql/384) ----------
+  // Produk diiklankan tapi kosong di toko, dan biaya harian yang melonjak. Tidak tampil kalau tidak ada masalah.
+  var PG = null;
+  function pgLonjak(G) { return [[G.hari, 'Hari ini'], [G.kemarin, 'Kemarin']].filter(function (x) { return x[0] && x[0].lonjak; }); }
+  function pgSingkat() {
+    if (!PG) return ''; var K = PG.kosong || [], U = pgLonjak(PG), t = U.map(function (x) { return 'Biaya iklan ' + x[1].toLowerCase() + ' melonjak: ' + rpL(x[0].biaya) + ', biasanya ' + rpL(x[0].biasa) + '.'; }).concat(K.length ? [K.length + ' produk diiklankan tapi stoknya kosong: ' + K.map(function (p) { return p.kode || 'tanpa kode'; }).join(', ') + '.'] : []);
+    return t.length ? '<div class="msg bad" style="margin:0">' + t.map(esc).join('<br>') + '</div>' : '';
+  }
+  function ingatHtml(G, H) {
+    if (!G) return ''; var K = G.kosong || [], U = pgLonjak(G); if (!K.length && !U.length) return '';
+    return '<div class="kpl"><h3>Perlu dicek</h3><span class="sb">' + (K.length ? 'stok toko dibaca jam ' + jm(K[0].dibaca) + ' WITA' : '') + '</span></div>' +
+      U.map(function (x) { return '<div class="msg bad" style="margin:0 0 10px"><b>Biaya iklan melonjak.</b> ' + x[1] + ' ' + rpL(x[0].biaya) + ', biasanya ' + rpL(x[0].biasa) + ' sehari. Cek anggaran iklan di Seller Center.</div>'; }).join('') +
+      (K.length ? '<p style="margin:0 0 4px"><b>' + K.length + ' produk diiklankan, tetapi stoknya kosong di Shopee.</b></p>' + K.map(function (p) {
+        return '<div style="padding:8px 0;border-top:1px solid var(--garis);font-size:13.5px"><b>' + esc(p.kode || 'Tanpa kode') + '</b> ' + esc(String(p.nama || '').slice(0, 60)) + '<small style="display:block;color:var(--abu)">' + (Number(p.kp) > 0 ? 'Di Kantor Packing tercatat ' + Number(p.kp).toLocaleString('id-ID') + ' pcs. Hitung barangnya, lalu isi stok toko.' : Number(p.gudang) > 0 ? 'Di Gudang Utama tercatat ' + Number(p.gudang).toLocaleString('id-ID') + ' pcs. Pindahkan dulu ke Kantor Packing.' : 'Barangnya memang habis. Isi lagi, atau keluarkan dari iklan.') + '</small>' +
+          (H && !(Number(p.kp) > 0 || Number(p.gudang) > 0) ? tbAtur(p, H).replace(/^<br>/, '') : '') + '</div>'; }).join('') : '');
+  }
   function tanyaAtur(id, aksi, H, kirim) {
     if (document.getElementById('ikTanya') || AT.jalan) return; var P = H.produk || [], p = P.filter(function (x) { return x.id === id; })[0], k = AT.r.keluar.filter(function (x) { return x.id === id; })[0], q = p || k || {}, tot = P.reduce(function (a, x) { return a + Number(x.biaya); }, 0), bg = p && tot ? p.biaya / tot : 0, pulang = document.activeElement;
     var e = document.createElement('div'); e.id = 'ikTanya'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-labelledby', 'ikTj'); e.style.cssText = 'position:fixed;inset:0;z-index:999;background:rgba(12,31,64,.55);display:flex;align-items:center;justify-content:center;padding:16px';
@@ -260,13 +276,14 @@
       var salah = function (x) { return x.error || !x.data || !x.data.ok ? (x.error && x.error.message) || (x.data && x.data.pesan) || 'coba lagi' : ''; };
       if (salah(H) && salah(r)) { el.innerHTML = '<div class="msg bad">Data iklan gagal dimuat: ' + esc(salah(H)) + '</div>'; return; }
       var D = salah(r) ? null : olah(r.data), hs = salah(H) ? null : H.data;
-      el.innerHTML = '<style>' + CSS + '</style><div class="ik"><div class="cd" id="ikKini"' + (HD.kini ? '' : ' hidden') + '>' + kiniHtml(HD.kini, 'jalan') + '</div><div id="ikAtas" class="ik"></div><div class="cd" id="ikProduk"' + (hs ? '' : ' hidden') + '></div><div class="cd" id="ikAtur" hidden></div><div class="cd"' + (D ? '' : ' hidden') + '><details id="ikRiwayat"><summary>Rincian biaya per bulan dan per minggu</summary><div id="ikLama" style="margin-top:12px"></div></details></div></div>';
+      el.innerHTML = '<style>' + CSS + '</style><div class="ik"><div class="cd" id="ikKini"' + (HD.kini ? '' : ' hidden') + '>' + kiniHtml(HD.kini, 'jalan') + '</div><div class="cd" id="ikIngat" hidden></div><div id="ikAtas" class="ik"></div><div class="cd" id="ikProduk"' + (hs ? '' : ' hidden') + '></div><div class="cd" id="ikAtur" hidden></div><div class="cd"' + (D ? '' : ' hidden') + '><details id="ikRiwayat"><summary>Rincian biaya per bulan dan per minggu</summary><div id="ikLama" style="margin-top:12px"></div></details></div></div>';
       if (D) gambar(document.getElementById('ikLama'), r.data);
       var atas = function () { document.getElementById('ikAtas').innerHTML = hs ? kartu(hs, D) : '<div class="msg bad">Hasil iklan gagal dimuat: ' + esc(salah(H)) + '</div>'; };
       var isi = function () {
         var p = document.getElementById('ikProduk'); if (!p || !hs) return; p.innerHTML = produk(hs);
         var w = document.getElementById('ikAtur'), bk = w.querySelector('details'), tb0 = bk && bk.open; w.innerHTML = aturHtml(); w.hidden = !w.innerHTML; bk = w.querySelector('details'); if (bk && tb0) bk.open = true;
-        document.querySelectorAll('#ikProduk [data-ik-atur], #ikAtur [data-ik-atur]').forEach(function (b) { b.onclick = function () { tanyaAtur(b.getAttribute('data-ik-atur'), b.getAttribute('data-a'), hs, kirimAtur); }; });
+        var g = document.getElementById('ikIngat'); g.innerHTML = ingatHtml(PG, hs); g.hidden = !g.innerHTML;
+        document.querySelectorAll('#ikIngat [data-ik-atur], #ikProduk [data-ik-atur], #ikAtur [data-ik-atur]').forEach(function (b) { b.onclick = function () { tanyaAtur(b.getAttribute('data-ik-atur'), b.getAttribute('data-a'), hs, kirimAtur); }; });
         p.querySelectorAll('[data-ik-s]').forEach(function (b) { b.onclick = function () { SAR = b.getAttribute('data-ik-s'); isi(); }; });
         document.getElementById('ikBulan').onchange = async function () { var s = this; s.disabled = true; var z = await Promise.resolve(sb.rpc('iklan_hasil', { p_bulan: s.value })).catch(function () { return { error: { message: 'Internet terputus.' } }; }); if (salah(z)) { s.disabled = false; s.value = hs.bulan; return; } hs = z.data; SAR = ''; atas(); isi(); };
       };
@@ -280,6 +297,7 @@
         await bacaAtur(); isiTetap(); var a = document.getElementById('ikAtur'); if (a && !a.hidden) a.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       };
       atas(); isi();
+      tanya(sb, 'iklan_peringatan').then(function (z) { if (!z.salah) { PG = z; if (document.getElementById('ikIngat')) isiTetap(); } });
       bacaAtur().then(function () { if (AT.r && AT.r.boleh && Date.now() - AT.segar > 10 * 60000) { AT.segar = Date.now(); fungsi({ aksi: 'baca' }).then(function (d) { if (d.ok) bacaAtur(); }); } });
       hidup(el, sb, function (K, st) { var k = document.getElementById('ikKini'); if (k && K) { k.hidden = false; k.innerHTML = kiniHtml(K, st); } }, async function () {
         if (!hs) return; var z = await tanya(sb, 'iklan_hasil', { p_bulan: hs.bulan }); if (z.salah || z.bulan !== hs.bulan || !document.getElementById('ikProduk')) return;
@@ -290,10 +308,11 @@
     ringkas: async function (el, sb, buka) {
       var gb = function (K, st) {
         if (!document.body.contains(el) || !K) return; el.hidden = false; var H = HD.hasil, R = H ? saran(H, null) : null;
-        el.innerHTML = '<style>' + CSS + '</style><div class="cd ik">' + kiniHtml(K, st).replace('<h3>Hari ini</h3>', '<h3>Iklan hari ini</h3>') + (R ? '<div class="ik-pt"><b>' + esc(R.putusan) + '</b><span>Bulan ini biaya iklan Shopee ' + jt(R.B.ini.b) + ', ' + persen(R.rasio * 100) + ' dari penjualan toko</span></div>' : '') + '<button type="button" class="tbl pri" style="align-self:flex-start">Lihat hasil iklan</button></div>';
+        el.innerHTML = '<style>' + CSS + '</style><div class="cd ik">' + kiniHtml(K, st).replace('<h3>Hari ini</h3>', '<h3>Iklan hari ini</h3>') + (R ? '<div class="ik-pt"><b>' + esc(R.putusan) + '</b><span>Bulan ini biaya iklan Shopee ' + jt(R.B.ini.b) + ', ' + persen(R.rasio * 100) + ' dari penjualan toko</span></div>' : '') + pgSingkat() + '<button type="button" class="tbl pri" style="align-self:flex-start">Lihat hasil iklan</button></div>';
         el.querySelector('button').onclick = buka;
       };
       gb(HD.kini, 'jalan'); var kini = null, stk = 'jalan'; hidup(el, sb, function (K, st) { kini = K; stk = st; gb(K, st); });
+      tanya(sb, 'iklan_peringatan').then(function (z) { if (!z.salah) { PG = z; gb(kini || HD.kini, stk); } });
       var h = await tanya(sb, 'iklan_hasil'); if (!h.salah) { HD.hasil = h; gb(kini || HD.kini, stk); }
     }
   };
