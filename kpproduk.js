@@ -12,7 +12,7 @@
   function jam(w) { var d = new Date(Date.parse(w) + 8 * 3600e3).toISOString(); return d.slice(8, 10) + '/' + d.slice(5, 7) + ' ' + d.slice(11, 16); }
   function titik(p) { var t = TOKO.filter(function (x) { return x[0] === p; })[0]; return '<span aria-hidden="true" style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:' + t[2] + '"></span>'; }
   var A = { el: null, sb: null, d: null, tab: 'semua', cari: '', buka: {}, isi: {}, pesan: null, sibuk: false, u: null };
-  function mode(p) { return (A.d.ubah || {})[p] || ''; }   // '' = belum dibuka | uji = hanya manajemen, satu toko sekali kirim | ya
+  function mode(p) { return (A.d.ubah || {})[p] || ''; }   // '' = belum dibuka | uji = hanya manajemen, berhenti di toko pertama yang gagal | ya
   function bisaUbah() { return TOKO.some(function (t) { return mode(t[0]); }); }
 
   async function muat() {
@@ -85,7 +85,7 @@
   function bukaUbah(kw) {
     if (A.u) return; var i = kw.lastIndexOf('|'), k = kw.slice(0, i), w = kw.slice(i + 1), L = A.d.baris.filter(function (x) { return x.k === k && (w === '*' || x.w === w); }); if (!L.length) return;
     var U = A.u = { k: k, w: w === '*' ? '' : w, semua: w === '*' && L.length > 1, L: L, n: L[0].n, hpp: +L[0].hpp || 0, hj: +L[0].hj || 0, harga: '', toko: {}, yakin: false, token: 'H' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12) };
-    var satu = false; TOKO.forEach(function (t) { var ada = L.some(function (x) { return x.h[t[0]]; }), m = mode(t[0]); U.toko[t[0]] = { ada: ada, m: m, c: !!(ada && m && !(m === 'uji' && satu)) }; if (U.toko[t[0]].c) satu = true; });
+    TOKO.forEach(function (t) { var ada = L.some(function (x) { return x.h[t[0]]; }), m = mode(t[0]); U.toko[t[0]] = { ada: ada, m: m, c: !!(ada && m) }; });
     gambarUbah();
   }
   function tutupUbah() { if (A.u && A.u.jalan) return; var e = $('kppUbah'), segar = A.u && A.u.hasil; if (e) e.remove(); A.u = null; if (segar) muat(); }
@@ -117,13 +117,13 @@
       isi += '<p class="sb" style="margin:0">HPP ' + (U.hpp ? 'Rp ' + fmt(U.hpp) : 'belum ada') + ' · harga di Master Data ' + (U.hj ? 'Rp ' + fmt(U.hj) : '–') + '</p>' +
         '<label style="font-weight:700">Harga baru (Rp)<input class="isian" id="kppUHarga" type="text" inputmode="numeric" autocomplete="off" value="' + (U.harga ? fmt(U.harga) : '') + '" style="font-size:22px;font-weight:800;margin:4px 0 0"></label>' +
         '<div>' + TOKO.map(function (t) { var o = U.toko[t[0]], V = varian(t[0]), H = V.map(function (y) { return +y.h; }), a = Math.min.apply(0, H), z = Math.max.apply(0, H); return '<label style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--garis)' + (o.ada && o.m ? '' : ';color:var(--abu)') + '"><input type="checkbox" data-kpp-utoko="' + t[0] + '"' + (o.c ? ' checked' : '') + (o.ada && o.m ? '' : ' disabled') + '><span style="flex:1">' + titik(t[0]) + t[1] + '<small style="display:block;color:var(--abu)">' + (!o.ada ? 'tidak dijual atau belum dipasangkan' : !o.m ? 'belum dibuka, ubah di Master Online' : fmt(V.length) + ' varian') + '</small></span>' + (o.ada ? '<b>' + fmt(a) + (z > a ? '–' + fmt(z) : '') + '</b>' : '') + '</label>'; }).join('') + '</div>' +
-        (Object.keys(U.toko).some(function (p) { return U.toko[p].m === 'uji'; }) ? '<p class="sb" style="margin:0">Masa uji: satu toko sekali kirim, hanya akun manajemen.</p>' : '') +
+        (Object.keys(U.toko).some(function (p) { return U.toko[p].m === 'uji'; }) ? '<p class="sb" style="margin:0">Masa uji: hanya akun manajemen. Kalau satu toko gagal, toko berikutnya tidak dikirim.</p>' : '') +
         '<div id="kppURingkas"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="tbl pri" id="kppUKirim" disabled>Ubah harga di toko</button><button type="button" class="tbl" id="kppUTutup">Batal</button></div>';
     }
     e.innerHTML = '<div style="background:#fff;border-radius:16px;padding:18px;width:min(520px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px">' + isi + '</div>';
     if ($('kppUTutup')) $('kppUTutup').onclick = tutupUbah;
     if ($('kppUHarga')) { var i = $('kppUHarga'); i.focus(); i.oninput = function () { U.harga = +i.value.replace(/\D/g, '').slice(0, 9) || ''; i.value = U.harga ? fmt(U.harga) : ''; U.yakin = false; ringkasUbah(); }; }
-    e.querySelectorAll('[data-kpp-utoko]').forEach(function (b) { b.onchange = function () { var p = b.getAttribute('data-kpp-utoko'); if (b.checked && U.toko[p].m === 'uji') Object.keys(U.toko).forEach(function (q) { if (q !== p) U.toko[q].c = false; }); U.toko[p].c = b.checked; e.querySelectorAll('[data-kpp-utoko]').forEach(function (x) { x.checked = U.toko[x.getAttribute('data-kpp-utoko')].c; }); U.yakin = false; ringkasUbah(); }; });
+    e.querySelectorAll('[data-kpp-utoko]').forEach(function (b) { b.onchange = function () { var p = b.getAttribute('data-kpp-utoko'); U.toko[p].c = b.checked; e.querySelectorAll('[data-kpp-utoko]').forEach(function (x) { x.checked = U.toko[x.getAttribute('data-kpp-utoko')].c; }); U.yakin = false; ringkasUbah(); }; });
     if ($('kppUKirim')) { $('kppUKirim').onclick = kirimUbah; ringkasUbah(); }
   }
   async function kirimUbah() {
@@ -133,6 +133,7 @@
       var r = v.R[i], d;
       try { var z = await A.sb.functions.invoke('harga-kirim', { body: { aksi: 'ubah', platform: r.p, id_produk: r.ip, token: U.token, yakin: U.yakin, sku: r.sku.map(function (s) { return { id: s.id, harga: s.harga }; }) } }); d = z.data; if (!d) { try { d = await z.error.context.json(); } catch (e) { d = { pesan: 'Internet terputus. Cek Riwayat harga sebelum mengulang.' }; } } } catch (e) { d = { pesan: 'Internet terputus. Cek Riwayat harga sebelum mengulang.' }; }
       H.push({ p: r.p, nama: r.n, n: d.jumlah || r.sku.length, hasil: d.ok ? d.hasil : 'gagal', pesan: d.pesan }); var e = $('kppUN'); if (e) e.textContent = fmt(i + 1);
+      if (mode(r.p) === 'uji' && !/^(ok|sama)$/.test(H[H.length - 1].hasil)) { v.R.slice(i + 1).forEach(function (x) { H.push({ p: x.p, nama: x.n, n: x.sku.length, hasil: 'gagal', pesan: 'Tidak dikirim karena yang sebelumnya belum berhasil.' }); }); break; }
     }
     U.jalan = false; U.hasil = H; gambarUbah();
   }
@@ -175,12 +176,13 @@
     if ($('kppSimpan')) $('kppSimpan').onclick = simpan; tombol();
   }
   function gambar() {
-    var D = A.d, T = [['semua', 'Semua barang', Object.keys(D.baris.reduce(function (m, x) { m[x.k] = 1; return m; }, {})).length], ['janggal', 'Harga janggal', saring('janggal').length], ['beda', 'Beda antar toko', saring('beda').length], ['belum', 'Belum dipasangkan', D.belum.length], ['riwayat', 'Riwayat harga', D.riwayat.length]];
+    var D = A.d, T = [['semua', 'Semua barang', Object.keys(D.baris.reduce(function (m, x) { m[x.k] = 1; return m; }, {})).length], ['janggal', 'Harga janggal', saring('janggal').length], ['beda', 'Beda antar toko', saring('beda').length], ['belum', 'Belum dipasangkan', D.belum.length], ['riwayat', 'Riwayat harga', D.riwayat.length]].concat(window.KpBaru && bisaUbah() ? [['baru', 'Produk baru']] : []);
     A.el.innerHTML = (A.pesan ? '<div class="msg ' + (A.pesan.buruk ? 'bad' : 'ok') + '">' + esc(A.pesan.t) + '</div>' : '') +
-      '<div class="cd"><div class="kpl"><h3>Produk & harga</h3><span class="sb">satu pintu untuk 3 toko</span></div><div role="group" aria-label="Pilih daftar" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px">' + T.map(function (t) { var on = A.tab === t[0]; return '<button type="button" class="tbl" data-kpp-tab="' + t[0] + '" aria-pressed="' + on + '"' + (on ? ' style="background:var(--navy,#172434);color:#fff;border-color:var(--navy,#172434)"' : '') + '>' + t[1] + ' (' + fmt(t[2]) + ')</button>'; }).join('') + '</div>' +
-      '<input class="isian" type="search" id="kppCari" placeholder="Cari kode, nama, atau warna" aria-label="Cari barang" value="' + esc(A.cari) + '" style="max-width:340px;margin:0 0 10px"><div id="kppTabel"></div></div>' +
+      '<div class="cd"><div class="kpl"><h3>Produk & harga</h3><span class="sb">satu pintu untuk 3 toko</span></div><div role="group" aria-label="Pilih daftar" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px">' + T.map(function (t) { var on = A.tab === t[0]; return '<button type="button" class="tbl" data-kpp-tab="' + t[0] + '" aria-pressed="' + on + '"' + (on ? ' style="background:var(--navy,#172434);color:#fff;border-color:var(--navy,#172434)"' : '') + '>' + t[1] + (t[2] == null ? '' : ' (' + fmt(t[2]) + ')') + '</button>'; }).join('') + '</div>' +
+      (A.tab === 'baru' ? '<div id="kppBaru"></div></div>' : '<input class="isian" type="search" id="kppCari" placeholder="Cari kode, nama, atau warna" aria-label="Cari barang" value="' + esc(A.cari) + '" style="max-width:340px;margin:0 0 10px"><div id="kppTabel"></div></div>') +
       '<p class="sb">Harga dan stok toko ditarik tiap pagi: ' + TOKO.filter(function (t) { return D.ditarik[t[0]]; }).map(function (t) { return t[1] + ' ' + jam(D.ditarik[t[0]]); }).join(', ') + '. Stok asli = Kantor Packing + Gudang utama.' + (D.hpp ? ' Selisih = harga toko terendah dikurangi HPP, belum dikurangi potongan toko dan iklan.' : '') + ' Stok toko masih diatur Master Online.</p>';
     A.el.querySelectorAll('[data-kpp-tab]').forEach(function (b) { b.onclick = function () { A.tab = b.getAttribute('data-kpp-tab'); A.pesan = null; gambar(); }; });
+    if (A.tab === 'baru') return KpBaru.gambar($('kppBaru'), A.sb, A.d);
     $('kppCari').oninput = function () { A.cari = this.value; isiTabel(); };
     isiTabel();
   }
