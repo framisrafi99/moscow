@@ -129,13 +129,11 @@
     <div class="cd"><div class="kpl"><h3>Rincian skor</h3><span class="sb">Poin = capaian x bobot. Skor 85+ Rp500.000 · 70–84 Rp350.000 · 50–69 Rp200.000</span></div><div class="gulir" id="kpTabel"><div class="ksg">Memuat…</div></div></div>
     <div class="cd">
       <h3>Isian bulanan</h3>
-      <p class="sb">Diisi petugas media sosial dari Meta Business Suite dan daftar permintaan. Laporan bulanan dikirim mulai tanggal terakhir bulan, paling lambat tanggal 3 bulan berikutnya.</p>
+      <p class="sb">Persentase balasan diisi petugas media sosial dari Meta Business Suite. Laporan bulanan adalah syarat bonus cair, dikirim mulai tanggal terakhir bulan, paling lambat tanggal 3 bulan berikutnya.</p>
       <div class="kpi-isian">
-        <label>B1 DM dibalas ≤ 2 jam (%)<input class="isian" type="number" min="0" max="100" step="0.1" inputmode="decimal" id="kpB1"></label>
-        <label>B2 Komentar dibalas ≤ 24 jam (%)<input class="isian" type="number" min="0" max="100" step="0.1" inputmode="decimal" id="kpB2"></label>
-        <label>D2 Followers baru bersih @moscowpaint<input class="isian" type="number" step="1" inputmode="numeric" id="kpFoll"></label>
-        <label>A3 Permintaan foto/desain tepat waktu<input class="isian" type="number" min="0" step="1" inputmode="numeric" id="kpA3t"></label>
-        <label>A3 Total permintaan bulan ini<input class="isian" type="number" min="0" step="1" inputmode="numeric" id="kpA3n"></label>
+        <label>DM dibalas ≤ 2 jam (%)<input class="isian" type="number" min="0" max="100" step="0.1" inputmode="decimal" id="kpB1"></label>
+        <label>Komentar dibalas ≤ 24 jam (%)<input class="isian" type="number" min="0" max="100" step="0.1" inputmode="decimal" id="kpB2"></label>
+        <label>Followers baru bersih @moscowpaint<input class="isian" type="number" step="1" inputmode="numeric" id="kpFoll"></label>
       </div>
       <label class="sb">Catatan (kendala, konten yang batal, dll.)<textarea class="isian" rows="2" id="kpCat"></textarea></label>
       <div class="baris"><button type="button" class="tbl pri" id="kpSimpan">Simpan isian</button><button type="button" class="tbl" id="kpKirim">Kirim laporan bulanan</button><span class="sb" id="kpKirimInfo"></span></div>
@@ -150,7 +148,7 @@
       </div>
       <div id="kpTargetTb"><button type="button" class="tbl pri" id="kpTarget">Simpan target</button></div>
     </div>
-    <div class="cd"><div class="kpl"><h3>Konten tayang</h3><span class="sb" id="kpJml"></span></div><p class="sb">Isi link, views, dan checklist kualitas setiap konten. Lolos = minimal 7 dari 8 poin, poin 2 dan 3 wajib. Cek manager menggantikan hasil checklist.</p><div class="gulir" id="kpKonten"></div></div>
+    <div class="cd"><div class="kpl"><h3>Konten tayang</h3><span class="sb" id="kpJml"></span></div><p class="sb">Isi link dan checklist kualitas setiap konten; views terisi dari Instagram. Hanya reels yang lolos masuk hitungan. Lolos = minimal 7 dari 8 poin, poin 2 dan 3 wajib. Cek manager menggantikan hasil checklist.</p><div class="gulir" id="kpKonten"></div></div>
     <div class="cd"><h3>Direncanakan tapi belum tayang</h3><p class="sb">Tandai "materi telat" bila materi dari tim belum diserahkan sampai tenggat dan sudah dilaporkan ke manager paling lambat H-1. Konten bertanda ini dikurangi dari target, bukan dihitung gagal.</p><div class="gulir" id="kpRencana"></div></div>
   </section>
 
@@ -695,21 +693,20 @@
     if ($('kpKunci')) $('kpKunci').onclick = function () { kpiKunciUbah(true, this); };
     if ($('kpBuka')) $('kpBuka').onclick = function () { kpiKunciUbah(false, this); };
 
-    // Ringkasan. Alasan bonus dibatasi: checklist belum diisi, atau konten lolos di bawah 70%.
+    // Ringkasan. Checklist kosong = reels belum dihitung; laporan belum dikirim = bonus ditahan.
     var catBonus = H.baseline ? 'Data awal, bonus mulai Januari 2027'
-      : (H.skor < 50 ? 'Skor di bawah 50'
-      : (!H.n_cek_isi && H.c1_persen !== null ? 'Dibatasi Rp200.000: checklist kualitas belum diisi'
-      : (H.c1_persen !== null && H.c1_persen < 70 ? 'Dibatasi Rp200.000: konten lolos di bawah 70%' : 'Mengikuti rentang skor')));
-    var catW = !H.baseline && H.skor >= 50 && H.c1_persen !== null && H.c1_persen < 70;
+      : (H.n_belum_cek ? H.n_belum_cek + ' reels belum dihitung: checklist belum diisi'
+      : (H.skor < 50 ? 'Skor di bawah 50' : 'Mengikuti rentang skor'));
+    var catW = !H.baseline && H.n_belum_cek > 0;
     $('kpRingkas').innerHTML = (H.baseline ? '<div class="msg ok" style="margin-bottom:12px">Bulan ini data awal (baseline) sebelum KPI berlaku. Skor dihitung sebagai pembanding, bonus dan sanksi mulai Januari 2027.</div>' : '') + '<div class="kp">' +
       '<div class="kt"><span class="l">Skor KPI ' + esc(namaBulan(ym)) + '</span><span class="v">' + angka(H.skor) + ' <small style="font-size:14px;color:var(--abu)">/ 100</small></span><span class="k">' + (H.skor >= 85 ? 'Rentang 85–100' : H.skor >= 70 ? 'Rentang 70–84' : H.skor >= 50 ? 'Rentang 50–69' : 'Di bawah 50') + '</span></div>' +
       '<div class="kt"><span class="l">Bonus skor</span><span class="v">' + rpAng(H.bonus_skor) + '</span><span class="k' + (catW ? ' w' : '') + '">' + esc(catBonus) + '</span></div>' +
-      '<div class="kt"><span class="l">Bonus viral</span><span class="v">' + rpAng(H.bonus_viral) + '</span><span class="k">' + (H.viral || 0) + ' reels tembus 100.000 views' + (H.baseline ? ' (data awal)' : ' (maks. 2)') + '</span></div>' +
-      '<div class="kt"><span class="l">Total bonus</span><span class="v">' + rpAng(H.bonus_total) + '</span><span class="k">' + (H.baseline ? 'Tidak ada bonus di bulan data awal' : kunci ? 'Final, dibayar bersama gaji berikutnya' : 'Sementara') + '</span></div></div>';
+      '<div class="kt"><span class="l">Bonus viral</span><span class="v">' + rpAng(H.bonus_viral) + '</span><span class="k">' + (H.viral || 0) + ' reels tembus ' + angka(H.batas_viral || 100000) + ' views tanpa iklan' + (H.baseline ? ' (data awal)' : ' (maks. 2)') + '</span></div>' +
+      '<div class="kt"><span class="l">Total bonus</span><span class="v">' + rpAng(H.bonus_total) + '</span><span class="k">' + (H.baseline ? 'Tidak ada bonus di bulan data awal' : H.bonus_ditahan ? 'Ditahan sampai laporan bulanan dikirim' : kunci ? 'Final, dibayar bersama gaji berikutnya' : 'Sementara') + '</span></div></div>';
 
     // Rincian
     var ind = H.indikator || [];
-    $('kpTabel').innerHTML = '<table class="tabel"><thead><tr><th>Kode</th><th>Indikator</th><th class="r">Hasil</th><th class="r">Target</th><th class="r">Capaian</th><th class="r">Bobot</th><th class="r">Poin</th></tr></thead><tbody>' +
+    $('kpTabel').innerHTML = '<table class="tabel"><thead><tr><th>No</th><th>Indikator</th><th class="r">Hasil</th><th class="r">Target</th><th class="r">Capaian</th><th class="r">Bobot</th><th class="r">Poin</th></tr></thead><tbody>' +
       ind.map(function (x) {
         var su = x.satuan || '', hs = x.hasil === null || x.hasil === undefined ? '<span class="sb">belum ada</span>' : esc(typeof x.hasil === 'number' ? angka(x.hasil) + su : x.hasil);
         var tg = x.target === null || x.target === undefined ? '<span class="sb">belum diisi</span>' : esc(typeof x.target === 'number' ? angka(x.target) + su : x.target);
@@ -719,7 +716,7 @@
 
     // Isian bulanan
     function isi(id, v) { $(id).value = v === null || v === undefined ? '' : v; $(id).disabled = kunci; }
-    isi('kpB1', B.b1_persen); isi('kpB2', B.b2_persen); isi('kpFoll', B.followers_baru); isi('kpA3t', B.a3_tepat); isi('kpA3n', B.a3_total); isi('kpCat', B.catatan);
+    isi('kpB1', B.b1_persen); isi('kpB2', B.b2_persen); isi('kpFoll', B.followers_baru); isi('kpCat', B.catatan);
     if (IG && IG.terhubung) { $('kpFoll').disabled = true; $('kpFoll').title = 'Diisi otomatis dari Instagram'; } else $('kpFoll').title = '';
     $('kpSimpan').disabled = kunci;
     $('kpKirim').disabled = kunci || !!B.laporan_dikirim;
@@ -811,11 +808,9 @@
 
   function bacaAngka(id, bulat) { var v = $(id).value.trim(); if (v === '') return null; var n = Number(v); if (!isFinite(n)) return NaN; return bulat ? Math.round(n) : Math.round(n * 100) / 100; }
   $('kpSimpan').onclick = async function () {
-    var b = this, row = { b1_persen: bacaAngka('kpB1'), b2_persen: bacaAngka('kpB2'), followers_baru: bacaAngka('kpFoll', true), a3_tepat: bacaAngka('kpA3t', true), a3_total: bacaAngka('kpA3n', true), catatan: $('kpCat').value.trim() || null };
-    if ([row.b1_persen, row.b2_persen, row.followers_baru, row.a3_tepat, row.a3_total].some(function (x) { return x !== null && isNaN(x); })) { pesan('Isian harus berupa angka.', false); return; }
-    if ((row.b1_persen !== null && (row.b1_persen < 0 || row.b1_persen > 100)) || (row.b2_persen !== null && (row.b2_persen < 0 || row.b2_persen > 100))) { pesan('Persentase B1 dan B2 harus 0–100.', false); return; }
-    if (row.a3_tepat !== null && row.a3_total !== null && row.a3_tepat > row.a3_total) { pesan('Permintaan tepat waktu tidak boleh lebih dari total permintaan.', false); return; }
-    if ((row.a3_tepat !== null && row.a3_tepat < 0) || (row.a3_total !== null && row.a3_total < 0)) { pesan('Jumlah permintaan tidak boleh minus.', false); return; }
+    var b = this, row = { b1_persen: bacaAngka('kpB1'), b2_persen: bacaAngka('kpB2'), followers_baru: bacaAngka('kpFoll', true), catatan: $('kpCat').value.trim() || null };
+    if ([row.b1_persen, row.b2_persen, row.followers_baru].some(function (x) { return x !== null && isNaN(x); })) { pesan('Isian harus berupa angka.', false); return; }
+    if ((row.b1_persen !== null && (row.b1_persen < 0 || row.b1_persen > 100)) || (row.b2_persen !== null && (row.b2_persen < 0 || row.b2_persen > 100))) { pesan('Persentase DM dan komentar harus 0–100.', false); return; }
     b.disabled = true;
     var r = await sb.from('kpi_sosmed_bulan').update(row).eq('bulan', $('kpBulan').value + '-01').select().single();
     b.disabled = false;
@@ -842,7 +837,7 @@
   };
   async function kpiKunciUbah(kunci, b) {
     var ym = $('kpBulan').value;
-    if (!confirm(kunci ? 'Kunci laporan KPI ' + namaBulan(ym) + '? Skor dan bonus menjadi final dan isian tidak bisa diubah lagi.' : 'Buka kunci laporan KPI ' + namaBulan(ym) + '? Skor akan dihitung ulang dari data terbaru.')) return;
+    if (!confirm(kunci ? 'Kunci laporan KPI ' + namaBulan(ym) + '? Skor dan bonus menjadi final dan isian tidak bisa diubah lagi.' + (K.hasil && K.hasil.bonus_ditahan ? ' PERHATIAN: laporan bulanan belum dikirim, jadi bonus masih ditahan.' : '') : 'Buka kunci laporan KPI ' + namaBulan(ym) + '? Skor akan dihitung ulang dari data terbaru.')) return;
     b.disabled = true;
     var r = await sb.rpc('kpi_sosmed_kunci', { p_bulan: ym + '-01', p_kunci: kunci });
     if (r.error) { b.disabled = false; pesan((kunci ? 'Gagal mengunci: ' : 'Gagal membuka kunci: ') + r.error.message, false); return; }
