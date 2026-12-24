@@ -4,7 +4,7 @@
    Dipakai layar Isi paket (isipaket.js) dan Cek kirim (cekkirim.js). Data: hasil rpc kp_cek_daftar.
    ===================================================================== */
 (function () {
-  var TOKO = [['shopee', 'Shopee', '#EE4D2D'], ['tiktok', 'Tokopedia', '#03AC0E'], ['lazada', 'Lazada', '#1A3FD6']];
+  var TOKO = [['shopee', 'Shopee', '#EE4D2D'], ['kilat', 'Shopee Kilat', '#B3261E'], ['tiktok', 'Tokopedia', '#03AC0E'], ['lazada', 'Lazada', '#1A3FD6']];
   var S = { toko: '', cara: 'paket' }, INS = {};   // INS: pesanan instan yang pernah terlihat, supaya tetap dikenali setelah discan
   function ingat(D) { ((D && D.belum) || []).forEach(function (x) { if (x.ins) INS[x.p + '|' + x.no] = x; }); }
   function instan(p, no) { return INS[p + '|' + no] || null; }

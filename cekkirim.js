@@ -6,7 +6,7 @@
    Data: rpc kp_keluar_daftar, kp_cek_scan, kp_cek_urung (sql/357), kp_cek_tunda_hapus, kp_cek_segarkan (sql/339).
    ===================================================================== */
 (function () {
-  var NP = { tiktok: 'Tokopedia', shopee: 'Shopee', lazada: 'Lazada' };
+  var NP = { tiktok: 'Tokopedia', shopee: 'Shopee', kilat: 'Shopee Kilat', lazada: 'Lazada' };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n) { return Math.round(Number(n) || 0).toLocaleString('id-ID'); }
   function jam(ts) { var d = new Date(ts); if (isNaN(d)) return '–'; return new Date(d.getTime() + 8 * 3600e3).toISOString().slice(11, 16); }
@@ -96,7 +96,7 @@
   function bawah() {
     var D = A.data, T = D.ditarik || {}, nb = pilih('belum').length, nk = pilih('keluar').length;
     if (A.tab !== 'belum' && A.tab !== 'keluar' && !D[A.tab].length) A.tab = 'belum';
-    var h = putusan(nb, nk) + '<div class="kp" style="margin:14px 0 12px" role="group" aria-label="Pilih toko">' + ['shopee', 'tiktok', 'lazada'].map(function (p) {
+    var h = putusan(nb, nk) + '<div class="kp" style="margin:14px 0 12px" role="group" aria-label="Pilih toko">' + ['shopee', 'kilat', 'tiktok', 'lazada'].map(function (p) {
       var n = angka(p), on = A.toko === p; return '<button type="button" class="kt" data-ck-toko="' + p + '" aria-pressed="' + on + '" style="font:inherit;text-align:left;cursor:pointer' + (on ? ';border-color:var(--navy,#172434);box-shadow:inset 0 0 0 1px var(--navy,#172434)' : '') + '"><span class="l">' + KpSisa.titik(p) + NP[p] + '</span><span class="v angka">' + fmt(n.k) + ' / ' + fmt(n.k + n.b) + '</span><span class="k">paket keluar dari jumlah resi' + (n.b ? '<b style="display:block;color:var(--merah)">kurang ' + fmt(n.b) + '</b>' : '') + '</span></button>'; }).join('') + '</div>' +
       '<div class="cd"><div role="group" aria-label="Pilih daftar" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px">' + TAB.filter(function (t) { return t[0] === 'belum' || t[0] === 'keluar' || D[t[0]].length; }).map(function (t) {
         return '<button type="button" class="tbl" data-ck-tab="' + t[0] + '" aria-pressed="' + (A.tab === t[0]) + '"' + (A.tab === t[0] ? ' style="background:var(--navy,#172434);color:#fff;border-color:var(--navy,#172434)"' : '') + '>' + t[1] + ' (' + fmt(pilih(t[0]).length) + ')</button>'; }).join('') + '</div>' + isiTab() + '</div>' + perKurir() +

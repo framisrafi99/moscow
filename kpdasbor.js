@@ -100,7 +100,7 @@
   function kerja() {
     if (!A.k) return A.kGalat ? '<div class="msg w" style="margin:14px 0 0">Jumlah pekerjaan sekarang belum terbaca. Dicoba lagi sebentar lagi.</div>' : '';
     var jml = function (f) { return A.k.reduce(function (n, x) { return n + (+x[f] || 0); }, 0); };
-    var rinci = function (f) { return TOKO.map(function (t) { var x = A.k.filter(function (y) { return y.p === t[0]; })[0]; return x && +x[f] ? t[1] + ' ' + fmt(x[f]) : ''; }).filter(Boolean).join(' · '); };
+    var rinci = function (f) { return [TOKO[0], ['kilat', 'Kilat']].concat(TOKO.slice(1)).map(function (t) { var x = A.k.filter(function (y) { return y.p === t[0]; })[0]; return x && +x[f] ? t[1] + ' ' + fmt(x[f]) : ''; }).filter(Boolean).join(' · '); };
     return '<div class="kd-k" role="group" aria-label="Pekerjaan sekarang">' + [['atur', 'baru', 'Pesanan baru', 'semua sudah diatur', 'baruIns'], ['belum', 'cetak', 'Resi siap cetak', 'tidak ada resi yang menunggu', ''], ['kemas', 'kemas', 'Belum dikemas', 'tidak ada paket beresi yang menunggu', 'kemasIns']].map(function (b) {
       var n = jml(b[1]), i = b[4] ? jml(b[4]) : 0, l = b[0] === 'kemas' ? jml('lewat') : 0;
       return '<button type="button" data-kdk="' + b[0] + '" class="' + (n || i ? '' : 'nol') + '"><span class="a">' + fmt(n) + '</span><span class="t">' + b[2] + '<small>' + (rinci(b[1]) || (i ? '' : b[3])) + '</small>' + (i ? '<small class="o">' + (b[0] === 'atur' ? 'ditambah ' : 'termasuk ') + fmt(i) + ' instan</small>' : '') + (l ? '<small class="m">' + fmt(l) + ' dari hari sebelumnya</small>' : '') + '</span><span class="p" aria-hidden="true">›</span></button>'; }).join('') + '</div>';
