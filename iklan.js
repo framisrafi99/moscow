@@ -1,9 +1,11 @@
-/* Pemantauan iklan Shopee & TikTok/Tokopedia (Kendali Bisnis › Iklan). Data dari RPC iklan_baca (manajemen & kendali bisnis).
- * Tidak ada angka di file ini. Jan–Okt 2026 dari laporan yang disusun manajemen; mulai Nov dihitung dari data sistem. */
+/* Hasil & biaya iklan Shopee dan TikTok/Tokopedia (Kendali Bisnis, aplikasi Mike, Master Data). Data dari RPC iklan_hasil dan iklan_baca (manajemen & kendali bisnis).
+ * Tidak ada angka di file ini. Hasil iklan (klik, penjualan, per produk) dari laporan iklan Shopee lewat API sejak Juli 2026 (sql/381).
+ * Biaya: Jan–Okt 2026 dari laporan yang disusun manajemen; mulai Nov dari API toko, sudah termasuk PPN 11%.
+ * Saran dihitung dari datanya, bukan teks tetap: lihat fungsi saran(). */
 (function () {
   var BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   var B3 = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-  var PL = [{ k: 'Shopee', n: 'Iklan Shopee', c: '#E8833A' }, { k: 'affiliate', n: 'Affiliate Shopee (AMS)', c: '#C9A227' },
+  var PL = [{ k: 'Shopee', n: 'Iklan Shopee', c: '#E8833A' }, { k: 'affiliate', n: 'Komisi affiliate', c: '#C9A227' },
     { k: 'TikTok/Tokopedia', n: 'Iklan TikTok (GMV Pay)', c: '#0C1F40' }, { k: 'Iklan lain (Meta, eksternal, rekening)', n: 'Iklan lain (Meta, eksternal)', c: '#5FA8D3' }];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function jt(n) { var v = Math.round((Number(n) || 0) / 1e5) / 10; return (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' jt'; }
@@ -16,18 +18,18 @@
   function olah(d) {
     var per = {}, urut = [];
     (d.bulan || []).forEach(function (r) {
-      if (!per[r.bulan]) { per[r.bulan] = { b: r.bulan, Shopee: 0, affiliate: 0, 'TikTok/Tokopedia': 0, 'Iklan lain (Meta, eksternal, rekening)': 0, jSh: 0, jTt: 0, sumber: r.sumber }; urut.push(r.bulan); }
+      if (!per[r.bulan]) { per[r.bulan] = { b: r.bulan, Shopee: 0, affiliate: 0, 'TikTok/Tokopedia': 0, 'Iklan lain (Meta, eksternal, rekening)': 0, jSh: 0, jTt: 0, afSh: 0, afTt: 0, sumber: r.sumber }; urut.push(r.bulan); }
       var x = per[r.bulan]; x[r.platform] += Number(r.iklan) || 0; x.affiliate += Number(r.affiliate) || 0;
-      if (r.platform === 'Shopee') x.jSh = Number(r.penjualan) || 0; if (r.platform === 'TikTok/Tokopedia') x.jTt = Number(r.penjualan) || 0;
+      if (r.platform === 'Shopee') { x.jSh = Number(r.penjualan) || 0; x.afSh = Number(r.affiliate) || 0; } if (r.platform === 'TikTok/Tokopedia') { x.jTt = Number(r.penjualan) || 0; x.afTt = Number(r.affiliate) || 0; }
     });
     urut.sort();
-    var M = urut.map(function (b) { var x = per[b]; x.tot = x.Shopee + x.affiliate + x['TikTok/Tokopedia'] + x['Iklan lain (Meta, eksternal, rekening)']; x.jual = x.jSh + x.jTt; x.shTot = x.Shopee + x.affiliate; return x; });
+    var M = urut.map(function (b) { var x = per[b]; x.tot = x.Shopee + x.affiliate + x['TikTok/Tokopedia'] + x['Iklan lain (Meta, eksternal, rekening)']; x.jual = x.jSh + x.jTt; x.shTot = x.Shopee + x.afSh; x.ttTot = x['TikTok/Tokopedia'] + x.afTt; return x; });
     var W = {}, wu = [];
     (d.minggu || []).forEach(function (r) {
       if (!W[r.mulai]) { W[r.mulai] = { m: r.mulai, ik: 0, af: 0, sh: 0, tt: 0, ikSh: 0, ikTt: 0 }; wu.push(r.mulai); }
       var w = W[r.mulai]; w.ik += Number(r.iklan) || 0; w.af += Number(r.affiliate) || 0;
       if (r.platform === 'Shopee') { w.sh = Number(r.penjualan) || 0; w.ikSh = (Number(r.iklan) || 0) + (Number(r.affiliate) || 0); }
-      if (r.platform === 'TikTok/Tokopedia') { w.tt = Number(r.penjualan) || 0; w.ikTt = Number(r.iklan) || 0; }
+      if (r.platform === 'TikTok/Tokopedia') { w.tt = Number(r.penjualan) || 0; w.ikTt = (Number(r.iklan) || 0) + (Number(r.affiliate) || 0); }
     });
     return { M: M, W: wu.sort().map(function (k) { return W[k]; }), cat: d.catatan || [], data: d.data || {} };
   }
@@ -59,14 +61,68 @@
     return '<div class="ik-rk"><b>' + esc(nm(x.b)) + '</b><span>' + (/berjalan/.test(x.sumber || '') ? 'bulan berjalan, dari data sistem' : 'dari laporan') + '</span></div>' +
       '<table class="ik-rt"><thead><tr><th></th><th class="r">Biaya</th><th class="r">Penjualan per Rp1 iklan</th></tr></thead><tbody>' +
       br('Shopee (iklan + affiliate)', jt(x.shTot), kali(x.shTot, x.jSh)) +
-      br('<small>iklan</small>', jt(x.Shopee), '') + br('<small>affiliate</small>', jt(x.affiliate), '') +
-      br('TikTok/Tokopedia', jt(x['TikTok/Tokopedia']), kali(x['TikTok/Tokopedia'], x.jTt)) +
+      br('<small>iklan</small>', jt(x.Shopee), '') + br('<small>affiliate</small>', jt(x.afSh), '') +
+      br('TikTok/Tokopedia (iklan + affiliate)', jt(x.ttTot), kali(x.ttTot, x.jTt)) +
       br('Iklan lain (Meta, eksternal)', jt(x['Iklan lain (Meta, eksternal, rekening)']), '') +
       '<tr class="tot"><td>Total iklan</td><td class="r">' + jt(x.tot) + '</td><td class="r">' + kali(x.tot, x.jual) + '</td></tr></tbody></table>' +
       '<p class="ik-kt">Penjualan Shopee ' + jt(x.jSh) + ' · TikTok/Tokopedia ' + jt(x.jTt) + '. Biaya iklan = <b>' + pr(x.tot, x.jual) + '</b> dari penjualan.</p>';
   }
 
-  var CSS = '.ik{--ikN:#0C1F40;display:flex;flex-direction:column;gap:16px}' +
+
+  // ---------- Hasil iklan (24 Des 2026) ----------
+  var ST = { keluar: ['Rugi, hentikan', '#B42318'], pantau: ['Kurangi atau pantau', '#B45309'], lanjut: ['Lanjutkan', '#146C43'], dorong: ['Paling bagus', '#146C43'], data: ['Data masih sedikit', 'var(--abu)'], hpp: ['HPP belum ada', 'var(--abu)'] };
+  function hr(t, n) { var d = new Date(Date.parse(t + 'T00:00:00Z') + n * 864e5); return d.toISOString().slice(0, 10); }
+  function jml(L) { var o = { b: 0, j: 0, k: 0, v: 0, p: 0, s: 0, tt: 0, n: L.length }; L.forEach(function (x) { ['b', 'j', 'k', 'v', 'p', 's', 'tt'].forEach(function (f) { o[f] += Number(x[f]) || 0; }); }); o.cpc = o.k ? o.b / o.k : 0; return o; }
+  function beda(a, b) { return b ? Math.round((a / b - 1) * 100) : null; }
+  function tb(n, balik) { if (n == null) return ''; var bagus = balik ? n < 0 : n > 0; return '<span style="font-weight:700;color:' + (Math.abs(n) < 3 ? 'var(--abu)' : bagus ? '#146C43' : '#B42318') + '">' + (n > 0 ? 'naik ' : n < 0 ? 'turun ' : 'sama ') + Math.abs(n) + '%</span>'; }
+  function persen(n) { return (Math.round(n * 10) / 10).toLocaleString('id-ID') + '%'; }
+  // Bulan yang dipilih s.d. kemarin, dibandingkan dengan tanggal yang sama bulan sebelumnya.
+  function banding(H) {
+    var L = H.hari || [], b = H.bulan, ini = L.filter(function (x) { return x.t.slice(0, 7) === b; }), akhir = ini.length ? Number(ini[ini.length - 1].t.slice(8)) : 0, bl = hr(b + '-01', -1).slice(0, 7);
+    var lalu = L.filter(function (x) { return x.t.slice(0, 7) === bl && Number(x.t.slice(8)) <= akhir; });
+    return { ini: jml(ini), lalu: jml(lalu), akhir: akhir, bl: bl, jalan: b === String(H.sampai).slice(0, 7) };
+  }
+  function saran(H, D) {
+    var B = banding(H), c = B.ini, l = B.lalu, P = H.produk || [], S = [], nama = function (L) { return L.slice(0, 5).map(function (p) { return (p.kode || p.nama).split(', ').slice(0, 2).join('/'); }).join(', ') + (L.length > 5 ? ' dan ' + (L.length - 5) + ' lainnya' : ''); };
+    var jP = 0, uP = 0; P.forEach(function (p) { if (p.mk != null) { jP += +p.jual; uP += p.jual * (p.mk - p.pot); } }); var m = jP ? uP / jP : 0;   // sisa dari tiap Rp1 penjualan sesudah HPP dan potongan Shopee
+    var klaim = c.s ? c.j / c.s : 0, dCpc = beda(c.cpc, l.cpc), dK = beda(c.k, l.k), rasio = c.s ? c.b / c.s : 0, rl = l.s ? l.b / l.s : 0;
+    if (B.jalan && klaim > .8 && m > 0) { var batas = .2 * c.b / m / c.s * 100; S.push({ j: 'Uji anggaran iklan Shopee lebih kecil selama 14 hari', a: 'Shopee mencatat ' + jt(c.j) + ' penjualan berasal dari iklan, padahal seluruh penjualan toko hanya ' + jt(c.s) + '. Angka Shopee juga menghitung pesanan yang batal dan pembeli yang mungkin tetap membeli tanpa iklan.', t: 'Turunkan anggaran harian 20%, mulai di hari biasa dan bukan menjelang tanggal kembar. Kalau penjualan toko turun kurang dari ' + persen(batas) + ', anggaran kecil lebih untung dan bisa dipertahankan. Kalau turun lebih dari itu, kembalikan ke semula.' }); }
+    if (dCpc != null && dCpc >= 20) {
+      var W = {}, U = []; (H.hari || []).forEach(function (x) { var d = new Date(x.t + 'T00:00:00Z'), w = hr(x.t, -((d.getUTCDay() + 6) % 7)); if (!W[w]) { W[w] = []; U.push(w); } W[w].push(x); });
+      var tu = null, k0 = 0; U.filter(function (w) { return W[w].length === 7; }).slice(-9).forEach(function (w, i, a) { if (!i) return; var r = jml(W[w]).k / (jml(W[a[i - 1]]).k || 1) - 1; if (r < k0) { k0 = r; tu = w; } });
+      S.push({ j: 'Cari penyebab klik makin mahal', a: 'Satu klik sekarang ' + rpL(c.cpc) + ', dulu ' + rpL(l.cpc) + '. Jumlah klik ' + (dK < 0 ? 'turun ' + -dK + '%' : 'naik ' + dK + '%') + ', sedangkan biayanya ' + (beda(c.b, l.b) < 0 ? 'hanya turun ' + -beda(c.b, l.b) + '%' : 'naik ' + beda(c.b, l.b) + '%') + '.' + (tu && k0 < -.25 ? ' Klik paling tajam turun di pekan mulai ' + tgl(tu) + '.' : ''), t: 'Buka Seller Center › Iklan Shopee dan cek apakah target ROAS, anggaran, atau daftar produknya diubah sekitar waktu itu. Jangan tambah anggaran sebelum penyebabnya jelas.' });
+    }
+    var LN = 'Iklan lain (Meta, eksternal, rekening)', ln = (D ? D.M : []).filter(function (x) { return x.b >= '2026-10' && x[LN] > 0; });
+    if (B.jalan && ln.length) S.push({ j: 'Minta laporan hasil iklan Meta dan eksternal', a: ln.map(function (x) { return jt(x[LN]) + ' di ' + nm(x.b); }).join(' dan ') + ' keluar untuk iklan di luar Shopee, tetapi hasilnya tidak ada di sistem.', t: 'Jangan isi saldonya lagi sebelum ada laporan penjualan dari iklan itu.' });
+    var K = P.filter(function (p) { return p.status === 'keluar'; }), Q = P.filter(function (p) { return p.status === 'pantau'; }), G = P.filter(function (p) { return p.status === 'dorong'; }), bi = function (L) { return L.reduce(function (a, p) { return a + Number(p.biaya); }, 0); };
+    if (K.length) S.push({ j: 'Hentikan iklan ' + K.length + ' produk yang rugi', a: nama(K) + '. Biayanya ' + jt(bi(K)) + ', lebih besar daripada sisa untungnya.', t: 'Keluarkan dari iklan otomatis toko (GMV Max) di Seller Center.' });
+    if (Q.length) S.push({ j: 'Kurangi atau pantau ' + Q.length + ' produk', a: nama(Q) + '. Belum rugi, tetapi hasilnya jauh di bawah produk lain. Biayanya ' + jt(bi(Q)) + '.', t: 'Cek foto, harga, dan stoknya. Kalau dua minggu lagi belum membaik, keluarkan dari iklan.' });
+    if (G.length) S.push({ j: 'Produk dengan hasil iklan terbaik', a: nama(G) + '.', t: 'Kalau mau mencoba menambah iklan, mulai dari sini, sedikit demi sedikit. Pastikan stoknya cukup dulu.' });
+    var tahan = (dCpc != null && dCpc >= 20) || (rl && rasio > rl * 1.05 && c.s < l.s);
+    return { S: S, B: B, rasio: rasio, rl: rl, dCpc: dCpc, dK: dK, klaim: klaim, putusan: !c.s ? 'Penjualan toko bulan ini belum ada di sistem' : tahan ? 'Tahan dulu, jangan tambah anggaran iklan Shopee' : rl && rasio < rl * .95 ? 'Iklan Shopee makin hemat, lanjutkan' : 'Iklan Shopee stabil, lanjutkan sambil dipantau' };
+  }
+  function kartu(H, D) {
+    var R = saran(H, D), B = R.B, c = B.ini, l = B.lalu, T = (H.tt || []).filter(function (x) { return x.b === H.bulan; })[0], T0 = (H.tt || []).filter(function (x) { return x.b === B.bl; })[0], af = Number((H.aff || {})[H.bulan]) || 0, bn = 'dibanding 1–' + B.akhir + ' ' + BLN[Number(B.bl.slice(5)) - 1];
+    var kt = function (n, v, s) { return '<div><div class="n">' + n + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div></div>'; };
+    return '<div class="ik-kop"><div><p>Kesimpulan ' + esc(nm(H.bulan)) + (B.jalan ? ' sampai ' + esc(tgl(H.sampai)) : '') + '</p><h2>' + R.putusan + '</h2></div><div class="dt">Data iklan ditarik otomatis<br>tiap pagi dari Shopee</div></div>' +
+      '<div class="ik-kpi">' + kt('Biaya iklan Shopee', jt(c.b), 'termasuk PPN 11%<br>' + tb(beda(c.b, l.b), true) + ' ' + bn) + kt('Penjualan toko Shopee', c.s ? jt(c.s) : '–', c.s ? tb(beda(c.s, l.s)) + ' ' + bn : 'belum ada di sistem') +
+      kt('Biaya iklan dari penjualan', c.s ? persen(R.rasio * 100) : '–', (R.rl ? 'bulan lalu ' + persen(R.rl * 100) : '') + (af && c.s ? '<br>dengan affiliate ' + persen((c.b + af) / c.s * 100) : '')) +
+      kt('Iklan Tokopedia', T ? jt(T.biaya) : '–', T ? persen(T.jual ? T.biaya / T.jual * 100 : 0) + ' dari penjualan' + (T0 && T0.jual ? '<br>bulan lalu ' + persen(T0.biaya / T0.jual * 100) : '') : 'data mulai Oktober') + '</div>' +
+      '<div class="cd"><div class="kpl"><h3>Saran</h3><span class="sb">dihitung dari data, urut dari yang paling penting</span></div>' + (R.S.length ? '<ol class="ik-sr">' + R.S.map(function (x) { return '<li><b>' + esc(x.j) + '</b><p>' + esc(x.a) + '</p><p class="lk"><b>Lakukan:</b> ' + esc(x.t) + '</p></li>'; }).join('') + '</ol>' : '<p class="sb">Tidak ada yang perlu diubah untuk bulan ini.</p>') + '</div>';
+  }
+  var SAR = '';
+  function produk(H) {
+    var P = H.produk || [], N = {}; P.forEach(function (p) { N[p.status] = (N[p.status] || 0) + 1; }); var L = P.filter(function (p) { return !SAR || p.status === SAR; });
+    var tk = function (k, t) { return '<button type="button" class="tbl" data-ik-s="' + k + '" aria-pressed="' + (SAR === k) + '"' + (SAR === k ? ' style="background:#0C1F40;color:#fff;border-color:#0C1F40"' : '') + '>' + t + '</button>'; };
+    return '<div class="kpl"><h3>Hasil iklan per produk di Shopee</h3><label class="sb">Bulan <select id="ikBulan" class="isian" style="width:auto;display:inline-block;margin:0 0 0 6px">' + (H.daftar_bulan || []).map(function (b) { return '<option value="' + b + '"' + (b === H.bulan ? ' selected' : '') + '>' + esc(nm(b)) + '</option>'; }).join('') + '</select></label></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px">' + tk('', 'Semua (' + P.length + ')') + ['keluar', 'pantau', 'dorong', 'lanjut', 'data', 'hpp'].filter(function (k) { return N[k]; }).map(function (k) { return tk(k, ST[k][0] + ' (' + N[k] + ')'); }).join('') + '</div>' +
+      '<div class="gulir" style="max-height:560px;overflow:auto"><table class="ik-t"><thead><tr><th>Produk</th><th>Saran</th><th>Biaya</th><th>Penjualan dari iklan</th><th>Hasil per Rp1</th><th>Batas tidak rugi</th><th>Bulan sebelumnya</th></tr></thead><tbody>' + L.map(function (p) {
+        return '<tr><td style="white-space:normal;min-width:210px"><b>' + esc((p.kode || '').split(', ').slice(0, 3).join(', ')) + '</b> <small>' + esc(p.nama.slice(0, 60)) + '</small></td><td style="text-align:left;font-weight:700;color:' + ST[p.status][1] + '">' + ST[p.status][0] + '</td><td>' + rpL(p.biaya) + '</td><td>' + rpL(p.jual) + '</td><td><b>' + kali(1, p.roas || 0) + '</b></td><td>' + (p.impas ? kali(1, p.impas) : '–') + '</td><td>' + (p.roas_lalu ? kali(1, p.roas_lalu) : '–') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<p class="sb" style="margin:8px 0 0"><b>Hasil per Rp1</b> = penjualan yang dicatat Shopee dari iklan dibagi biayanya. <b>Batas tidak rugi</b> dihitung dari harga, HPP, dan potongan Shopee' + (P[0] && P[0].pot ? ' (rata-rata ' + persen(P[0].pot * 100) + ')' : '') + ', belum termasuk gaji dan biaya lain. Angka Shopee cenderung terlalu bagus, jadi pakai untuk membandingkan produk, bukan untuk menghitung laba.</p>';
+  }
+
+  var CSS = '.ik-sr{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:14px;font-size:14px}.ik-sr li::marker{font-weight:800}.ik-sr p{margin:3px 0 0;color:var(--teks2)}.ik-sr .lk{color:inherit}#ikProduk .ik-t th:nth-child(2){text-align:left}@media (max-width:700px){.ik-kop .dt{text-align:left!important}}.ik details>summary{cursor:pointer;font-weight:800;font-size:16px;padding:4px 0}' +
+    '.ik{--ikN:#0C1F40;display:flex;flex-direction:column;gap:16px}' +
     '.ik-kop{background:var(--ikN);color:#fff;border-radius:18px;padding:20px 22px;display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:flex-end}' +
     '.ik-kop h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em}.ik-kop p{margin:4px 0 0;font-size:13px;color:#B9C6DB}.ik-kop .dt{font-size:12.5px;color:#B9C6DB;text-align:right}.ik-kop .dt b{color:#fff}' +
     '.ik-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.ik-kpi>div{border:1px solid var(--garis);border-top:4px solid #E8833A;border-radius:14px;padding:14px 16px;background:var(--kartu)}' +
@@ -90,12 +146,10 @@
     var D = olah(d), M = D.M, L = M.filter(function (x) { return !/berjalan/.test(x.sumber || ''); }), lalu = L[L.length - 1], kini = M[M.length - 1];
     var sum = function (k) { return L.reduce(function (a, x) { return a + x[k]; }, 0); };
     var tIk = sum('tot'), tJ = sum('jual');
-    var h = '<style>' + CSS + '</style><div class="ik">';
-    h += '<div class="ik-kop"><div><h2>Pemantauan Iklan</h2><p>Shopee & TikTok/Tokopedia Official · biaya iklan dibanding penjualan</p></div>' +
-      '<div class="dt">Data iklan terakhir: <b>' + esc(tgl(D.data.iklan_terakhir)) + '</b><br>Data pesanan terakhir: <b>' + esc(tgl(D.data.pesanan_terakhir)) + '</b></div></div>';
+    var h = '<div class="ik">';
     if (lalu) h += '<div class="ik-kpi">' +
       '<div><div class="n">Biaya iklan ' + esc(nm(lalu.b)) + '</div><div class="v">' + jt(lalu.tot) + '</div><div class="s">' + pr(lalu.tot, lalu.jual) + ' dari penjualan marketplace</div></div>' +
-      '<div><div class="n">Penjualan per Rp1 iklan</div><div class="v">' + kali(lalu.tot, lalu.jual) + '</div><div class="s">Shopee ' + kali(lalu.shTot, lalu.jSh) + ' · TikTok ' + kali(lalu['TikTok/Tokopedia'], lalu.jTt) + '</div></div>' +
+      '<div><div class="n">Penjualan per Rp1 iklan</div><div class="v">' + kali(lalu.tot, lalu.jual) + '</div><div class="s">Shopee ' + kali(lalu.shTot, lalu.jSh) + ' · TikTok ' + kali(lalu.ttTot, lalu.jTt) + '</div></div>' +
       '<div><div class="n">Total iklan ' + L.length + ' bulan</div><div class="v">' + jt(tIk) + '</div><div class="s">rata-rata ' + jt(tIk / (L.length || 1)) + ' per bulan</div></div>' +
       '<div><div class="n">Rasio iklan ' + L.length + ' bulan</div><div class="v">' + pr(tIk, tJ) + '</div><div class="s">dari penjualan ' + jt(tJ) + '</div></div></div>';
     h += '<div class="cd"><div class="kpl"><h3>Biaya iklan per bulan</h3><span class="sb">juta rupiah · garis merah = % dari penjualan · klik bulan untuk rinciannya</span></div>' +
@@ -107,7 +161,7 @@
     h += '<div class="cd"><div class="kpl"><h3>Per minggu (8 minggu terakhir)</h3><span class="sb">Senin–Minggu · dari data sistem</span></div>';
     if (!ada) h += '<p class="sb">Belum ada data mingguan.</p>';
     else {
-      h += '<div class="gulir"><table class="ik-t"><thead><tr><th>Minggu mulai</th><th>Iklan Shopee + affiliate</th><th>Penjualan Shopee</th><th>% Shopee</th><th>Iklan TikTok</th><th>Penjualan TikTok/Tokopedia</th><th>% TikTok</th><th>Total iklan</th><th>% total</th></tr></thead><tbody>';
+      h += '<div class="gulir"><table class="ik-t"><thead><tr><th>Minggu mulai</th><th>Iklan Shopee + affiliate</th><th>Penjualan Shopee</th><th>% Shopee</th><th>Iklan TikTok + affiliate</th><th>Penjualan TikTok/Tokopedia</th><th>% TikTok</th><th>Total iklan</th><th>% total</th></tr></thead><tbody>';
       var sebelum = null;
       D.W.forEach(function (w) {
         var tot = w.ik + w.af, j = w.sh + w.tt, r = j ? tot / j : null, kosong = !w.ik && !w.af;
@@ -121,7 +175,7 @@
     }
     h += '</div>';
     // tabel per bulan
-    h += '<div class="cd"><div class="kpl"><h3>Per bulan</h3><span class="sb">juta rupiah</span></div><div class="gulir"><table class="ik-t"><thead><tr><th>Bulan</th><th>Iklan Shopee</th><th>Affiliate Shopee</th><th>Iklan TikTok</th><th>Iklan lain</th><th>Total iklan</th><th>Penjualan</th><th>% dari penjualan</th><th>Penjualan per Rp1</th></tr></thead><tbody>' +
+    h += '<div class="cd"><div class="kpl"><h3>Per bulan</h3><span class="sb">juta rupiah</span></div><div class="gulir"><table class="ik-t"><thead><tr><th>Bulan</th><th>Iklan Shopee</th><th>Affiliate</th><th>Iklan TikTok</th><th>Iklan lain</th><th>Total iklan</th><th>Penjualan</th><th>% dari penjualan</th><th>Penjualan per Rp1</th></tr></thead><tbody>' +
       M.map(function (x) { return '<tr><td>' + esc(nm(x.b)) + (/berjalan/.test(x.sumber || '') ? '*' : '') + '</td><td>' + jt(x.Shopee) + '</td><td>' + jt(x.affiliate) + '</td><td>' + jt(x['TikTok/Tokopedia']) + '</td><td>' + jt(x['Iklan lain (Meta, eksternal, rekening)']) + '</td><td><b>' + jt(x.tot) + '</b></td><td>' + jt(x.jual) + '</td><td>' + pr(x.tot, x.jual) + '</td><td>' + kali(x.tot, x.jual) + '</td></tr>'; }).join('') +
       '<tr class="tot"><td>Total ' + L.length + ' bulan</td><td>' + jt(sum('Shopee')) + '</td><td>' + jt(sum('affiliate')) + '</td><td>' + jt(sum('TikTok/Tokopedia')) + '</td><td>' + jt(sum('Iklan lain (Meta, eksternal, rekening)')) + '</td><td>' + jt(tIk) + '</td><td>' + jt(tJ) + '</td><td>' + pr(tIk, tJ) + '</td><td>' + kali(tIk, tJ) + '</td></tr></tbody></table></div></div>';
     // catatan mingguan
@@ -130,9 +184,8 @@
     h += '<div class="cd"><h3>Cara membaca</h3><ul class="ik-ul">' +
       '<li><b>% dari penjualan</b>: biaya iklan dibagi penjualan platform itu. Makin kecil makin hemat. Kalau naik terus tapi penjualan tidak ikut naik, iklannya perlu dievaluasi.</li>' +
       '<li><b>Penjualan per Rp1 iklan</b>: setiap Rp1 iklan diikuti berapa rupiah penjualan (semua penjualan, bukan hanya dari iklan). Makin besar makin baik.</li>' +
-      '<li>Iklan Shopee = isi saldo iklan + isi saldo otomatis. Affiliate = komisi AMS. Iklan TikTok = GMV Pay yang dipotong dari saldo TikTok. Iklan lain = Meta, iklan eksternal Shopee, dan iklan yang dibayar dari rekening.</li>' +
-      '<li>Penjualan Jan–Okt dari laporan dana dilepas Shopee dan laporan settlement TikTok/Tokopedia; mulai November dari pesanan yang diunggah ke sistem.</li>' +
-      '<li>Hasil per iklan / per produk (ROAS, klik) belum tersedia: perlu laporan Shopee Ads dan TikTok GMV Max yang diunggah.</li></ul></div></div>';
+      '<li>Mulai November biaya diambil otomatis dari toko. Iklan Shopee = biaya di laporan iklan + PPN 11%. Affiliate = komisi yang dipotong dari pesanan. Iklan TikTok = GMV Pay, ditagih TikTok tiap ±9 hari, jadi angka per mingguannya naik turun. Iklan lain = Meta dan iklan eksternal.</li>' +
+      '<li>Januari–Oktober dari laporan yang disusun manajemen.</li></ul></div></div>';
     el.innerHTML = h;
     var pilih = function (i) { el.querySelectorAll('.ik-kol').forEach(function (g) { g.classList.toggle('on', Number(g.getAttribute('data-i')) === i); }); var r = el.querySelector('#ikRinci'); if (r && M[i]) r.innerHTML = rinci(M[i]); };
     el.querySelectorAll('.ik-kol').forEach(function (g) {
@@ -144,10 +197,20 @@
 
   window.Iklan = {
     muat: async function (el, sb) {
-      el.innerHTML = '<div class="ksg">Memuat data iklan…</div>';
-      var r = await sb.rpc('iklan_baca');
-      if (r.error || !r.data || !r.data.ok) { el.innerHTML = '<div class="msg bad">Data iklan gagal dimuat: ' + esc((r.error && r.error.message) || (r.data && r.data.pesan) || '') + '</div>'; return; }
-      gambar(el, r.data);
+      if (!el.querySelector('.ik')) el.innerHTML = '<div class="ksg">Memuat data iklan…</div>';
+      var R = await Promise.all([sb.rpc('iklan_hasil'), sb.rpc('iklan_baca')].map(function (p) { return Promise.resolve(p).catch(function () { return { error: { message: 'Internet terputus.' } }; }); })), H = R[0], r = R[1];
+      var salah = function (x) { return x.error || !x.data || !x.data.ok ? (x.error && x.error.message) || (x.data && x.data.pesan) || 'coba lagi' : ''; };
+      if (salah(H) && salah(r)) { el.innerHTML = '<div class="msg bad">Data iklan gagal dimuat: ' + esc(salah(H)) + '</div>'; return; }
+      var D = salah(r) ? null : olah(r.data), hs = salah(H) ? null : H.data;
+      el.innerHTML = '<style>' + CSS + '</style><div class="ik"><div id="ikAtas" class="ik"></div><div class="cd" id="ikProduk"' + (hs ? '' : ' hidden') + '></div><div class="cd"' + (D ? '' : ' hidden') + '><details id="ikRiwayat"><summary>Rincian biaya per bulan dan per minggu</summary><div id="ikLama" style="margin-top:12px"></div></details></div></div>';
+      if (D) gambar(document.getElementById('ikLama'), r.data);
+      var atas = function () { document.getElementById('ikAtas').innerHTML = hs ? kartu(hs, D) : '<div class="msg bad">Hasil iklan gagal dimuat: ' + esc(salah(H)) + '</div>'; };
+      var isi = function () {
+        var p = document.getElementById('ikProduk'); if (!p || !hs) return; p.innerHTML = produk(hs);
+        p.querySelectorAll('[data-ik-s]').forEach(function (b) { b.onclick = function () { SAR = b.getAttribute('data-ik-s'); isi(); }; });
+        document.getElementById('ikBulan').onchange = async function () { var s = this; s.disabled = true; var z = await Promise.resolve(sb.rpc('iklan_hasil', { p_bulan: s.value })).catch(function () { return { error: { message: 'Internet terputus.' } }; }); if (salah(z)) { s.disabled = false; s.value = hs.bulan; return; } hs = z.data; SAR = ''; atas(); isi(); };
+      };
+      atas(); isi();
     }
   };
 })();
