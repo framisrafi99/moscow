@@ -24,6 +24,7 @@
   <section data-bagian="cekkirim" id="bCek"><div class="ksg">Memuat cek paket keluar…</div></section>
   <section data-bagian="order" id="bOrder"><div class="ksg">Memuat order…</div></section>
   <section data-bagian="masuk" id="bMasuk"><div class="ksg">Memuat barang masuk…</div></section>
+  <section data-bagian="hitung" id="bHitung"><div class="ksg">Memuat barang…</div></section>
   <section data-bagian="produk" id="bProduk"><div class="ksg">Memuat produk dan harga…</div></section>
   <section data-bagian="label" id="bLabel"><div class="ksg">Memuat label barcode…</div></section>
   <section data-bagian="laporan" id="bLap"><div class="ksg">Memuat laporan…</div></section>
@@ -42,6 +43,7 @@
 <script src="isipaket.js?v=8"></script>
 <script src="kemasorder.js?v=2"></script>
 <script src="kpmasuk.js?v=1"></script>
+<script src="kphitung.js?v=1"></script>
 <script src="kpbaru.js?v=4"></script>
 <script src="kpfoto.js?v=1"></script>
 <script src="kpproduk.js?v=5"></script>
@@ -63,6 +65,7 @@
       { k: 'cekkirim', nm: 'Cek paket keluar', ik: 'setuju', pendek: 'Cek keluar', ket: 'Terakhir, saat paket ditumpuk untuk kurir: scan resi tiap paket. Jumlah paket keluar harus sama dengan jumlah resi, jadi yang belum dikemas atau tertinggal langsung ketahuan.' },
       { k: 'order', nm: 'Kemas order', ik: 'gudang', pendek: 'Order', ket: 'Kemas order consignment dan reseller. Scan barcode order, lalu scan tiap barang. Salah barang, salah varian, kurang, atau lebih langsung ketahuan sebelum dikirim.' },
       { k: 'masuk', nm: 'Barang masuk', ik: 'pemasok', pendek: 'Masuk', ket: 'Scan barang yang datang dari Gudang Utama. Setelah disimpan, stoknya pindah dari Gudang Utama ke Kantor Packing.' },
+      { k: 'hitung', nm: 'Hitung stok', ik: 'stok', pendek: 'Hitung', ket: 'Hitung barang yang ada di Kantor Packing, 10 barang sekali jalan. Yang berbeda dengan sistem menunggu persetujuan manajemen.' },
       { k: 'produk', nm: 'Produk & harga', ik: 'uang', pendek: 'Produk', ket: 'Harga dan stok tiap barang di Shopee, Tokopedia, dan Lazada. Ubah harga sekali untuk semua toko, atau buat produk baru di tab Produk baru. Stok toko masih diatur Master Online.' },
       { k: 'label', nm: 'Label barcode', ik: 'nota', pendek: 'Label', ket: 'Cetak label barcode untuk ditempel di barang. Tiap barang dan warna punya nomor sendiri.' },
       { k: 'laporan', nm: 'Laporan', ik: 'laporan', ket: 'Laporan harian dan bulanan: paket terkirim, sudah discan, dan yang dikirim tanpa discan.' }
@@ -74,6 +77,7 @@
       if (k === 'cekkirim') CekKirim.gambar($('bCek'), sb);
       if (k === 'order') KemasOrder.gambar($('bOrder'), sb);
       if (k === 'masuk') KpMasuk.gambar($('bMasuk'), sb);
+      if (k === 'hitung') KpHitung.gambar($('bHitung'), sb);
       if (k === 'laporan') KpLaporan.gambar($('bLap'), sb);
       if (k === 'produk') KpProduk.gambar($('bProduk'), sb);
       if (k === 'label') LabelBarcode.gambar($('bLabel'), sb);

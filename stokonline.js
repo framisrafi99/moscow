@@ -89,6 +89,27 @@
       }).join('') + '</tbody></table></div>';
   }
 
+  // ---------- Latihan kirim stok (25 Des 2026, sql/386): angka yang akan dikirim, dibandingkan dengan stok toko. Tidak mengirim apa pun. ----------
+  var LT = null, LG = '', LF = 'penting', TK = [['shopee', 'Shopee'], ['tiktok', 'Tokopedia'], ['lazada', 'Lazada']];
+  var LS = { cocok: 'Sudah cocok', naik: 'Akan naik', turun: 'Akan turun', jadi_ada: 'Kosong jadi ada', jadi_kosong: 'Ada jadi kosong', minus: 'Stok kita minus', tanpa_stok: 'Belum ada di stok kita', belum: 'Belum dipasangkan', tetap: 'Dibuat banyak, tidak diubah', mati: 'Sengaja dimatikan' };
+  var LP = { penting: ['minus', 'jadi_ada', 'jadi_kosong'], beda: ['naik', 'turun'], belum: ['belum', 'tanpa_stok'] };
+  function latihan() {
+    if (LG) return '<div class="cd"><h3>Latihan kirim stok</h3><div class="msg bad">Gagal dimuat: ' + esc(LG) + '</div></div>';
+    if (!LT) return '<div class="cd"><h3>Latihan kirim stok</h3><div class="ksg">Menghitung…</div></div>';
+    var N = {}; (LT.ringkas || []).forEach(function (x) { N[x.p + x.s] = x.n; }); var ikut = function (p) { return ['cocok', 'naik', 'turun', 'jadi_ada', 'jadi_kosong', 'minus'].reduce(function (a, s) { return a + (N[p + s] || 0); }, 0); };
+    var B = (LT.baris || []).filter(function (x) { return LP[LF].indexOf(x.s) > -1; });
+    return '<div class="cd"><div class="kpl"><h3>Latihan kirim stok</h3><span class="sb">tidak mengirim apa pun ke toko</span></div><p style="margin:0 0 10px">Angka yang akan dikirim nanti = Kantor Packing + Gudang utama, dikurangi pesanan dan paket Kilat yang belum memotong stok. Stok toko masih diatur Master Online.</p>' +
+      '<div class="gulir"><table class="tabel so-t"><thead><tr><th>Pilihan produk</th>' + TK.map(function (t) { return '<th class="r">' + t[1] + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      Object.keys(LS).filter(function (s) { return TK.some(function (t) { return N[t[0] + s]; }); }).map(function (s) { return '<tr><td>' + LS[s] + '</td>' + TK.map(function (t) { return '<td class="r">' + fmt(N[t[0] + s] || 0) + '</td>'; }).join('') + '</tr>'; }).join('') +
+      '<tr><td><b>Cocok dari yang akan dikirim</b></td>' + TK.map(function (t) { var i = ikut(t[0]); return '<td class="r"><b>' + (i ? Math.round((N[t[0] + 'cocok'] || 0) / i * 100) : 0) + '%</b></td>'; }).join('') + '</tr></tbody></table></div>' +
+      '<div role="group" aria-label="Pilih daftar" style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 10px">' + [['penting', 'Paling penting'], ['beda', 'Angkanya berbeda'], ['belum', 'Belum bisa dikirim']].map(function (f) { return '<button type="button" class="tbl" data-lt="' + f[0] + '" aria-pressed="' + (LF === f[0]) + '"' + (LF === f[0] ? ' style="background:var(--navy,#172434);color:#fff;border-color:var(--navy,#172434)"' : '') + '>' + f[1] + ' (' + fmt((LT.baris || []).filter(function (x) { return LP[f[0]].indexOf(x.s) > -1; }).length) + ')</button>'; }).join('') + '</div>' +
+      (B.length ? '<div class="so-gulir" style="max-height:420px"><table class="tabel so-t"><thead><tr><th>Produk di toko</th><th>Toko</th><th class="r">Stok toko</th><th class="r">Akan dikirim</th><th class="r">Kantor Packing</th><th class="r">Gudang utama</th><th class="r">Belum dipotong</th></tr></thead><tbody>' + B.map(function (x) {
+        return '<tr><td><b>' + esc((x.k || '') + (x.w ? ' ' + x.w : '')) + '</b> ' + esc(x.n) + (x.v ? ' · ' + esc(x.v) : '') + '<small>' + LS[x.s] + '</small></td><td>' + esc((TK.filter(function (t) { return t[0] === x.p; })[0] || [])[1]) + '</td><td class="r">' + fmt(x.st) + '</td><td class="r">' + (x.kr == null ? '–' : '<b>' + fmt(x.kr) + '</b>') + '</td><td class="r' + (x.kp < 0 ? ' so-x' : '') + '">' + (x.kp == null ? '–' : fmt(x.kp)) + '</td><td class="r">' + (x.g == null ? '–' : fmt(x.g)) + '</td><td class="r">' + (x.kr == null ? '–' : fmt(x.d)) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="ksg">Tidak ada.</div>') +
+      '<p class="sb" style="margin:8px 0 0">Angka stok toko dibaca tiap pagi, jadi siang hari bisa sedikit berbeda karena penjualan. "Cocok" berarti selisihnya paling banyak 2 pcs.</p></div>';
+  }
+  function gambarLatihan() { var e = document.getElementById('soLatih'); if (!e) return; e.innerHTML = latihan(); e.querySelectorAll('[data-lt]').forEach(function (b) { b.onclick = function () { LF = b.getAttribute('data-lt'); gambarLatihan(); }; }); }
+  async function muatLatihan() { var r; try { r = await A.sb.rpc('stok_kirim_daftar'); } catch (e) { r = { error: { message: 'Internet terputus.' } }; } LG = r.error ? r.error.message : r.data && r.data.ok ? '' : (r.data && r.data.pesan) || 'coba lagi'; if (!LG) LT = r.data; gambarLatihan(); }
+
   function gambar() {
     if (!document.getElementById('soCss')) { var st = document.createElement('style'); st.id = 'soCss'; st.textContent = CSS; document.head.appendChild(st); }
     var D = A.data, R = D.ringkas || {}, T = D.ditarik || {};
@@ -106,10 +127,11 @@
       '<input class="isian so-cari" type="search" id="soCari" placeholder="Cari kode atau nama barang" value="' + esc(A.cari) + '">' +
       '<div id="soTabel">' + tabel() + '</div></div>';
 
+    h += '<div id="soLatih"></div>';
     h += '<p class="sb">Halaman ini hanya membaca: tidak mengubah stok di Master Data maupun di marketplace. Stok di marketplace saat ini masih diatur Master Online. ' +
       'Rincian warna diambil dari stok Kantor Packing dan Gudang utama per warna.</p>';
 
-    A.el.innerHTML = h;
+    A.el.innerHTML = h; gambarLatihan();
     A.el.querySelectorAll('[data-sof]').forEach(function (b) { b.onclick = function () { A.filter = b.getAttribute('data-sof'); gambar(); }; });
     var c = document.getElementById('soCari');
     var pasang = function () {
@@ -119,5 +141,5 @@
     if (c) c.oninput = function () { A.cari = c.value; document.getElementById('soTabel').innerHTML = tabel(); pasang(); };
   }
 
-  window.StokOnline = { gambar: function (el, sb) { A.el = el; A.sb = sb; if (A.data) gambar(); else el.innerHTML = '<div class="ksg">Memuat stok jual online…</div>'; muat(); } };
+  window.StokOnline = { gambar: function (el, sb) { A.el = el; A.sb = sb; if (A.data) gambar(); else el.innerHTML = '<div class="ksg">Memuat stok jual online…</div>'; muat(); muatLatihan(); } };
 })();
