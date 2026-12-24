@@ -244,5 +244,5 @@
     klik('kbPilih', function () { if (F.cari.trim()) pilih(F.cari); }); klik('kbGanti', function () { F.varian = []; F.pecah = []; F.contoh = {}; F.info = null; gambar(); }); klik('kbDaftar', daftarkan);
     klik('kbSama', function () { F.varian.forEach(function (v) { v.harga = F.varian[0].harga; v.stok = F.varian[0].stok; }); gambar(); }); klik('kbBaru', function () { A.F = kosong(); A.pesan = ''; A.ok = ''; gambar(); }); klik('kbKirim', kirim);
   }
-  window.KpBaru = { gambar: function (el, sb, d) { A.el = el; A.sb = sb; A.d = d; siapData(); gambar(); if (!A.jalan) muat(); }, _A: A };
+  window.KpBaru = { gambar: function (el, sb, d) { A.el = el; A.sb = sb; A.d = d; siapData(); gambar(); if (!A.jalan) muat(); }, olahFoto: olahFoto, _A: A };
 })();
