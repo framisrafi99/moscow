@@ -177,12 +177,12 @@
     b.push(tr(['<b>Consignment</b>', '', '', '', rp(H.consB)], [4], 'g'));
     H.cons.forEach(function (x) { b.push(tr([esc(x.toko.replace('Consignment ', '')) + '<small>penjualan dilaporkan staf' + (x.akhir ? ', terakhir ' + tgl(x.akhir) : '') + '</small>', rp(x.jual), fmt(x.pcs), x.retur ? rp(-x.retur) : '–', rp(x.bersih)], [1, 2, 3, 4])); });
     b.push(tr(['<b>Toko Offline</b>', rp(H.offl.jual), fmt(H.offl.pcs), H.offl.retur ? rp(-H.offl.retur) : '–', rp(H.offl.bersih)], [1, 2, 3, 4], 'g'));
-    b.push(tr(['<b>Reseller</b><small>penjualan bulan ini; masuk penerimaan setelah order berstatus Selesai (sudah ditransfer)' + (H.resBelum ? '. Belum dibayar: ' + rp(H.resBelum) : '') + '</small>', fmt(O.reseller.length) + ' order', fmt(jml(O.reseller, function (x) { return x.pcs; })), '–', rp(H.res + H.resBelum)], [1, 2, 3, 4], 'g'));
-    O.reseller.forEach(function (x) { b.push(tr(['<small style="color:var(--teks2)">' + esc(x.no) + ' · ' + tgl(x.t) + ' · ' + esc(x.pel) + ' · ' + esc(x.st) + '</small>', '', fmt(x.pcs), '', rp(x.v)], [2, 4])); });
+    b.push(tr(['<b>Reseller</b><small>penjualan bulan ini; masuk penerimaan setelah order berstatus Selesai (sudah ditransfer)' + (H.resBelum ? '. Belum dibayar: ' + rp(H.resBelum) : '') + '</small>', fmt(O.reseller.length) + ' transaksi', fmt(jml(O.reseller, function (x) { return x.pcs; })), '–', rp(H.res + H.resBelum)], [1, 2, 3, 4], 'g'));
+    O.reseller.forEach(function (x) { b.push(tr(['<small style="color:var(--teks2)">' + esc(x.no) + ' · ' + tgl(x.t) + ' · ' + esc(x.pel) + ' · ' + esc(x.st) + '</small>', '', (x.pcs ? fmt(x.pcs) : '–'), '', rp(x.v)], [2, 4])); });
     b.push(tr(['TOTAL OMZET', '', '', '', rp(H.omzet)], [4], 'tot'));
     return '<div class="cd lp-sec" id="lp1"><h3><span class="no">2</span>Omzet</h3>' +
       tabel(['Saluran', 'Penjualan / pesanan', 'Pcs', 'Retur', 'Omzet bersih'], b, [1, 2, 3, 4]) +
-      '<p class="lp-cat">Official = file ekspor pesanan marketplace (tanpa pesanan batal / belum bayar, dikurangi retur). Consignment & Toko Offline = penjualan yang dilaporkan staf, dikurangi barang retur. Reseller = order berstatus Dikirim / Selesai. Order baru masuk penerimaan (bagian 3) setelah berstatus Selesai, yaitu sudah ditransfer reseller.</p></div>';
+      '<p class="lp-cat">Official = file ekspor pesanan marketplace (tanpa pesanan batal / belum bayar, dikurangi retur). Consignment & Toko Offline = penjualan yang dilaporkan staf, dikurangi barang retur. Reseller = order berstatus Dikirim / Selesai, ditambah penjualan beli putus tanpa order yang uangnya sudah dicatat di accounting (nomor TR). Order baru masuk penerimaan (bagian 3) setelah berstatus Selesai, yaitu sudah ditransfer reseller.</p></div>';
   }
 
   function bagian2(D, H) {
