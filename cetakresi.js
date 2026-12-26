@@ -5,7 +5,7 @@
    Paket instan / same-day (diambil ojek online) selalu dipisah di kotak sendiri, tidak ikut daftar dan tidak ikut tercetak bersama resi biasa.
    Shopee Kilat (24 Des 2026): paket reservasi Pengiriman Kilat, dikirim ke gudang Shopee sebelum ada pembeli; data kp_kilat, file dari Edge Function kilat-cetak.
    Cetak ulang dari scan (24 Des 2026): scan resi -> pesanannya muncul -> tekan cetak (rpc kp_cetak_cari).
-   Cetak semua resi (27 Des 2026): sekali tekan untuk semua toko, urut per toko lalu per barang. Kertas habis di tengah: scan resi terakhir yang keluar.
+   Cetak per toko (27 Des 2026): sekali tekan semua resi satu toko, urut per barang. Toko tidak pernah dicampur dalam satu cetakan. Kertas habis di tengah: scan resi terakhir yang keluar.
    File resi tidak disimpan; hanya nomor pesanan yang dicatat sudah dicetak (kp_cetak, sql/352).
    ===================================================================== */
 (function () {
@@ -30,7 +30,7 @@
     var K = Object.keys(m).sort(), q = function (k) { return ('00000' + m[k]).slice(-5); };
     return (K.length > 1 ? 'z' : 'a') + '|' + K.join('+') + '|' + K.map(q).join('+') + '|' + (x.w || '') + x.no;
   }
-  function semuaSiap() { return TOKO.reduce(function (L, p) { return L.concat(bisa(p) ? daftar(p, 'belum').filter(function (x) { return !A.lepas[x.p + '|' + x.no]; }) : []); }, []); }
+  function siapToko(p) { return bisa(p) ? daftar(p, 'belum').filter(function (x) { return !A.lepas[p + '|' + x.no]; }) : []; }
   function perToko(L) { return TOKO.map(function (p) { return { p: p, n: L.filter(function (x) { return x.p === p; }).length }; }).filter(function (t) { return t.n; }); }
   function teksToko(L) { return perToko(L).map(function (t) { return NP[t.p] + ' ' + fmt(t.n); }).join(' · '); }
   function daftar(p, tab) { return A.d.belum.filter(function (x) { return x.p === p && !x.ins && !!cetakan(x) === (tab === 'sudah'); }).sort(function (a, b) { var u = urutan(a), v = urutan(b); return u < v ? -1 : u > v ? 1 : 0; }); }
@@ -222,10 +222,13 @@
       (h.tanpa ? '<p style="margin:12px 0 0;color:var(--merah)"><b>' + fmt(h.tanpa) + ' daftar barang gagal dibuat.</b> Resinya tetap tercetak; lihat isinya di menu Kemas paket.</p>' : '') +
       (h.gagal.length ? '<p style="margin:12px 0 0;color:var(--merah)"><b>' + fmt(h.gagal.length) + ' resi gagal diambil</b> dan tetap ada di tab Siap cetak:</p><ul style="margin:4px 0 0;padding-left:18px">' + h.gagal.slice(0, 10).map(function (g) { return '<li>' + NP[g.p] + ' ' + esc(g.no) + ': ' + esc(g.alasan) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
   }
-  // ---------- Cetak semua toko ----------
+  // ---------- Cetak per toko ----------
   function kotakSemua(mati) {
-    if (A.jalan || A.hasil || A.atur) return ''; var L = semuaSiap(); if (!L.length) return ''; var n = Math.min(L.length, MAKS_SEMUA);
-    return '<div class="cd" style="border:2px solid var(--navy,#172434)"><div style="display:flex;gap:12px 18px;flex-wrap:wrap;align-items:center"><button type="button" class="tbl pri" id="crSemuaToko" style="font-size:17px;padding:14px 22px"' + mati + '>Cetak semua resi (' + fmt(n) + ')</button><span style="flex:1 1 240px"><b>' + esc(teksToko(L.slice(0, n))) + '</b><small style="display:block;color:var(--abu)">Barang yang sama keluar berurutan, pesanan campur di akhir tiap toko. Paket instan dicetak sendiri.' + (L.length > n ? ' Sisa ' + fmt(L.length - n) + ' resi dicetak setelah ini.' : '') + '</small></span></div></div>';
+    if (A.jalan || A.hasil || A.atur) return ''; var T = TOKO.map(function (p) { return { p: p, n: siapToko(p).length }; }).filter(function (t) { return t.n; }); if (!T.length) return '';
+    var lebih = T.filter(function (t) { return t.n > MAKS_SEMUA; });
+    return '<div class="cd" style="border:2px solid var(--navy,#172434)"><div class="kpl"><h3>Cetak semua resi per toko</h3><span class="sb">barang yang sama keluar berurutan, pesanan campur di akhir</span></div><div style="display:flex;gap:10px;flex-wrap:wrap">' + T.map(function (t) {
+      return '<button type="button" class="tbl" data-cr-semua="' + t.p + '" style="font-size:16px;padding:13px 18px;font-weight:700"' + mati + '>' + KpSisa.titik(t.p) + 'Cetak ' + NP[t.p] + ' (' + fmt(Math.min(t.n, MAKS_SEMUA)) + ')</button>'; }).join('') + '</div>' +
+      (lebih.length ? '<p class="sb" style="margin:10px 0 0">Paling banyak ' + MAKS_SEMUA + ' resi sekali cetak. Sisa ' + lebih.map(function (t) { return NP[t.p] + ' ' + fmt(t.n - MAKS_SEMUA); }).join(', ') + ' dicetak setelah ini.</p>' : '') + '</div>';
   }
   // ---------- Cetak ulang dari scan ----------
   async function cariUlang(kode) {
@@ -359,7 +362,7 @@
     if ($('crDaftarSaja')) $('crDaftarSaja').onclick = function () { daftarSaja(L.filter(terpilih)); };
     if ($('crPakai')) $('crPakai').onchange = function () { try { localStorage.setItem('crDaftar', this.checked ? 'ya' : 'tidak'); } catch (e) { } };
     if ($('crCetak')) $('crCetak').onclick = function () { siapkan(); };
-    if ($('crSemuaToko')) $('crSemuaToko').onclick = function () { siapkan(semuaSiap()); };
+    A.el.querySelectorAll('[data-cr-semua]').forEach(function (b) { b.onclick = function () { var p = b.getAttribute('data-cr-semua'); A.toko = p; A.tab = 'belum'; siapkan(siapToko(p)); }; });
     if ($('crTandai')) $('crTandai').onclick = function () {
       var b = this, no = L.filter(terpilih).slice(0, 300);
       if (b.getAttribute('data-yakin') !== '1') { b.setAttribute('data-yakin', '1'); b.textContent = 'Yakin? ' + fmt(no.length) + ' resi sudah dicetak di Master Online'; return; }
