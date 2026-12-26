@@ -276,6 +276,8 @@
     });
     var G = Object.keys(K).map(function (n) { return K[n]; });
     G.forEach(function (g) { if (g.slot) g.slot.forEach(function (s, i) { if (s.saran && !g.ada) { g.i = i; g.ada = 1; } }); });
+    // Jadwal jemput pesanan satu kurir tidak ada yang sama: disebutkan, bukan hilang diam-diam.
+    G.forEach(function (g) { if (g.cara === 'pickup' && !g.slot.length) g.L.forEach(function (x) { tolak.push({ no: x.no, alasan: 'jadwal jemputnya berbeda, atur sendiri-sendiri' }); }); });
     A.atur = { p: p, L: L, G: G.filter(function (g) { return g.cara === 'dropoff' || g.slot.length; }), tolak: tolak }; gambar();
   }
   async function jalankanAtur() {
