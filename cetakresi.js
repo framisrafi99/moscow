@@ -5,10 +5,11 @@
    Paket instan / same-day (diambil ojek online) selalu dipisah di kotak sendiri, tidak ikut daftar dan tidak ikut tercetak bersama resi biasa.
    Shopee Kilat (24 Des 2026): paket reservasi Pengiriman Kilat, dikirim ke gudang Shopee sebelum ada pembeli; data kp_kilat, file dari Edge Function kilat-cetak.
    Cetak ulang dari scan (24 Des 2026): scan resi -> pesanannya muncul -> tekan cetak (rpc kp_cetak_cari).
+   Cetak semua resi (27 Des 2026): sekali tekan untuk semua toko, urut per toko lalu per barang. Kertas habis di tengah: scan resi terakhir yang keluar.
    File resi tidak disimpan; hanya nomor pesanan yang dicatat sudah dicetak (kp_cetak, sql/352).
    ===================================================================== */
 (function () {
-  var TOKO = ['shopee', 'kilat', 'tiktok', 'lazada'], NP = { shopee: 'Shopee', kilat: 'Shopee Kilat', tiktok: 'Tokopedia', lazada: 'Lazada' }, MAKS = 100, POTONG = 10;
+  var TOKO = ['shopee', 'kilat', 'tiktok', 'lazada'], NP = { shopee: 'Shopee', kilat: 'Shopee Kilat', tiktok: 'Tokopedia', lazada: 'Lazada' }, MAKS = 100, MAKS_SEMUA = 300, POTONG = 10;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n) { return Math.round(Number(n) || 0).toLocaleString('id-ID'); }
   function $(i) { return document.getElementById(i); }
@@ -23,7 +24,15 @@
     gambar();
   }
   function cetakan(x) { return A.c.cetak.filter(function (c) { return c.p === x.p && c.no === x.no; })[0]; }
-  function urutan(x) { var b = x.b || []; return (b.length > 1 ? 'z' : 'a') + '|' + (b[0] ? (b[0].k || b[0].n) + '|' + (b[0].w || '') : ''); }   // pesanan 1 jenis barang dulu, yang barangnya sama berurutan
+// Urutan cetak: 1 jenis barang dulu (barang sama berurutan, dari jumlah terkecil), lalu pesanan campur (isi yang sama berurutan).
+  function urutan(x) {
+    var m = {}; (x.b || []).forEach(function (b) { var k = (b.k || '~' + b.n) + '|' + (b.w || (b.k ? '' : b.v || '')); m[k] = (m[k] || 0) + (Number(b.q) || 0); });
+    var K = Object.keys(m).sort(), q = function (k) { return ('00000' + m[k]).slice(-5); };
+    return (K.length > 1 ? 'z' : 'a') + '|' + K.join('+') + '|' + K.map(q).join('+') + '|' + (x.w || '') + x.no;
+  }
+  function semuaSiap() { return TOKO.reduce(function (L, p) { return L.concat(bisa(p) ? daftar(p, 'belum').filter(function (x) { return !A.lepas[x.p + '|' + x.no]; }) : []); }, []); }
+  function perToko(L) { return TOKO.map(function (p) { return { p: p, n: L.filter(function (x) { return x.p === p; }).length }; }).filter(function (t) { return t.n; }); }
+  function teksToko(L) { return perToko(L).map(function (t) { return NP[t.p] + ' ' + fmt(t.n); }).join(' · '); }
   function daftar(p, tab) { return A.d.belum.filter(function (x) { return x.p === p && !x.ins && !!cetakan(x) === (tab === 'sudah'); }).sort(function (a, b) { var u = urutan(a), v = urutan(b); return u < v ? -1 : u > v ? 1 : 0; }); }
   // Belum dicetak: semua terpilih kecuali yang dilepas. Sudah dicetak: tidak ada yang terpilih kecuali dicentang (cetak ulang harus disengaja).
   function belumDiatur(p) { return A.bd.filter(function (x) { return x.p === p && !x.ins; }); }
@@ -168,11 +177,11 @@
   }
   async function siapkan(khusus) {
     if (A.jalan) return;
-    var L = Array.isArray(khusus) ? khusus : daftar(A.toko, A.tab).filter(terpilih).slice(0, MAKS); if (!L.length) return;
-    var p = L[0].p; A.jalan = { n: 0, dari: L.length, t: 'Mengambil resi dari ' + NP[p] }; A.pesan = null; buang(); gambar();
+    var L = Array.isArray(khusus) ? khusus.slice(0, MAKS_SEMUA) : daftar(A.toko, A.tab).filter(terpilih).slice(0, MAKS); if (!L.length) return;
+    var p = L[0].p; A.jalan = { n: 0, dari: L.length, t: 'Mengambil resi dari ' + (perToko(L).length > 1 ? 'semua toko' : NP[p]) }; A.pesan = null; buang(); gambar();
     try {
       var h = await ambil(A.sb, L, function (n) { A.jalan.n = n; var e = $('crJalan'); if (e) e.textContent = teksJalan(); });
-      if (h.ok.length) A.hasil = { p: p, ins: L[0].ins, no: h.ok.map(function (x) { return x.no; }), url: h.url, gagal: h.gagal, tanpa: h.tanpa, lembar: h.lembar };
+      if (h.ok.length) A.hasil = { p: p, ins: L[0].ins, L: h.ok.map(function (o) { return L.filter(function (x) { return x.p === o.p && x.no === o.no; })[0] || o; }), url: h.url, gagal: h.gagal, tanpa: h.tanpa, lembar: h.lembar };
       else A.pesan = { buruk: true, t: 'Resi gagal diambil. ' + (h.gagal[0] ? 'Alasan: ' + h.gagal[0].alasan + '.' : '') };
     } catch (e) { A.pesan = { buruk: true, t: 'Resi gagal disiapkan: ' + e.message }; }
     A.jalan = null; gambar(); if (A.hasil) cetak();
@@ -185,19 +194,38 @@
     f.onload = function () { setTimeout(function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { } }, 400); };
     f.src = url; document.body.appendChild(f);
   }
-  async function catat(no, luar, p) {
-    var r = await rpc('kp_cetak_catat', { p_platform: p, p_no: no, p_luar: luar });
-    if (r.error) { A.pesan = { buruk: true, t: 'Gagal mencatat: ' + r.error.message }; gambar(); return false; }
-    A.pesan = { t: fmt(no.length) + ' resi ' + NP[p] + (luar ? ' ditandai sudah dicetak.' : ' tercatat sudah dicetak. Lanjut ke menu Kemas paket.') }; await muat(); return true;
+  async function catat(L, luar) {
+    var jadi = [], T = perToko(L);
+    for (var i = 0; i < T.length; i++) {
+      var no = L.filter(function (x) { return x.p === T[i].p; }).map(function (x) { return x.no; }), r = await rpc('kp_cetak_catat', { p_platform: T[i].p, p_no: no, p_luar: luar });
+      if (r.error) { A.pesan = { buruk: true, t: 'Gagal mencatat ' + NP[T[i].p] + ': ' + r.error.message + (jadi.length ? ' Yang sudah tercatat: ' + jadi.join(', ') + '.' : '') + ' Tekan tombolnya sekali lagi.' }; gambar(); return false; }
+      jadi.push(NP[T[i].p]);
+    }
+    A.pesan = { t: fmt(L.length) + ' resi ' + jadi.join(', ') + (luar ? ' ditandai sudah dicetak.' : ' tercatat sudah dicetak. Lanjut ke menu Kemas paket.') }; await muat(); return true;
+  }
+  // Kertas habis atau printer berhenti: resi terakhir yang keluar discan, yang sesudahnya tetap di Siap cetak.
+  function sampaiResi(kode) {
+    kode = String(kode || '').trim().toUpperCase(); if (kode.length < 5) return { t: 'Scan barcodenya, atau ketik paling sedikit 5 huruf/angka terakhir.' };
+    var L = A.hasil.L, r = function (x) { return String(x.resi || '').toUpperCase(); }, n = function (x) { return String(x.no).toUpperCase(); }, C = L.filter(function (x) { return r(x) === kode || n(x) === kode; });
+    if (!C.length) C = L.filter(function (x) { return r(x).slice(-kode.length) === kode || n(x).slice(-kode.length) === kode; });
+    if (!C.length) return { t: kode + ' tidak ada di cetakan ini.' };
+    if (C.some(function (x) { return x.p !== C[0].p || r(x) !== r(C[0]); })) return { t: 'Lebih dari satu resi cocok. Ketik lebih banyak angka.' };
+    return { L: L.slice(0, L.lastIndexOf(C[C.length - 1]) + 1) };
   }
   function teksJalan() { return A.jalan.t + '… ' + fmt(A.jalan.n) + ' dari ' + fmt(A.jalan.dari); }
 
   function kotakHasil() {
     var h = A.hasil; if (!h) return '';
-    return '<div class="cd" style="border:2px solid #2e9e5b"><h3 style="margin:0 0 4px">' + fmt(h.no.length) + ' resi ' + (h.ins ? 'INSTAN ' : '') + NP[h.p] + ' siap dicetak</h3><p style="margin:0 0 10px">Di jendela cetak, pilih printer resi dan ukuran kertas resinya.' + (perluDaftar(h.p) ? ' Daftar barang ada di bagian bawah label.' + (h.lembar ? ' ' + fmt(h.lembar) + ' pesanan barangnya banyak, jadi daftarnya di lembar berikutnya.' : '') : '') + ' Setelah keluar semua, tekan tombol hijau.</p>' +
+    return '<div class="cd" style="border:2px solid #2e9e5b"><h3 style="margin:0 0 4px">' + fmt(h.L.length) + ' resi ' + (h.ins ? 'INSTAN ' : '') + (perToko(h.L).length > 1 ? '' : NP[h.p] + ' ') + 'siap dicetak</h3>' + (perToko(h.L).length > 1 ? '<p style="margin:0 0 6px"><b>Urutan keluar: ' + esc(teksToko(h.L)) + '.</b> Di tiap toko, barang yang sama berurutan.</p>' : '') + '<p style="margin:0 0 10px">Di jendela cetak, pilih printer resi dan ukuran kertas resinya.' + (h.L.some(function (x) { return perluDaftar(x.p); }) ? ' Daftar barang ada di bagian bawah label.' + (h.lembar ? ' ' + fmt(h.lembar) + ' pesanan barangnya banyak, jadi daftarnya di lembar berikutnya.' : '') : '') + ' Setelah keluar semua, tekan tombol hijau.</p>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="tbl pri" id="crSelesai" style="background:#1c7a41;border-color:#1c7a41">Sudah keluar semua</button><button type="button" class="tbl" id="crLagi">Buka jendela cetak lagi</button><a class="tbl" href="' + h.url + '" target="_blank" rel="noopener" style="text-decoration:none">Buka file PDF</a><button type="button" class="tbl" id="crBatal">Batal</button></div>' +
+      (h.L.length > 1 ? '<div style="margin:12px 0 0;border-top:1px solid var(--garis);padding-top:10px"><label for="crAkhir"><b>Berhenti di tengah?</b> Scan resi terakhir yang keluar dengan benar. Sisanya tetap di Siap cetak.</label><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><input class="isian" id="crAkhir" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Scan resi terakhir" style="flex:1 1 220px;margin:0"><button type="button" class="tbl" id="crSampai">Catat sampai resi ini</button></div><p id="crAkhirGalat" role="alert" style="margin:6px 0 0;color:var(--merah);font-weight:600"></p></div>' : '') +
       (h.tanpa ? '<p style="margin:12px 0 0;color:var(--merah)"><b>' + fmt(h.tanpa) + ' daftar barang gagal dibuat.</b> Resinya tetap tercetak; lihat isinya di menu Kemas paket.</p>' : '') +
-      (h.gagal.length ? '<p style="margin:12px 0 0;color:var(--merah)"><b>' + fmt(h.gagal.length) + ' resi gagal diambil</b> dan tetap ada di tab Siap cetak:</p><ul style="margin:4px 0 0;padding-left:18px">' + h.gagal.slice(0, 10).map(function (g) { return '<li>' + esc(g.no) + ': ' + esc(g.alasan) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+      (h.gagal.length ? '<p style="margin:12px 0 0;color:var(--merah)"><b>' + fmt(h.gagal.length) + ' resi gagal diambil</b> dan tetap ada di tab Siap cetak:</p><ul style="margin:4px 0 0;padding-left:18px">' + h.gagal.slice(0, 10).map(function (g) { return '<li>' + NP[g.p] + ' ' + esc(g.no) + ': ' + esc(g.alasan) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+  }
+  // ---------- Cetak semua toko ----------
+  function kotakSemua(mati) {
+    if (A.jalan || A.hasil || A.atur) return ''; var L = semuaSiap(); if (!L.length) return ''; var n = Math.min(L.length, MAKS_SEMUA);
+    return '<div class="cd" style="border:2px solid var(--navy,#172434)"><div style="display:flex;gap:12px 18px;flex-wrap:wrap;align-items:center"><button type="button" class="tbl pri" id="crSemuaToko" style="font-size:17px;padding:14px 22px"' + mati + '>Cetak semua resi (' + fmt(n) + ')</button><span style="flex:1 1 240px"><b>' + esc(teksToko(L.slice(0, n))) + '</b><small style="display:block;color:var(--abu)">Barang yang sama keluar berurutan, pesanan campur di akhir tiap toko. Paket instan dicetak sendiri.' + (L.length > n ? ' Sisa ' + fmt(L.length - n) + ' resi dicetak setelah ini.' : '') + '</small></span></div></div>';
   }
   // ---------- Cetak ulang dari scan ----------
   async function cariUlang(kode) {
@@ -293,7 +321,7 @@
     var gl = A.el.querySelector('[data-cr-gulir]'), gs = gl ? gl.scrollTop : 0;
     var L = isiTab(), n = L.filter(terpilih).length, bd = belumDiatur(A.toko).length, bdLain = TOKO.reduce(function (a, p) { return a + (bisaAtur(p) ? 0 : belumDiatur(p).length); }, 0), kunci = !!(A.jalan || A.hasil || A.atur), ak = 'background:var(--navy,#172434);color:#fff;border-color:var(--navy,#172434)', mati = kunci ? ' disabled' : '';
     var h = (A.galat ? '<div class="msg bad">Sebagian data gagal dimuat, jadi angka di bawah bisa kurang. Tekan "Ambil resi terbaru". (' + esc(A.galat) + ')</div>' : '') + (A.pesan ? '<div class="msg ' + (A.pesan.buruk ? 'bad' : 'ok') + '">' + esc(A.pesan.t) + '</div>' : '') +
-      (A.jalan ? '<div class="msg tunggu"><b id="crJalan" role="status">' + esc(teksJalan()) + '</b></div>' : '') + kotakHasil() + kotakAtur() + kotakUlang(mati) + kotakInstan(mati) +
+      (A.jalan ? '<div class="msg tunggu"><b id="crJalan" role="status">' + esc(teksJalan()) + '</b></div>' : '') + kotakHasil() + kotakAtur() + kotakSemua(mati) + kotakUlang(mati) + kotakInstan(mati) +
       '<div class="kp" style="margin:0 0 12px" role="group" aria-label="Pilih toko">' + TOKO.map(function (p) {
         var on = A.toko === p; return '<button type="button" class="kt" data-cr-toko="' + p + '" aria-pressed="' + on + '"' + mati + ' style="font:inherit;text-align:left;cursor:pointer' + (on ? ';border-color:var(--navy,#172434);box-shadow:inset 0 0 0 1px var(--navy,#172434)' : '') + '"><span class="l">' + KpSisa.titik(p) + NP[p] + '</span><span class="v angka">' + fmt(daftar(p, 'belum').length) + '</span><span class="k">' + (bisa(p) ? 'siap cetak' : 'cetak lewat Master Online dulu') + (belumDiatur(p).length ? ' · ' + fmt(belumDiatur(p).length) + ' pesanan baru' : '') + '</span></button>';
       }).join('') + '</div>' +
@@ -331,12 +359,15 @@
     if ($('crDaftarSaja')) $('crDaftarSaja').onclick = function () { daftarSaja(L.filter(terpilih)); };
     if ($('crPakai')) $('crPakai').onchange = function () { try { localStorage.setItem('crDaftar', this.checked ? 'ya' : 'tidak'); } catch (e) { } };
     if ($('crCetak')) $('crCetak').onclick = function () { siapkan(); };
+    if ($('crSemuaToko')) $('crSemuaToko').onclick = function () { siapkan(semuaSiap()); };
     if ($('crTandai')) $('crTandai').onclick = function () {
-      var b = this, no = L.filter(terpilih).map(function (x) { return x.no; }).slice(0, 300);
+      var b = this, no = L.filter(terpilih).slice(0, 300);
       if (b.getAttribute('data-yakin') !== '1') { b.setAttribute('data-yakin', '1'); b.textContent = 'Yakin? ' + fmt(no.length) + ' resi sudah dicetak di Master Online'; return; }
-      b.disabled = true; catat(no, true, A.toko);
+      b.disabled = true; catat(no, true);
     };
-    if ($('crSelesai')) $('crSelesai').onclick = async function () { this.disabled = true; var x = A.hasil; if (await catat(x.no, false, x.p)) { x.no.forEach(function (n) { delete A.pilih[x.p + '|' + n]; }); buang(); gambar(); } };
+    var selesai = async function (T, b) { b.disabled = true; if (await catat(T, false)) { T.forEach(function (x) { delete A.pilih[x.p + '|' + x.no]; }); buang(); gambar(); } };
+    if ($('crSelesai')) $('crSelesai').onclick = function () { selesai(A.hasil.L, this); };
+    if ($('crSampai')) { $('crSampai').onclick = function () { var z = sampaiResi($('crAkhir').value); if (z.L) selesai(z.L, this); else { $('crAkhirGalat').textContent = z.t; $('crAkhir').select(); } }; $('crAkhir').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); $('crSampai').click(); } }; }
     if ($('crLagi')) $('crLagi').onclick = cetak;
     if ($('crBatal')) $('crBatal').onclick = function () { buang(); gambar(); };
     if ($('crSegar')) $('crSegar').onclick = async function () { var b = this; b.disabled = true; b.textContent = 'Mengambil…'; var r = await rpc('kp_resi_cari'); if (r.error) { A.pesan = { buruk: true, t: r.error.message }; gambar(); return; } setTimeout(muat, 9000); };
