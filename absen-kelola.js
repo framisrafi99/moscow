@@ -112,7 +112,8 @@
       if (x.masuk) hadir++;
       if (m != null && m > jm + JAM.toleransi) { telat++; ket.push('<span class="label no">Telat ' + (m - jm) + ' mnt</span>'); }
       var aturAcc = d.lembur_mulai && String(d.tanggal) >= String(d.lembur_mulai), acc = (d.lembur_acc || []).indexOf(s.id) >= 0;
-      if (p != null && m != null && p > jl && izin[s.id] !== 'wfh') ket.push(aturAcc && !acc ? '<span class="label abu">Pulang lewat ' + (p - jl) + ' mnt (tanpa ACC)</span>' : '<span class="label biru">Lembur ' + (aturAcc ? Math.min(p - jl, 120) : p - jl) + ' mnt' + (aturAcc ? ' ✓ACC' : '') + '</span>');
+      if (x.lembur_oto != null) { if (x.lembur_oto > 0) ket.push('<span class="label biru">Lembur ' + Math.min(x.lembur_oto, 120) + ' mnt (otomatis)</span>'); }
+      else if (p != null && m != null && p > jl && izin[s.id] !== 'wfh') ket.push(aturAcc && !acc ? '<span class="label abu">Pulang lewat ' + (p - jl) + ' mnt (tanpa ACC)</span>' : '<span class="label biru">Lembur ' + (aturAcc ? Math.min(p - jl, 120) : p - jl) + ' mnt' + (aturAcc ? ' ✓ACC' : '') + '</span>');
       var hk = Array.isArray(s.hari_kerja) ? s.hari_kerja : [1, 2, 3, 4, 5, 6], dowT = new Date(String(d.tanggal) + 'T12:00:00').getDay(), bukanKerja = hk.indexOf(dowT) === -1;
       var wfh = izin[s.id] === 'wfh';   // 1 Des 2026 (SQL 248): WFH tetap wajib absen; tanpa absen = alpa
       if (wfh) { var wl = wlap[s.id]; ket.push('<span class="label biru">WFH</span>' + (wl ? '<small>Laporan: ' + esc(wl.isi) + (wl.link ? ' · <a href="' + esc(/^https?:\/\//i.test(wl.link) ? wl.link : 'https://' + wl.link) + '" target="_blank" rel="noopener">link</a>' : '') + '</small>' : (x.masuk ? '<small>Belum isi laporan</small>' : ''))); }
@@ -191,7 +192,7 @@
   function kotakLembur(d) {
     var L = d.lembur || [], ST = { menunggu: ['Menunggu', 'w'], disetujui: ['Disetujui', 'ok'], ditolak: ['Ditolak', 'no'] };
     var n = L.filter(function (x) { return x.status === 'menunggu'; }).length;
-    return '<div class="ak-kotak"><b>Pengajuan lembur' + (n ? ' (' + n + ' menunggu)' : '') + '</b><p class="sb" style="margin:4px 0 8px">Mulai 1 Desember 2026 lembur hanya dihitung di Payroll kalau di-ACC manajemen, paling lama 2 jam per hari, dihitung dari jam absen pulang.</p>' +
+    return '<div class="ak-kotak"><b>Pengajuan lembur' + (n ? ' (' + n + ' menunggu)' : '') + '</b><p class="sb" style="margin:4px 0 8px">Mulai 1 Desember 2026 lembur hanya dihitung di Payroll kalau di-ACC manajemen, paling lama 2 jam per hari, dihitung dari jam absen pulang. Staf dengan <b>Lembur otomatis</b> (tim packing) tidak perlu mengajukan: lewat jam pulang langsung dihitung.</p>' +
       (L.length ? L.map(function (i) {
         var s = staf(i.staf_id), st = ST[i.status] || [i.status, 'abu'];
         return '<div class="ak-iz"><div><b>' + esc(s ? s.nama : '?') + '</b> · Lembur <span class="label ' + st[1] + '">' + st[0] + '</span>' +
@@ -259,7 +260,7 @@
     nama.sort(function (a, b) { return a.localeCompare(b, 'id'); });
     h += '<div class="ak-kotak"><b>Staf yang absen</b><p class="sb" style="margin:4px 0 10px">Isi email Google yang dipakai staf untuk masuk aplikasi, pilih lokasinya, lalu simpan. Nama mengikuti Payroll supaya gaji terhitung otomatis. Staf consignment tidak perlu didaftarkan.</p>';
     if (!nama.length) h += '<div class="ksg">' + (A.payroll ? 'Belum ada staf di Payroll.' : 'Memuat daftar staf Payroll…') + '</div>';
-    else h += '<div class="ak-gl" style="border:0"><table class="ak-t"><thead><tr><th>Nama (Payroll)</th><th>Email Google</th><th>Lokasi</th><th>Jam masuk</th><th>Jam pulang</th><th>Hari kerja</th><th>Absen</th></tr></thead><tbody>' +
+    else h += '<div class="ak-gl" style="border:0"><table class="ak-t"><thead><tr><th>Nama (Payroll)</th><th>Email Google</th><th>Lokasi</th><th>Jam masuk</th><th>Jam pulang</th><th>Hari kerja</th><th>Absen</th><th>Lembur otomatis</th></tr></thead><tbody>' +
       nama.map(function (n, i) {
         var s = ada[n] || {};
         return '<tr><td><b>' + esc(n) + '</b>' + (A.payroll && A.payroll.indexOf(n) < 0 ? '<small style="color:var(--merah)">Tidak ada di Payroll bulan ini</small>' : '') + '</td>' +
@@ -272,10 +273,11 @@
             if (!op.some(function (o) { return o[0] === v; })) op.push([v, v.split(',').map(function (x) { return HARI[+x].slice(0, 3); }).join(', ')]);
             return op.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
           })() + '</select></td>' +
-          '<td><input type="checkbox" data-aktif="' + i + '"' + (s.id ? (s.aktif ? ' checked' : '') : '') + ' style="width:22px;height:22px" aria-label="' + esc(n) + ' ikut absen"></td></tr>';
+          '<td><input type="checkbox" data-aktif="' + i + '"' + (s.id ? (s.aktif ? ' checked' : '') : '') + ' style="width:22px;height:22px" aria-label="' + esc(n) + ' ikut absen"></td>' +
+          '<td>' + (s.id ? '<input type="checkbox" data-oto="' + s.id + '"' + (s.lembur_oto ? ' checked' : '') + (A.sibuk ? ' disabled' : '') + ' style="width:22px;height:22px" aria-label="Lembur otomatis ' + esc(n) + '">' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="tbl pri" id="stSimpan"' + (A.sibuk ? ' disabled' : '') + '>Simpan daftar staf</button>' +
-      '<span class="sb" style="margin:0">Centang "Absen" untuk staf yang wajib absen. Telat dihitung lewat 15 menit dari jam masuk, lembur dihitung sesudah 8 jam kerja (jam masuk + 8 jam). Di luar hari kerja staf (mis. Sabtu WFH) tidak perlu absen dan tidak dihitung alpa.</span></div>';
+      '<span class="sb" style="margin:0">Centang "Absen" untuk staf yang wajib absen. Telat dihitung lewat 15 menit dari jam masuk, lembur dihitung sesudah 8 jam kerja (jam masuk + 8 jam) dan perlu ACC. Centang "Lembur otomatis" = lembur dihitung sejak jam pulang tanpa ACC, paling lama 2 jam, berlaku mulai hari dicentang dan langsung tersimpan. Di luar hari kerja staf (mis. Sabtu WFH) tidak perlu absen dan tidak dihitung alpa.</span></div>';
     h += '</div>';
     A._nama = nama;
     return h;
@@ -390,6 +392,9 @@
         if (!confirm('Tolak pendaftaran ini?')) return;
         jalankan('absen_daftar_putus', { p_id: +b.getAttribute('data-dftidak'), p_setuju: false, p_nama_payroll: '', p_lokasi_id: null }, 'Pendaftaran ditolak.');
       };
+    });
+    el.querySelectorAll('[data-oto]').forEach(function (b) {
+      b.onchange = function () { jalankan('absen_lembur_oto_atur', { p_staf: +b.getAttribute('data-oto'), p_aktif: b.checked }, b.checked ? 'Lembur otomatis dinyalakan mulai hari ini.' : 'Lembur otomatis dimatikan mulai hari ini.'); };
     });
     var ss = el.querySelector('#stSimpan');
     if (ss) ss.onclick = function () {

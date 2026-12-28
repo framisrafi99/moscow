@@ -84,14 +84,14 @@
         <p class="sb" style="margin:0">Izin, cuti, atau sakit yang disetujui manajemen tidak dihitung alpa. Sakit boleh diajukan sampai 7 hari ke belakang.</p>
       </div>
       <div class="cd" id="lbKartu">
-        <h3>Ajukan lembur</h3>
+        <h3 id="lbJudul">Ajukan lembur</h3>
         <div class="f2">
           <label class="lb">Tanggal<input class="isian" type="date" id="lbTgl"></label>
           <label class="lb">Perkiraan selesai<input class="isian" type="time" id="lbJam"></label>
         </div>
         <label class="lb">Pekerjaan saat lembur<textarea class="isian" id="lbKerja" rows="2" maxlength="300" placeholder="mis. menyelesaikan pesanan reseller, mesin rusak"></textarea></label>
         <button type="button" class="tbl pri lebar" id="lbKirim">Kirim pengajuan lembur</button>
-        <p class="sb" style="margin:0">Mulai 1 Desember 2026 lembur hanya dihitung kalau diajukan dan di-ACC manajemen. Paling lama 2 jam per hari. Pulang lewat jam tanpa ACC tidak dihitung lembur. Boleh diajukan sampai keesokan harinya.</p>
+        <p class="sb" id="lbCatat" style="margin:0">Mulai 1 Desember 2026 lembur hanya dihitung kalau diajukan dan di-ACC manajemen. Paling lama 2 jam per hari. Pulang lewat jam tanpa ACC tidak dihitung lembur. Boleh diajukan sampai keesokan harinya.</p>
         <div id="lbDaftar"></div>
       </div>
       <div class="cd"><h3>Pengajuan saya</h3><div id="izDaftar"><div class="ksg">Belum ada pengajuan.</div></div></div>
@@ -136,6 +136,12 @@
   function bagian(d) {
     var p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', weekday: 'short' })
       .formatToParts(d).forEach(function (x) { p[x.type] = x.value; }); return p;
+  }
+  function lama(n) { var j = Math.floor(n / 60), m = n % 60; return (j ? j + ' jam' : '') + (j && m ? ' ' : '') + (m || !j ? m + ' menit' : ''); }
+  // SQL 398: hasil lembur otomatis (tim packing), menit sejak jam pulang.
+  function teksLembur(n, maks, dari, sampai) {
+    return 'Lembur hari ini ' + lama(n) + (dari && sampai ? ' (' + dari + '–' + sampai + ')' : '') + '. ' +
+      (maks && n > maks ? 'Yang dihitung paling lama ' + lama(maks) + ' per hari.' : 'Otomatis masuk Payroll, tidak perlu diajukan.');
   }
   function hariIni() { var p = bagian(waktuServer()); return p.year + '-' + p.month + '-' + p.day; }
   function tglPanjang(iso) { var p = iso.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); return HARI[d.getUTCDay()] + ', ' + (+p[2]) + ' ' + BULAN[+p[1] - 1] + ' ' + p[0]; }
@@ -195,7 +201,9 @@
       '<div class="ab-lok">' + Moscow.svg('toko', 18) + '<span>' + (l ? esc(l.nama) : 'Lokasi belum diatur') + ' <small id="abJarak"></small></span></div>' +
       (d.jam_masuk ? '<p class="ab-catat" style="margin:0">Jam kerjamu: <b>' + esc(d.jam_masuk) + '–' + esc(d.jam_pulang) + '</b> (toleransi telat 15 menit)</p>' : '') +
       '<div class="ab-st"><div><span>Masuk</span>' + (d.masuk ? '<b>' + esc(d.masuk) + '</b>' + (telat ? '<span class="label no">Telat ' + telat + ' mnt</span>' : '') : '<b class="belum">Belum</b>') + '</div>' +
-      '<div><span>Pulang</span>' + (d.pulang ? '<b>' + esc(d.pulang) + '</b>' : '<b class="belum">Belum</b>') + '</div></div>';
+      '<div><span>Pulang</span>' + (d.pulang ? '<b>' + esc(d.pulang) + '</b>' : '<b class="belum">Belum</b>') + '</div></div>' +
+      (d.lembur_oto && d.lembur_menit > 0 ? '<div class="msg ok"><b>' + esc(teksLembur(d.lembur_menit, d.lembur_maks, d.jam_pulang, d.pulang)) + '</b></div>' : '') +
+      (d.lembur_oto && d.masuk && !d.pulang && !d.libur && !d.wfh ? '<div class="msg ok" id="abLembur" hidden></div>' : '');
     if (!l || l.lat == null) h += '<div class="msg w">Titik lokasi kerjamu belum diatur manajemen, jadi belum bisa absen.</div>';
     else if (jenis === 'pulang' && d.wfh && !d.wfh_laporan) h += formLapWfh(null);
     else if (jenis) h += (jenis === 'pulang' && d.wfh ? formLapWfh(d.wfh_laporan) : '') + '<button type="button" class="ab-besar ' + jenis + '" id="abTombol"' + (D.sibuk ? ' disabled' : '') + '>' + Moscow.svg(jenis === 'masuk' ? 'setuju' : 'keluar', 24) + 'Absen ' + jenis + '</button>';
@@ -223,7 +231,10 @@
       await muatSaya();
     } catch (e) { pesan('msg', e.message || String(e), 'bad'); b.disabled = false; }
   }
-  function detak() { var el = $('abJam'); if (!el) return; var p = bagian(waktuServer()); el.textContent = p.hour + '.' + p.minute; }
+  function detak() { var el = $('abJam'); if (!el) return; var p = bagian(waktuServer()); el.textContent = p.hour + '.' + p.minute;
+    var lb = $('abLembur'), d = D.saya; if (!lb || !d) return;
+    var n = (+p.hour) * 60 + (+p.minute) - (menit(d.jam_pulang) || 1020);
+    lb.hidden = n <= 0; if (n > 0) lb.innerHTML = '<b>Sedang lembur: ' + lama(n) + '</b> sejak jam ' + esc(d.jam_pulang) + '. Jangan lupa absen pulang kalau sudah selesai.'; }
   setInterval(detak, 5000);
 
   // Perkiraan jarak di layar (pemeriksaan sebenarnya di server).
@@ -311,7 +322,8 @@
       if (r.error) throw new Error(r.error.message);
       if (!r.data || !r.data.ok) throw new Error((r.data && r.data.pesan) || 'Absen gagal dicatat.');
       tutupKamera();
-      pesan('msg', 'Absen ' + K.jenis + ' tercatat jam ' + r.data.jam + ' di ' + r.data.lokasi + '.' + (r.data.uji ? ' (' + r.data.uji + ')' : ''), 'ok');
+      pesan('msg', 'Absen ' + K.jenis + ' tercatat jam ' + r.data.jam + ' di ' + r.data.lokasi + '.' + (r.data.uji ? ' (' + r.data.uji + ')' : '') +
+        (r.data.lembur > 0 ? ' ' + teksLembur(r.data.lembur, r.data.lembur_maks, r.data.jam_pulang, r.data.jam) : ''), 'ok');
       await muatSaya();
     } catch (e) {
       tutupKamera();
@@ -421,6 +433,9 @@
     var d = D.saya, el = $('lbDaftar'); if (!el) return;
     if (!d) { $('lbKirim').disabled = true; el.innerHTML = ''; return; }
     $('lbKirim').disabled = false;
+    $('lbKartu').querySelectorAll('.f2, .lb, #lbKirim').forEach(function (x) { x.style.display = d.lembur_oto ? 'none' : ''; });
+    $('lbJudul').textContent = d.lembur_oto ? 'Lembur' : 'Ajukan lembur';
+    if (d.lembur_oto) $('lbCatat').textContent = 'Lemburmu dihitung otomatis: lewat jam ' + d.jam_pulang + ' dan belum absen pulang berarti lembur, sampai kamu absen pulang. Tidak perlu diajukan. Paling lama ' + lama(d.lembur_maks || 120) + ' per hari.';
     if (!$('lbTgl').value) $('lbTgl').value = d.tanggal;
     var L = d.lembur || [];
     el.innerHTML = L.length ? L.map(function (i) {
@@ -479,7 +494,9 @@
       var m = menit(x.masuk), p = menit(x.pulang), k = [];
       if (m != null && m > JAM.masuk + JAM.toleransi) { telat += m - JAM.masuk; k.push('<span class="label no">Telat ' + (m - JAM.masuk) + ' mnt</span>'); }
       var bl = batasLembur(m);
-      if (p != null && m != null && p > bl) {
+      if (x.lembur_oto != null) {
+        if (x.lembur_oto > 0) { var lo = Math.min(x.lembur_oto, 120); lembur += lo; k.push('<span class="label biru">Lembur ' + lo + ' mnt</span>'); }
+      } else if (p != null && m != null && p > bl) {
         if (x.lembur_acc === false) k.push('<span class="label abu">Pulang lewat ' + (p - bl) + ' mnt (tanpa ACC lembur)</span>');
         else { var lb = x.lembur_acc ? Math.min(p - bl, 120) : p - bl; lembur += lb; k.push('<span class="label biru">Lembur ' + lb + ' mnt</span>'); }
       }
