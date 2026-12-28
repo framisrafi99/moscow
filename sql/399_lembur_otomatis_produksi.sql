@@ -9,3 +9,4 @@ $$;
 revoke execute on function public._lembur_oto_dari(bigint, date) from public, anon, authenticated;
 grant execute on function public._lembur_oto_dari(bigint, date) to service_role;
 -- _lembur_oto_menit, absen_lembur_oto_atur, absen_catat, absen_saya memakai jam ini; staf produksi didaftarkan mulai 2026-12-28.
+-- 28 Des 2026, sore: tim produksi dikeluarkan lagi dari lembur otomatis (kembali ke pengajuan + ACC) lewat absen_lembur_oto.selesai.

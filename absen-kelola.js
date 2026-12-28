@@ -192,7 +192,7 @@
   function kotakLembur(d) {
     var L = d.lembur || [], ST = { menunggu: ['Menunggu', 'w'], disetujui: ['Disetujui', 'ok'], ditolak: ['Ditolak', 'no'] };
     var n = L.filter(function (x) { return x.status === 'menunggu'; }).length;
-    return '<div class="ak-kotak"><b>Pengajuan lembur' + (n ? ' (' + n + ' menunggu)' : '') + '</b><p class="sb" style="margin:4px 0 8px">Mulai 1 Desember 2026 lembur hanya dihitung di Payroll kalau di-ACC manajemen, paling lama 2 jam per hari, dihitung dari jam absen pulang. Staf dengan <b>Lembur otomatis</b> (tim packing dan produksi) tidak perlu mengajukan: lewat jam pulang langsung dihitung.</p>' +
+    return '<div class="ak-kotak"><b>Pengajuan lembur' + (n ? ' (' + n + ' menunggu)' : '') + '</b><p class="sb" style="margin:4px 0 8px">Mulai 1 Desember 2026 lembur hanya dihitung di Payroll kalau di-ACC manajemen, paling lama 2 jam per hari, dihitung dari jam absen pulang. Staf dengan <b>Lembur otomatis</b> (tim packing) tidak perlu mengajukan: lewat jam pulang langsung dihitung.</p>' +
       (L.length ? L.map(function (i) {
         var s = staf(i.staf_id), st = ST[i.status] || [i.status, 'abu'];
         return '<div class="ak-iz"><div><b>' + esc(s ? s.nama : '?') + '</b> · Lembur <span class="label ' + st[1] + '">' + st[0] + '</span>' +
