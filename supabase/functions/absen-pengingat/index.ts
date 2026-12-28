@@ -1,7 +1,7 @@
 // =====================================================================
 // Edge Function "absen-pengingat" — kirim notifikasi HP pengingat absen.
 // Dipanggil jadwal pg_cron (sql/absensi-pengingat.sql) dengan body {"jenis":"masuk"|"pulang"}.
-// Aman dipanggil siapa pun: daftar penerima, jam kirim, dan "sekali sehari" diperiksa di database
+// Hanya bisa dipanggil dengan kunci robot. Daftar penerima, jam kirim, dan "sekali sehari" diperiksa di database
 // (absen_pengingat_target). Pasang dengan "Verify JWT" dimatikan.
 // Kunci pengirim (VAPID) dibuat otomatis saat pertama kali dipanggil, disimpan di absen_push_kunci.
 // =====================================================================
@@ -44,8 +44,10 @@ async function kunci() {
 }
 
 Deno.serve(async (req) => {
-  // Pengaman ringan: hanya POST dari jadwal (header khusus). Pemutus "terlalu banyak panggilan" ada di database.
-  if (req.method !== 'POST' || req.headers.get('x-moscow-pengingat') !== '1') return json({ ok: false, pesan: 'Tidak diizinkan.' }, 403);
+  // Hanya jadwal dan database kita: harus membawa kunci robot (SQL 397).
+  const tanda = req.headers.get('x-moscow-robot-kunci') || '';
+  const rk = req.method === 'POST' && tanda ? await sb.from('robot_kunci').select('kunci').eq('id', 1).maybeSingle() : null;
+  if (!(rk && rk.data && rk.data.kunci === tanda)) return json({ ok: false, pesan: 'Tidak diizinkan.' }, 403);
   let jenis = '', tokoSatu = '';
   try { const b = await req.json(); jenis = String(b?.jenis || ''); tokoSatu = String(b?.toko || ''); } catch (_) { /* tanpa body */ }
   const k = await kunci();
