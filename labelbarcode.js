@@ -16,7 +16,7 @@
   // 28 Des 2026: panel Atur posisi. Geseran tambahan untuk tulisan (tx, ty) dan barcode (bx, by) sendiri-sendiri, di atas geseran semua (gx, gy).
   var POS = { semua: ['gx', 'gy'], tulisan: ['tx', 'ty'], barcode: ['bx', 'by'] }, KUNCI = { gx: 'lbGeserX2', gy: 'lbGeserY2', tx: 'lbTulisX', ty: 'lbTulisY', bx: 'lbBarX', by: 'lbBarY' }, AWAL = { gx: -0.5, gy: 0, tx: 0, ty: 0, bx: 0, by: 0 };
   ['tx', 'ty', 'bx', 'by'].forEach(function (k) { var v = Number(ambil(KUNCI[k], 0)); A[k] = isFinite(v) ? v : 0; });
-  A.bagian = 'semua'; A.langkah = Number(ambil('lbLangkah', 0.5)) || 0.5;
+  A.fotoSatu = ambil('lbFotoSatu', '0') === '1'; A.bagian = 'semua'; A.langkah = Number(ambil('lbLangkah', 0.5)) || 0.5;
   if (!isFinite(A.jarak)) A.jarak = 2; if (!isFinite(A.tepi)) A.tepi = 0;
 
   async function muat() {
@@ -34,13 +34,14 @@
   function tabel() {
     var B = tampil();
     if (!B.length) return '<div class="ksg">Tidak ada barang untuk pilihan ini.</div>';
-    return '<div class="gulir" style="max-height:520px;overflow:auto"><table class="tabel"><thead><tr><th>Barang</th><th>Warna</th><th>Tulisan di label</th><th>No. barcode</th><th class="r">Jumlah label</th></tr></thead><tbody>' +
+    return '<div class="gulir" style="max-height:520px;overflow:auto"><table class="tabel"><thead><tr><th>Barang</th><th>Warna</th><th>Tulisan di label</th><th>No. barcode</th><th class="r">Jumlah label</th><th>OpenLabel+</th></tr></thead><tbody>' +
       B.map(function (x) {
         return '<tr><td><b>' + esc(x.k) + '</b> ' + esc(x.n) + '</td><td>' + (x.w ? esc(x.w) + (x.off ? ' <small>(nonaktif)</small>' : '') : '–') + '</td><td>' + esc(tulisan(x)) + '</td><td>' + esc(x.bc) + '</td>' +
-          '<td class="r"><input class="isian" type="number" min="0" max="500" step="1" inputmode="numeric" data-lb="' + esc(x.bc) + '" value="' + (A.pilih[x.bc] || '') + '" placeholder="0" style="width:84px;text-align:right" aria-label="Jumlah label ' + esc(x.k + ' ' + x.w) + '"></td></tr>';
+          '<td class="r"><input class="isian" type="number" min="0" max="500" step="1" inputmode="numeric" data-lb="' + esc(x.bc) + '" value="' + (A.pilih[x.bc] || '') + '" placeholder="0" style="width:84px;text-align:right" aria-label="Jumlah label ' + esc(x.k + ' ' + x.w) + '"></td><td><button type="button" class="tbl" data-foto="' + esc(x.bc) + '" aria-label="Unduh foto label ' + esc(tulisan(x)) + '">Foto</button></td></tr>';
       }).join('') + '</tbody></table></div>';
   }
   function pasangTabel() {
+    A.el.querySelectorAll('[data-foto]').forEach(function (b) { b.onclick = function () { b.disabled = true; unduhFoto(b.getAttribute('data-foto')).catch(function (e) { alertTeks(e.message); }).then(function () { setTimeout(function () { b.disabled = false; }, 800); }); }; });
     A.el.querySelectorAll('[data-lb]').forEach(function (i) {
       i.oninput = function () {
         var n = Math.max(0, Math.min(500, Math.floor(Number(i.value) || 0))), k = i.getAttribute('data-lb');
@@ -77,8 +78,9 @@
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button type="button" class="tbl pri" id="lbCetak" disabled>Cetak label</button>' +
       '<button type="button" class="tbl" id="lbSatu">Isi 1 untuk semua yang tampil</button><button type="button" class="tbl" id="lbKosong">Kosongkan</button></div>' +
       '<details class="lb-pos" id="lbOl"' + (A.bukaOl ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Cetak lewat OpenLabel+</summary>' +
-      '<p class="sb" style="margin:8px 0 10px">Isi jumlah label di tabel bawah, unduh file Excel-nya, lalu impor di OpenLabel+. Posisi dan ukuran diatur di OpenLabel+, jadi "Atur posisi cetakan" di atas tidak berpengaruh. Jenis barcode: Code 128.</p>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="tbl" id="lbOlBaris">Unduh Excel, 1 baris kertas isi ' + A.kolom + ' label</button><button type="button" class="tbl" id="lbOlSatu">Unduh Excel, satu per satu</button></div></details>' +
+      '<p class="sb" style="margin:8px 0 10px">Tekan <b>Foto</b> di baris barang pada tabel bawah. Foto labelnya terunduh, lengkap dengan tulisan dan barcode. Buka foto itu di OpenLabel+ dan cetak. Berapa banyak yang dicetak diisi di OpenLabel+.</p>' +
+      '<div class="lb-atur"><label>Isi satu foto<select class="isian" id="lbFotoIsi" style="max-width:100%"></select></label><button type="button" class="tbl" id="lbFotoBanyak" style="white-space:normal;max-width:100%">Unduh foto semua barang yang jumlahnya diisi</button></div>' +
+      '<p class="sb" id="lbFotoUk" style="margin:8px 0 0"></p><div id="lbFotoLihat"></div></details>' +
       '<div id="lbTabel">' + tabel() + '</div></div>';
     A.el.innerHTML = h;
     var ulang = function () { document.getElementById('lbTabel').innerHTML = tabel(); pasangTabel(); ringkas(); };
@@ -94,8 +96,8 @@
     document.getElementById('lbKosong').onclick = function () { A.pilih = {}; ulang(); };
     document.getElementById('lbCetak').onclick = cetak;
     document.getElementById('lbOl').ontoggle = function () { A.bukaOl = this.open; };
-    document.getElementById('lbOlBaris').onclick = function () { excelOl(A.kolom, this); };
-    document.getElementById('lbOlSatu').onclick = function () { excelOl(1, this); };
+    document.getElementById('lbFotoIsi').onchange = function () { A.fotoSatu = this.value === '1'; simpan('lbFotoSatu', A.fotoSatu ? 1 : 0); ukuranKertas(); };
+    document.getElementById('lbFotoBanyak').onclick = fotoBanyak;
   }
 
   // ----- Atur posisi cetakan (28 Des 2026) -----
@@ -160,7 +162,10 @@
 
   // Ukuran kertas = satu baris label: tepi + (lebar x jumlah per baris) + jarak di antaranya; tinggi = tinggi satu label.
   function lebarKertas() { return Math.round((A.tepi * 2 + A.kolom * A.lebar + (A.kolom - 1) * A.jarak) * 10) / 10; }
-  function ukuranKertas() { var o = document.getElementById('lbOlBaris'); if (o) o.textContent = 'Unduh Excel, 1 baris kertas isi ' + A.kolom + ' label'; var e = document.getElementById('lbKertas'); if (e) e.textContent = 'Ukuran kertas (Paper size) di driver printer: ' + String(lebarKertas()).replace('.', ',') + ' × ' + String(A.tinggi).replace('.', ',') + ' mm (satu baris berisi ' + A.kolom + ' label).'; }
+  function ukuranKertas() { var o = document.getElementById('lbFotoIsi'), u = document.getElementById('lbFotoUk');
+    if (o) { o.innerHTML = '<option value="0">1 baris kertas (' + A.kolom + ' label yang sama)</option><option value="1">1 label saja</option>'; o.value = A.fotoSatu ? '1' : '0'; }
+    if (u) u.innerHTML = 'Ukuran label di OpenLabel+: <b>' + ukuranFoto().map(function (v) { return String(v).replace('.', ','); }).join(' × ') + ' mm</b>. Foto harus memenuhi label itu, jangan ditarik gepeng.';
+    var e = document.getElementById('lbKertas'); if (e) e.textContent = 'Ukuran kertas (Paper size) di driver printer: ' + String(lebarKertas()).replace('.', ',') + ' × ' + String(A.tinggi).replace('.', ',') + ' mm (satu baris berisi ' + A.kolom + ' label).'; }
   // Judul label (kode + warna) dimuatkan ke lebar label: huruf dikecilkan dulu (paling kecil 4,5pt), lalu kata terpanjang disingkat 3 huruf.
   function muatkan(kode, warna, lebarMm, f) {
     var kata = String(warna || '').split(' ').filter(Boolean), min = Math.min(f, 4.5);
@@ -362,40 +367,57 @@
     if (!w) { alertTeks('Jendela cetak diblokir browser. Izinkan pop-up untuk halaman ini lalu coba lagi.'); return; }
     w.document.open(); w.document.write(halamanCetak(contohPilih && !contohPilih.type ? { pilih: contohPilih } : {})); w.document.close();
   }
-  // ----- File Excel untuk aplikasi OpenLabel+ (28 Des 2026) -----
-  // Satu baris Excel = satu kali cetak. kol = banyak label dalam satu baris kertas; judul kolomnya diberi nomor (Barcode 1, Barcode 2, ...).
-  // Nomor barcode ditulis sebagai teks supaya tidak diubah menjadi angka.
-  function barisOl(kol) {
-    var peta = {}, L = [], J = [], B = [];
-    A.data.forEach(function (x) { peta[x.bc] = x; });
-    Object.keys(A.pilih).sort().forEach(function (bc) {
-      var x = peta[bc]; if (!x) return; var d = duaBaris(x) || [x.k, String(x.w || '')];
-      for (var i = 0; i < A.pilih[bc]; i++) L.push([d[0], d[1], String(bc)]);
-    });
-    for (var c = 1; c <= kol; c++) ['Tulisan atas', 'Tulisan bawah', 'Barcode'].forEach(function (n) { J.push(n + (kol > 1 ? ' ' + c : '')); });
-    for (var r = 0; r < L.length; r += kol) { var b = []; for (var k = 0; k < kol; k++) b = b.concat(L[r + k] || ['', '', '']); B.push(b); }
-    return { judul: J, baris: B, label: L.length };
+  // ----- Foto label (PNG) untuk aplikasi OpenLabel+ (28 Des 2026) -----
+  // OpenLabel+ yang dipakai meminta gambar. Satu foto = satu barang. 32 titik gambar per mm = tepat 4 x titik printer (203 dpi, 8 titik per mm), supaya garis barcode tetap tajam.
+  // Geseran "Atur posisi cetakan" sengaja tidak ikut; posisi diatur di OpenLabel+.
+  function ukuranFoto() { return A.fotoSatu ? [A.lebar, A.tinggi] : [Math.round((A.kolom * A.lebar + (A.kolom - 1) * A.jarak) * 10) / 10, A.tinggi]; }
+  function kanvasLabel(bc) {
+    var P = 32, W = A.lebar, H = A.tinggi, x = A.data.filter(function (d) { return d.bc === bc; })[0], uk = ukuranFoto();
+    if (!x) throw new Error('Barang tidak ditemukan.');
+    if (!window.JsBarcode) throw new Error('Pembuat barcode belum termuat. Muat ulang halaman lalu coba lagi.');
+    var c = document.createElement('canvas'); c.width = Math.round(uk[0] * P); c.height = Math.round(uk[1] * P);
+    var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    var o = {}; window.JsBarcode(o, bc, { format: 'CODE128' }); var garis = o.encodings.map(function (e) { return e.data; }).join('');
+    var titik = [3, 2, 1].filter(function (k) { return (garis.length + 20) * k * 0.125 <= W; })[0] || 1, lg = titik * P / 8;
+    var kecil = H < 20, adaNo = H >= 12, lt = W - (kecil ? 1.6 : 4), d = duaBaris(x) || [x.k, String(x.w || '')], m = kecil ? 5.5 : W >= 40 ? 9 : 7.5;
+    var f = [hurufMuat(d[0], lt, m), d[1] ? hurufMuat(d[1], lt, m + (kecil ? 1 : 2)) : 0].map(function (v) { return v * 0.3528; }), hNo = adaNo ? (kecil ? 2.2 : 2.8) : 0, tepi = kecil ? 0.6 : 1.4;
+    var hBar = Math.max(3, H - 2 * tepi - f[0] - f[1] - hNo - 0.4);
+    for (var n = 0; n < (A.fotoSatu ? 1 : A.kolom); n++) {
+      var x0 = Math.round(n * (W + A.jarak) * P), cx = x0 + W * P / 2, y = tepi;
+      [0, 1].forEach(function (i) { if (!d[i]) return; g.font = 'bold ' + f[i] * P + 'px Arial, Helvetica, sans-serif'; g.fillText(d[i], cx, (y + f[i] / 2) * P); y += f[i]; });
+      y += 0.4; var kiri = Math.round((cx - garis.length * lg / 2) / 4) * 4;
+      for (var b = 0; b < garis.length; b++) if (garis[b] === '1') g.fillRect(kiri + b * lg, Math.round(y * P), lg, Math.round(hBar * P));
+      if (adaNo) { g.font = (hNo - 0.6) * P + 'px Arial, Helvetica, sans-serif'; g.fillText(bc, cx, (y + hBar + hNo / 2) * P); }
+    }
+    // hitam putih murni: printer termal tidak punya abu-abu
+    var im = g.getImageData(0, 0, c.width, c.height), q = im.data; for (var i = 0; i < q.length; i += 4) q[i] = q[i + 1] = q[i + 2] = q[i] < 140 ? 0 : 255; g.putImageData(im, 0, 0);
+    return { c: c, x: x, tulis: d };
   }
-  function muatSkrip(U) {
-    return new Promise(function (ok, gagal) { var i = 0; (function coba() {
-      if (i >= U.length) return gagal(new Error('Pembuat Excel gagal dimuat. Periksa internet lalu coba lagi.'));
-      var s = document.createElement('script'); s.src = U[i++]; s.onload = function () { ok(); }; s.onerror = coba; document.head.appendChild(s); })(); });
+  // Ukuran asli (mm) dititipkan di PNG (pHYs, 32000 titik per meter), supaya aplikasi yang membacanya langsung memakai ukuran yang benar.
+  async function pngUkuran(c) {
+    var blob = await new Promise(function (ok) { c.toBlob(ok, 'image/png'); }), a = new Uint8Array(await blob.arrayBuffer()), k = new Uint8Array(21), v = new DataView(k.buffer), crc = -1;
+    v.setUint32(0, 9); k.set([112, 72, 89, 115], 4); v.setUint32(8, 32000); v.setUint32(12, 32000); k[16] = 1;
+    for (var i = 4; i < 17; i++) { crc ^= k[i]; for (var j = 0; j < 8; j++) crc = (crc >>> 1) ^ (crc & 1 ? 0xEDB88320 : 0); }
+    v.setUint32(17, (crc ^ -1) >>> 0);
+    return new Blob([a.slice(0, 33), k, a.slice(33)], { type: 'image/png' });
   }
-  async function excelOl(kol, tb) {
-    var d = barisOl(kol); if (!d.label) { alertTeks('Isi dulu jumlah label di tabel, lalu unduh lagi.'); return; }
-    tb.disabled = true; document.getElementById('lbPesan').innerHTML = '';
-    try {
-      if (!window.ExcelJS) await muatSkrip(['https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js', 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js']);
-      var wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet('Label'); ws.addRow(d.judul);
-      d.baris.forEach(function (b) { ws.addRow(b); });
-      d.judul.forEach(function (j, i) { var c = ws.getColumn(i + 1); c.width = 24; c.numFmt = '@'; });
-      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-      a.download = 'Label OpenLabel ' + (kol > 1 ? kol + ' per baris ' : 'satuan ') + d.label + ' label.xlsx'; document.body.appendChild(a); a.click();
-      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-    } catch (e) { alertTeks(e.message); }
+  async function unduhFoto(bc) {
+    var r = kanvasLabel(bc), blob = await pngUkuran(r.c), url = URL.createObjectURL(blob), a = document.createElement('a'), L = document.getElementById('lbFotoLihat');
+    a.href = url; a.download = ('Label ' + r.tulis.join(' ') + ' ' + bc + (A.fotoSatu ? '' : ' isi ' + A.kolom)).replace(/[^\w .-]+/g, ' ').replace(/ +/g, ' ').trim() + '.png';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    document.getElementById('lbPesan').innerHTML = '<div class="msg ok">Foto terunduh: ' + esc(a.download) + '</div>';
+    if (L) L.innerHTML = '<img alt="Foto label ' + esc(r.tulis.join(' ')) + '" src="' + r.c.toDataURL() + '" style="display:block;margin-top:10px;max-width:100%;width:' + (A.fotoSatu ? 260 : 760) + 'px;border:1px solid var(--garis,#d9e0ea)">';
+  }
+  async function fotoBanyak() {
+    var K = Object.keys(A.pilih).sort(), tb = this;
+    if (!K.length) { alertTeks('Isi dulu jumlah label pada barang yang mau diunduh fotonya.'); return; }
+    if (K.length > 20) { alertTeks('Paling banyak 20 foto sekali unduh. Sekarang terisi ' + K.length + ' barang.'); return; }
+    tb.disabled = true;
+    try { for (var i = 0; i < K.length; i++) { await unduhFoto(K[i]); await new Promise(function (ok) { setTimeout(ok, 400); }); }
+      document.getElementById('lbPesan').innerHTML = '<div class="msg ok">' + K.length + ' foto diunduh. Kalau browser bertanya soal unduhan banyak file, pilih Izinkan.</div>'; } catch (e) { alertTeks(e.message); }
     tb.disabled = false;
   }
   function alertTeks(t) { var m = document.getElementById('lbPesan'); if (m) m.innerHTML = '<div class="msg bad">' + esc(t) + '</div>'; }
 
-  window.LabelBarcode = { gambar: function (el, sb) { A.el = el; A.sb = sb; if (A.data) gambar(); else { el.innerHTML = '<div class="ksg">Memuat daftar barcode…</div>'; muat(); } }, _html: halamanCetak, _A: A };
+  window.LabelBarcode = { gambar: function (el, sb) { A.el = el; A.sb = sb; if (A.data) gambar(); else { el.innerHTML = '<div class="ksg">Memuat daftar barcode…</div>'; muat(); } }, _html: halamanCetak, _foto: kanvasLabel, _A: A };
 })();
