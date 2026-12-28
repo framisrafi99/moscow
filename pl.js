@@ -99,7 +99,7 @@
     if (h[2].error || !h[2].data || !h[2].data.ok) return null;
     var hari = hariIni(), batas = geser(hari, -PLX_HARI_DOBEL_), batasReport = geser(hari, -60), pl = poLokal(s.po, batas);
     var lokal = s.semua.filter(function (x) { return !impor(x, s.peta); });
-    var belanja = lokal.filter(function (x) { return x.st === PGD_ST_.TUNGGU || x.st === PGD_ST_.SETUJU; })
+    var belanja = lokal.filter(function (x) { return (x.st === PGD_ST_.TUNGGU && x.kel !== 'Operasional kantor') || x.st === PGD_ST_.SETUJU; })   // kebutuhan kantor muncul setelah di-ACC
       .sort(function (a, b) { return a.ms - b.ms; }).slice(0, 300)
       .map(function (x) { var o = plxTampil(x); o.dobel = dobel(s.semua, x, batas, pl); return o; });
     var report = lokal.filter(function (x) { return x.t >= batasReport || x.st === PGD_ST_.TUNGGU || x.st === PGD_ST_.SETUJU || x.st === PGD_ST_.PESAN; })

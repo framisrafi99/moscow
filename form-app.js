@@ -45,6 +45,8 @@
         { k: 'label', nm: 'Label barcode', ket: 'Cetak label barcode untuk ditempel di produk. Tiap barang dan warna punya nomor sendiri.', ik: 'nota', panel: 'label', pendek: 'Label' },
         { k: 'datang', nm: 'Barang datang', ket: 'Botol, stiker, atau bahan yang sedang ditunggu. Saat barangnya sampai, tekan Diterima supaya stok bertambah, walau belum di-ACC atau belum ada bukti bayar.', ik: 'gudang', l: ['#pgsT2'], ptr: true, pendek: 'Datang' },
         { k: 'ajuan', nm: 'Pengajuan pembelian', ket: 'Ajukan pembelian dan lihat statusnya.', ik: 'purch', l: ['#pgsT2'], pendek: 'Pengajuan' },
+        // 28 Des 2026: kebutuhan operasional kantor, nama barang diisi bebas, di-ACC Purchasing (ops-kantor.js, sql/393).
+        { k: 'opskantor', nm: 'Kebutuhan kantor', ket: 'Ajukan barang keperluan operasional kantor. Tulis sendiri daftar barangnya; Purchasing yang menyetujui.', ik: 'purch', panel: 'ops', pendek: 'Kantor' },
         { grup: 'LAINNYA' },
         { k: 'data', nm: 'Data produksi', ket: 'Rekap produksi per hari dan per produk.', ik: 'dasbor', l: ['#pgsT1', '#tab2'], pendek: 'Data' },
         { k: 'riwayat', nm: 'Riwayat', ket: 'Laporan produksi yang sudah dikirim.', ik: 'riwayat', l: ['#pgsT1', '#tab3'] },
@@ -139,6 +141,7 @@
       menu: [
         // 1 Des 2026: "Sudah di-ACC" + "Report PO" digabung jadi "Status belanja" (satu daftar, saring per status).
         { k: 'belanja', nm: 'Belanja', ik: 'purch' },
+        { k: 'opskantor', nm: 'ACC kebutuhan kantor', ik: 'setuju', pendek: 'ACC kantor' },
         { k: 'bayar', nm: 'Bayar PO', ik: 'uang' },
         { k: 'acc', nm: 'Status belanja', ik: 'setuju', pendek: 'Status' },
         { k: 'mike', nm: 'Dibayar Mike / Junior', ik: 'pelanggan', pendek: 'Mike/Junior' },
@@ -146,7 +149,7 @@
         { k: 'harga', nm: 'Harga naik', ik: 'harga' },
         { k: 'gd', nm: 'Gudang Utama (PO & pembelian)', ik: 'gudang', href: 'form.html?f=gudang' }
       ],
-      bawah: ['belanja', 'bayar', 'acc', 'mike', 'lain']
+      bawah: ['belanja', 'opskantor', 'bayar', 'acc', 'lain']
     },
     mdlama: {
       judul: 'MASTER DATA LAMA', masuk: 'Master Data lama', peran: ['manajemen'],
@@ -1373,6 +1376,11 @@
     if (!F.asli) return;
     var el = $('asli'), sec = document.querySelector('#mIsi > section[data-bagian="isi"]'); if (!el || !sec) return;
     el.hidden = false; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
+    // Wadah sendiri: PurchasingApp memasang pendengar klik tetap di #asli.
+    var ops = $('opsAcc');
+    if (APP === 'purchasing' && !ops) { ops = document.createElement('div'); ops.id = 'opsAcc'; ops.style.padding = '16px'; el.parentNode.insertBefore(ops, el.nextSibling); }
+    if (ops) ops.hidden = k !== 'opskantor';
+    if (k === 'opskantor') { el.hidden = true; if (window.OpsKantor) OpsKantor.gambar(ops, M.sb, { mode: 'acc', nama: C.nama }); return; }
     if (APP === 'purchasing' && window.PurchasingApp) PurchasingApp.gambar(el, M.sb, k, { nama: C.nama, salin: salinKeSheet });
   }
   // Menu dengan tampilan sendiri di form lama (mis. Laporan pengajuan PDF): bingkai disembunyikan selama menu itu dibuka.
@@ -1383,6 +1391,9 @@
     if (mm && mm.panel === 'ajuan') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.AjuanPdf) AjuanPdf.gambar(el, M.sb, APP);
+    } else if (mm && mm.panel === 'ops') {
+      el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
+      if (window.OpsKantor) OpsKantor.gambar(el, M.sb, { mode: 'staf', nama: C.nama });
     } else if (mm && mm.panel === 'sistem') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.LaporanSistem) LaporanSistem.gambar(el, M.sb, C.peran);
