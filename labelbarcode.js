@@ -76,6 +76,9 @@
       '<p class="sb" id="lbKertas" style="margin:8px 0 0"></p>' + panelPosisi() +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button type="button" class="tbl pri" id="lbCetak" disabled>Cetak label</button>' +
       '<button type="button" class="tbl" id="lbSatu">Isi 1 untuk semua yang tampil</button><button type="button" class="tbl" id="lbKosong">Kosongkan</button></div>' +
+      '<details class="lb-pos" id="lbOl"' + (A.bukaOl ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Cetak lewat OpenLabel+</summary>' +
+      '<p class="sb" style="margin:8px 0 10px">Isi jumlah label di tabel bawah, unduh file Excel-nya, lalu impor di OpenLabel+. Posisi dan ukuran diatur di OpenLabel+, jadi "Atur posisi cetakan" di atas tidak berpengaruh. Jenis barcode: Code 128.</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="tbl" id="lbOlBaris">Unduh Excel, 1 baris kertas isi ' + A.kolom + ' label</button><button type="button" class="tbl" id="lbOlSatu">Unduh Excel, satu per satu</button></div></details>' +
       '<div id="lbTabel">' + tabel() + '</div></div>';
     A.el.innerHTML = h;
     var ulang = function () { document.getElementById('lbTabel').innerHTML = tabel(); pasangTabel(); ringkas(); };
@@ -90,6 +93,9 @@
     document.getElementById('lbSatu').onclick = function () { tampil().forEach(function (x) { if (!A.pilih[x.bc]) A.pilih[x.bc] = 1; }); ulang(); };
     document.getElementById('lbKosong').onclick = function () { A.pilih = {}; ulang(); };
     document.getElementById('lbCetak').onclick = cetak;
+    document.getElementById('lbOl').ontoggle = function () { A.bukaOl = this.open; };
+    document.getElementById('lbOlBaris').onclick = function () { excelOl(A.kolom, this); };
+    document.getElementById('lbOlSatu').onclick = function () { excelOl(1, this); };
   }
 
   // ----- Atur posisi cetakan (28 Des 2026) -----
@@ -154,7 +160,7 @@
 
   // Ukuran kertas = satu baris label: tepi + (lebar x jumlah per baris) + jarak di antaranya; tinggi = tinggi satu label.
   function lebarKertas() { return Math.round((A.tepi * 2 + A.kolom * A.lebar + (A.kolom - 1) * A.jarak) * 10) / 10; }
-  function ukuranKertas() { var e = document.getElementById('lbKertas'); if (e) e.textContent = 'Ukuran kertas (Paper size) di driver printer: ' + String(lebarKertas()).replace('.', ',') + ' × ' + String(A.tinggi).replace('.', ',') + ' mm (satu baris berisi ' + A.kolom + ' label).'; }
+  function ukuranKertas() { var o = document.getElementById('lbOlBaris'); if (o) o.textContent = 'Unduh Excel, 1 baris kertas isi ' + A.kolom + ' label'; var e = document.getElementById('lbKertas'); if (e) e.textContent = 'Ukuran kertas (Paper size) di driver printer: ' + String(lebarKertas()).replace('.', ',') + ' × ' + String(A.tinggi).replace('.', ',') + ' mm (satu baris berisi ' + A.kolom + ' label).'; }
   // Judul label (kode + warna) dimuatkan ke lebar label: huruf dikecilkan dulu (paling kecil 4,5pt), lalu kata terpanjang disingkat 3 huruf.
   function muatkan(kode, warna, lebarMm, f) {
     var kata = String(warna || '').split(' ').filter(Boolean), min = Math.min(f, 4.5);
@@ -355,6 +361,39 @@
     var w = window.open('', '_blank');
     if (!w) { alertTeks('Jendela cetak diblokir browser. Izinkan pop-up untuk halaman ini lalu coba lagi.'); return; }
     w.document.open(); w.document.write(halamanCetak(contohPilih && !contohPilih.type ? { pilih: contohPilih } : {})); w.document.close();
+  }
+  // ----- File Excel untuk aplikasi OpenLabel+ (28 Des 2026) -----
+  // Satu baris Excel = satu kali cetak. kol = banyak label dalam satu baris kertas; judul kolomnya diberi nomor (Barcode 1, Barcode 2, ...).
+  // Nomor barcode ditulis sebagai teks supaya tidak diubah menjadi angka.
+  function barisOl(kol) {
+    var peta = {}, L = [], J = [], B = [];
+    A.data.forEach(function (x) { peta[x.bc] = x; });
+    Object.keys(A.pilih).sort().forEach(function (bc) {
+      var x = peta[bc]; if (!x) return; var d = duaBaris(x) || [x.k, String(x.w || '')];
+      for (var i = 0; i < A.pilih[bc]; i++) L.push([d[0], d[1], String(bc)]);
+    });
+    for (var c = 1; c <= kol; c++) ['Tulisan atas', 'Tulisan bawah', 'Barcode'].forEach(function (n) { J.push(n + (kol > 1 ? ' ' + c : '')); });
+    for (var r = 0; r < L.length; r += kol) { var b = []; for (var k = 0; k < kol; k++) b = b.concat(L[r + k] || ['', '', '']); B.push(b); }
+    return { judul: J, baris: B, label: L.length };
+  }
+  function muatSkrip(U) {
+    return new Promise(function (ok, gagal) { var i = 0; (function coba() {
+      if (i >= U.length) return gagal(new Error('Pembuat Excel gagal dimuat. Periksa internet lalu coba lagi.'));
+      var s = document.createElement('script'); s.src = U[i++]; s.onload = function () { ok(); }; s.onerror = coba; document.head.appendChild(s); })(); });
+  }
+  async function excelOl(kol, tb) {
+    var d = barisOl(kol); if (!d.label) { alertTeks('Isi dulu jumlah label di tabel, lalu unduh lagi.'); return; }
+    tb.disabled = true; document.getElementById('lbPesan').innerHTML = '';
+    try {
+      if (!window.ExcelJS) await muatSkrip(['https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js', 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js']);
+      var wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet('Label'); ws.addRow(d.judul);
+      d.baris.forEach(function (b) { ws.addRow(b); });
+      d.judul.forEach(function (j, i) { var c = ws.getColumn(i + 1); c.width = 24; c.numFmt = '@'; });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      a.download = 'Label OpenLabel ' + (kol > 1 ? kol + ' per baris ' : 'satuan ') + d.label + ' label.xlsx'; document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    } catch (e) { alertTeks(e.message); }
+    tb.disabled = false;
   }
   function alertTeks(t) { var m = document.getElementById('lbPesan'); if (m) m.innerHTML = '<div class="msg bad">' + esc(t) + '</div>'; }
 
