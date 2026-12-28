@@ -134,6 +134,8 @@
         <label>DM dibalas ≤ 2 jam (%)<input class="isian" type="number" min="0" max="100" step="0.1" inputmode="decimal" id="kpB1"></label>
         <label>Komentar dibalas ≤ 24 jam (%)<input class="isian" type="number" min="0" max="100" step="0.1" inputmode="decimal" id="kpB2"></label>
         <label>Followers baru bersih @moscowpaint<input class="isian" type="number" step="1" inputmode="numeric" id="kpFoll"></label>
+        <label>Pekerjaan tambahan bulan ini (jumlah)<input class="isian" type="number" min="0" step="1" inputmode="numeric" id="kpTbN" placeholder="Isi 0 kalau tidak ada"></label>
+        <label>Yang selesai sesuai tenggat<input class="isian" type="number" min="0" step="1" inputmode="numeric" id="kpTbT"></label>
       </div>
       <label class="sb">Catatan (kendala, konten yang batal, dll.)<textarea class="isian" rows="2" id="kpCat"></textarea></label>
       <div class="baris"><button type="button" class="tbl pri" id="kpSimpan">Simpan isian</button><button type="button" class="tbl" id="kpKirim">Kirim laporan bulanan</button><span class="sb" id="kpKirimInfo"></span></div>
@@ -716,7 +718,7 @@
 
     // Isian bulanan
     function isi(id, v) { $(id).value = v === null || v === undefined ? '' : v; $(id).disabled = kunci; }
-    isi('kpB1', B.b1_persen); isi('kpB2', B.b2_persen); isi('kpFoll', B.followers_baru); isi('kpCat', B.catatan);
+    isi('kpB1', B.b1_persen); isi('kpB2', B.b2_persen); isi('kpFoll', B.followers_baru); isi('kpTbN', B.a3_total); isi('kpTbT', B.a3_tepat); isi('kpCat', B.catatan);
     if (IG && IG.terhubung) { $('kpFoll').disabled = true; $('kpFoll').title = 'Diisi otomatis dari Instagram'; } else $('kpFoll').title = '';
     $('kpSimpan').disabled = kunci;
     $('kpKirim').disabled = kunci || !!B.laporan_dikirim;
@@ -808,9 +810,12 @@
 
   function bacaAngka(id, bulat) { var v = $(id).value.trim(); if (v === '') return null; var n = Number(v); if (!isFinite(n)) return NaN; return bulat ? Math.round(n) : Math.round(n * 100) / 100; }
   $('kpSimpan').onclick = async function () {
-    var b = this, row = { b1_persen: bacaAngka('kpB1'), b2_persen: bacaAngka('kpB2'), followers_baru: bacaAngka('kpFoll', true), catatan: $('kpCat').value.trim() || null };
-    if ([row.b1_persen, row.b2_persen, row.followers_baru].some(function (x) { return x !== null && isNaN(x); })) { pesan('Isian harus berupa angka.', false); return; }
+    var b = this, row = { b1_persen: bacaAngka('kpB1'), b2_persen: bacaAngka('kpB2'), followers_baru: bacaAngka('kpFoll', true), a3_total: bacaAngka('kpTbN', true), a3_tepat: bacaAngka('kpTbT', true), catatan: $('kpCat').value.trim() || null };
+    if ([row.b1_persen, row.b2_persen, row.followers_baru, row.a3_total, row.a3_tepat].some(function (x) { return x !== null && isNaN(x); })) { pesan('Isian harus berupa angka.', false); return; }
     if ((row.b1_persen !== null && (row.b1_persen < 0 || row.b1_persen > 100)) || (row.b2_persen !== null && (row.b2_persen < 0 || row.b2_persen > 100))) { pesan('Persentase DM dan komentar harus 0–100.', false); return; }
+    if (row.a3_total === 0) row.a3_tepat = 0;
+    if ((row.a3_total === null) !== (row.a3_tepat === null)) { pesan('Isi dua-duanya: jumlah pekerjaan tambahan dan yang selesai sesuai tenggat.', false); return; }
+    if (row.a3_total !== null && (row.a3_total < 0 || row.a3_tepat < 0 || row.a3_tepat > row.a3_total)) { pesan('Pekerjaan tambahan yang selesai tidak boleh lebih dari jumlahnya.', false); return; }
     b.disabled = true;
     var r = await sb.from('kpi_sosmed_bulan').update(row).eq('bulan', $('kpBulan').value + '-01').select().single();
     b.disabled = false;
