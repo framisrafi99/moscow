@@ -42,7 +42,7 @@
   function kotakFoto(b) {
     if (!b || !A.foto) return ''; var f = fotonya(b);
     var ket = [b.nama || b.n, b.v].filter(Boolean).join(' · ');   // nama lengkap: foto beda ukuran sering mirip
-    return '<div class="ip-f">' + (f && !f.x ? '<img src="' + esc(alamat(f)) + '" alt="Foto ' + esc(nama(b)) + '" referrerpolicy="no-referrer" width="190" height="190">' + (f.u ? '<small>Foto ini sama untuk ukuran lain. Cek ukurannya di label.</small>' : '') : '<small>Belum ada foto khusus barang ini.</small>') + (ket ? '<b>' + esc(ket.length > 90 ? ket.slice(0, 88) + '…' : ket) + '</b>' : '') + '</div>';
+    return '<div class="ip-f">' + (f && !f.x ? '<img src="' + esc(alamat(f)) + '" alt="Foto ' + esc(nama(b)) + '" referrerpolicy="no-referrer" width="190" height="190">' + (f.u ? '<small>Foto ini sama untuk ukuran lain. Cek ukurannya di label.</small>' : '') : '<small>Belum ada foto barang ini. Bisa diupload di Produk &amp; harga › Foto barang.</small>') + (ket ? '<b>' + esc(ket.length > 90 ? ket.slice(0, 88) + '…' : ket) + '</b>' : '') + '</div>';
   }
   function fokus() { var i = $('ipKode'); if (i) try { i.focus(); } catch (e) { } }
   function nama(b) { return (b.k ? b.k + (b.w ? ' ' + b.w : '') : b.n) || 'Barang'; }
@@ -55,7 +55,7 @@
 
   async function rpc(n, a) { try { return await A.sb.rpc(n, a); } catch (e) { return { error: { message: 'Internet terputus.' } }; } }
   async function muat() {
-    if (!A.foto) rpc('kp_foto_barang').then(function (z) { if (!z.error) A.foto = z.data || {}; });   // foto gagal dimuat tidak menghalangi scan
+    rpc('kp_foto_barang').then(function (z) { if (!z.error) A.foto = z.data || {}; });   // foto gagal dimuat tidak menghalangi scan
     var r = await Promise.all([A.peta ? null : rpc('barang_barcode_daftar'), rpc('kp_isi_hari'), rpc('kp_cek_daftar')]);
     if (!r[2].error) { A.sisa = r[2].data; KpSisa.ingat(A.sisa); }
     if (r[0] && !r[0].error) { A.peta = {}; (r[0].data || []).forEach(function (x) { A.peta[x.bc] = x; }); }
