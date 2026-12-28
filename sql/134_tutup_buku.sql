@@ -2,6 +2,8 @@
 --  Baris baru tutup_buku (Ditutup / Dibuka) ditulis balik ke sheet TUTUP_BUKU sehingga Apps Script ikut menganggap bulan itu ditutup
 --  (penjualan otomatis dibekukan dari kolom oto). _tb_tolak membaca tabel ini untuk mengunci catatan bertanggal di bulan itu.
 --  Isi saldo / ring / oto / stok dihitung di aplikasi (Akunting.inti + Dasbor.dsData), sama dengan tpbTutup.
+--  28 Des 2026 (sql/391): tidak lagi membuat antrean efek_antre 'tpb_cache' (tidak ada pemrosesnya; md:tpb & laporan bulan lalu
+--  sudah disegarkan jadwal), dan waktu memakai clock_timestamp() supaya buka + tutup dalam satu transaksi tidak tercatat di jam yang sama.
 create or replace function public.tutup_buku_daftar()
 returns json language plpgsql stable security definer set search_path = public as $$
 begin
@@ -30,8 +32,7 @@ begin
       into o from jsonb_array_elements(p_oto) e;
   end if;
   insert into tutup_buku (bulan, status, waktu, oleh, saldo, ring, oto, stok, catatan)
-  values (p_bulan, 'Ditutup', now(), 'manajemen Moscow Supplies', p_saldo::text, coalesce(p_ring, 'null'::jsonb)::text, o, coalesce(p_stok, 'null'::jsonb)::text, left(coalesce(p_catatan, ''), 1000));
-  insert into efek_antre (jenis, data) values ('tpb_cache', jsonb_build_object('bulan', p_bulan));
+  values (p_bulan, 'Ditutup', clock_timestamp(), 'manajemen Moscow Supplies', p_saldo::text, coalesce(p_ring, 'null'::jsonb)::text, o, coalesce(p_stok, 'null'::jsonb)::text, left(coalesce(p_catatan, ''), 1000));
   return json_build_object('ok', true, 'pesan', 'Buku ' || nb || ' ditutup. Catatan accounting bulan itu sekarang terkunci dan penjualan otomatisnya dibekukan.');
 end $$;
 revoke all on function public.tutup_buku_tutup(text, jsonb, jsonb, jsonb, jsonb, text) from public, anon;
@@ -49,8 +50,7 @@ begin
   if public._tb_tolak(p_bulan || '-01') = '' then return json_build_object('ok', false, 'pesan', 'Bulan itu belum ditutup.'); end if;
   if length(al) < 3 then return json_build_object('ok', false, 'pesan', 'Tulis alasan membuka kembali buku bulan ini.'); end if;
   insert into tutup_buku (bulan, status, waktu, oleh, saldo, ring, oto, stok, catatan)
-  values (p_bulan, 'Dibuka', now(), 'manajemen Moscow Supplies', '', '', '', '', left('Dibuka kembali: ' || al, 300));
-  insert into efek_antre (jenis, data) values ('tpb_cache', jsonb_build_object('bulan', p_bulan));
+  values (p_bulan, 'Dibuka', clock_timestamp(), 'manajemen Moscow Supplies', '', '', '', '', left('Dibuka kembali: ' || al, 300));
   return json_build_object('ok', true, 'pesan', 'Buku ' || nb || ' dibuka kembali. Jangan lupa tutup lagi setelah koreksi selesai.');
 end $$;
 revoke all on function public.tutup_buku_buka(text, text) from public, anon;
