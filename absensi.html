@@ -29,6 +29,12 @@
   .ab-besar { width:100%; height:64px; border:0; border-radius:16px; background:var(--biru); color:#fff; font-size:18px; font-weight:800; cursor:pointer;
     display:flex; align-items:center; justify-content:center; gap:10px; }
   .ab-besar.pulang { background:var(--navy); }
+  .ab-pilih { display:grid; gap:10px; }
+  .ab-pilih p { margin:0; font-weight:700; }
+  .ab-pilih button { width:100%; min-height:64px; padding:12px 16px; border-radius:16px; font:inherit; text-align:left; cursor:pointer; border:2px solid var(--navy); background:#fff; color:var(--navy); }
+  .ab-pilih button.lb1 { background:var(--navy); color:#fff; }
+  .ab-pilih button b { display:block; font-size:17px; }
+  .ab-pilih button small { display:block; margin-top:2px; font-size:13px; opacity:.85; }
   .ab-besar:disabled { opacity:.45; cursor:default; }
   .ab-catat { font-size:12.5px; color:var(--abu); line-height:1.5; }
   /* Kamera */
@@ -203,6 +209,7 @@
       '<div class="ab-st"><div><span>Masuk</span>' + (d.masuk ? '<b>' + esc(d.masuk) + '</b>' + (telat ? '<span class="label no">Telat ' + telat + ' mnt</span>' : '') : '<b class="belum">Belum</b>') + '</div>' +
       '<div><span>Pulang</span>' + (d.pulang ? '<b>' + esc(d.pulang) + '</b>' : '<b class="belum">Belum</b>') + '</div></div>' +
       (d.lembur_oto && d.lembur_menit > 0 ? '<div class="msg ok"><b>' + esc(teksLembur(d.lembur_menit, d.lembur_maks, d.lembur_dari || d.jam_pulang, d.pulang)) + '</b></div>' : '') +
+      (d.pilihan === 'lupa' ? '<div class="msg w">Tercatat <b>lupa absen pulang</b>: jam pulang ' + esc(d.pulang) + ', tidak ada lembur.</div>' : '') +
       (d.lembur_oto && d.masuk && !d.pulang && !d.libur && !d.wfh ? '<div class="msg ok" id="abLembur" hidden></div>' : '');
     if (!l || l.lat == null) h += '<div class="msg w">Titik lokasi kerjamu belum diatur manajemen, jadi belum bisa absen.</div>';
     else if (jenis === 'pulang' && d.wfh && !d.wfh_laporan) h += formLapWfh(null);
@@ -210,9 +217,26 @@
     else h += '<div class="aman">Absen hari ini sudah lengkap. Terima kasih!</div>';
     h += '<p class="ab-catat">Absen memakai lokasi HP dan foto selfie. Jam diambil dari server, bukan dari jam HP. Lupa absen atau HP bermasalah? Hubungi manajemen untuk koreksi.</p>';
     $('abKartu').innerHTML = h;
-    if ($('abTombol')) $('abTombol').onclick = function () { mulaiAbsen(jenis); };
+    if ($('abTombol')) $('abTombol').onclick = function () {
+      if (jenis === 'pulang' && menitLembur() > 0) return pilihPulang();
+      mulaiAbsen(jenis);
+    };
     if ($('wfSimpan')) $('wfSimpan').onclick = simpanLapWfh;
     detak(); if (!d.wfh) cekJarak();
+  }
+  // SQL 400: absen pulang lewat jam lembur (staf lembur otomatis) wajib memilih lembur / lupa absen pulang.
+  function menitLembur() {
+    var d = D.saya; if (!d || !d.lembur_oto || !d.masuk || d.pulang || d.libur || d.wfh) return 0;
+    var p = bagian(waktuServer()); return Math.max(0, (+p.hour) * 60 + (+p.minute) - (menit(d.lembur_dari || d.jam_pulang) || 1020));
+  }
+  function pilihPulang() {
+    var t = $('abTombol'), el = document.createElement('div'), n = menitLembur(), d = D.saya; if (!t) return;
+    el.className = 'ab-pilih'; el.id = 'abPilih';
+    el.innerHTML = '<p>Kamu absen pulang lewat jam ' + esc(d.lembur_dari || d.jam_pulang) + '. Pilih yang benar:</p>' +
+      '<button type="button" class="lb1" data-pilih="lembur"><b>Lembur <span id="abPilihMnt">' + lama(n) + '</span></b><small>Saya memang masih bekerja. Dihitung lembur' + (n > (d.lembur_maks || 120) ? ', paling lama ' + lama(d.lembur_maks || 120) : '') + '.</small></button>' +
+      '<button type="button" data-pilih="lupa"><b>Lupa absen pulang</b><small>Saya sudah selesai dari tadi. Dicatat pulang jam ' + esc(d.jam_pulang) + ', tidak ada lembur.</small></button>';
+    t.replaceWith(el);
+    el.querySelectorAll('[data-pilih]').forEach(function (b) { b.onclick = function () { mulaiAbsen('pulang', b.getAttribute('data-pilih')); }; });
   }
   // 1 Des 2026 (SQL 248): laporan kerja WFH, wajib sebelum absen pulang.
   function formLapWfh(lap) {
@@ -234,6 +258,7 @@
   function detak() { var el = $('abJam'); if (!el) return; var p = bagian(waktuServer()); el.textContent = p.hour + '.' + p.minute;
     var lb = $('abLembur'), d = D.saya; if (!lb || !d) return;
     var n = (+p.hour) * 60 + (+p.minute) - (menit(d.lembur_dari || d.jam_pulang) || 1020);
+    if ($('abPilihMnt')) $('abPilihMnt').textContent = lama(Math.max(n, 0));
     lb.hidden = n <= 0; if (n > 0) lb.innerHTML = '<b>Sedang lembur: ' + lama(n) + '</b> sejak jam ' + esc(d.lembur_dari || d.jam_pulang) + '. Jangan lupa absen pulang kalau sudah selesai.'; }
   setInterval(detak, 5000);
 
@@ -257,10 +282,10 @@
       }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
     });
   }
-  async function mulaiAbsen(jenis) {
+  async function mulaiAbsen(jenis, pilihan) {
     if (D.sibuk) return;
     pesan('msg', '');
-    K.jenis = jenis; K.foto = null;
+    K.jenis = jenis; K.pilihan = pilihan || null; K.foto = null;
     K.gps = ambilGps(); K.gps.catch(function () { });
     $('kmFoto').hidden = true; $('kmVideo').hidden = false;
     $('kmAmbil').disabled = false; $('kmAmbil').textContent = 'Ambil foto';
@@ -318,11 +343,12 @@
       var u = await sb.storage.from('absen').upload(jalur, blob, { contentType: 'image/jpeg', upsert: false });
       if (u.error) throw new Error('Foto gagal terkirim: ' + u.error.message);
       $('kmInfo').textContent = 'Mencatat absen…';
-      var r = await sb.rpc('absen_catat', { p_jenis: K.jenis, p_lat: p.coords.latitude, p_lng: p.coords.longitude, p_akurasi: p.coords.accuracy, p_foto: jalur });
+      var r = await sb.rpc('absen_catat', { p_jenis: K.jenis, p_lat: p.coords.latitude, p_lng: p.coords.longitude, p_akurasi: p.coords.accuracy, p_foto: jalur, p_pilihan: K.pilihan });
       if (r.error) throw new Error(r.error.message);
       if (!r.data || !r.data.ok) throw new Error((r.data && r.data.pesan) || 'Absen gagal dicatat.');
       tutupKamera();
-      pesan('msg', 'Absen ' + K.jenis + ' tercatat jam ' + r.data.jam + ' di ' + r.data.lokasi + '.' + (r.data.uji ? ' (' + r.data.uji + ')' : '') +
+      if (r.data.lupa) pesan('msg', 'Tercatat lupa absen pulang. Jam pulangmu dicatat ' + r.data.jam + ', tidak ada lembur.', 'ok');
+      else pesan('msg', 'Absen ' + K.jenis + ' tercatat jam ' + r.data.jam + ' di ' + r.data.lokasi + '.' + (r.data.uji ? ' (' + r.data.uji + ')' : '') +
         (r.data.lembur > 0 ? ' ' + teksLembur(r.data.lembur, r.data.lembur_maks, r.data.jam_pulang, r.data.jam) : ''), 'ok');
       await muatSaya();
     } catch (e) {
@@ -435,7 +461,7 @@
     $('lbKirim').disabled = false;
     $('lbKartu').querySelectorAll('.f2, .lb, #lbKirim').forEach(function (x) { x.style.display = d.lembur_oto ? 'none' : ''; });
     $('lbJudul').textContent = d.lembur_oto ? 'Lembur' : 'Ajukan lembur';
-    if (d.lembur_oto) $('lbCatat').textContent = 'Lemburmu dihitung otomatis: lewat jam ' + (d.lembur_dari || d.jam_pulang) + ' dan belum absen pulang berarti lembur, sampai kamu absen pulang. Tidak perlu diajukan. Paling lama ' + lama(d.lembur_maks || 120) + ' per hari.';
+    if (d.lembur_oto) $('lbCatat').textContent = 'Lemburmu dihitung otomatis: dari jam ' + (d.lembur_dari || d.jam_pulang) + ' sampai kamu absen pulang. Tidak perlu diajukan. Saat absen pulang, pilih "Lembur" atau "Lupa absen pulang". Paling lama ' + lama(d.lembur_maks || 120) + ' per hari.';
     if (!$('lbTgl').value) $('lbTgl').value = d.tanggal;
     var L = d.lembur || [];
     el.innerHTML = L.length ? L.map(function (i) {
