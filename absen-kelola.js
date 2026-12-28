@@ -112,7 +112,8 @@
       if (x.masuk) hadir++;
       if (m != null && m > jm + JAM.toleransi) { telat++; ket.push('<span class="label no">Telat ' + (m - jm) + ' mnt</span>'); }
       var aturAcc = d.lembur_mulai && String(d.tanggal) >= String(d.lembur_mulai), acc = (d.lembur_acc || []).indexOf(s.id) >= 0;
-      if (x.lembur_oto != null) { if (x.lembur_oto > 0) ket.push('<span class="label biru">Lembur ' + Math.min(x.lembur_oto, 120) + ' mnt (otomatis)</span>'); }
+      if (x.lembur_oto != null) { if (x.lembur_oto > 0) ket.push('<span class="label biru">Lembur ' + Math.min(x.lembur_oto, 120) + ' mnt (otomatis)</span>'); if (x.pilihan === 'lupa') ket.push('<span class="label w" title="' + esc(x.catatan) + '">' + esc(x.catatan || 'Lupa absen pulang') + '</span>'); }
+      else if (x.pilihan === 'lupa') ket.push('<span class="label w">' + esc(x.catatan || 'Lupa absen pulang') + '</span>');
       else if (p != null && m != null && p > jl && izin[s.id] !== 'wfh') ket.push(aturAcc && !acc ? '<span class="label abu">Pulang lewat ' + (p - jl) + ' mnt (tanpa ACC)</span>' : '<span class="label biru">Lembur ' + (aturAcc ? Math.min(p - jl, 120) : p - jl) + ' mnt' + (aturAcc ? ' ✓ACC' : '') + '</span>');
       var hk = Array.isArray(s.hari_kerja) ? s.hari_kerja : [1, 2, 3, 4, 5, 6], dowT = new Date(String(d.tanggal) + 'T12:00:00').getDay(), bukanKerja = hk.indexOf(dowT) === -1;
       var wfh = izin[s.id] === 'wfh';   // 1 Des 2026 (SQL 248): WFH tetap wajib absen; tanpa absen = alpa
