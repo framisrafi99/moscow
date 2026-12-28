@@ -20,6 +20,8 @@
         { k: 'datang', nm: 'Barang datang', ket: 'Barang yang sudah dibayar dan menunggu datang. Saat barangnya sampai dan sudah dicek, tekan Diterima supaya stok bertambah.', ik: 'gudang', l: ['Pengajuan@.m'], ptr: true, pendek: 'Datang' },
         { k: 'kembalitk', nm: 'Pengembalian dari toko', ket: 'Barang salah ambil / tidak laku yang dikirim balik Toko Offline. Cek barangnya lalu tekan Terima supaya stok Gudang Utama bertambah.', ik: 'muat', panel: 'kembali', pendek: 'Retur toko' },
         { k: 'ajuan', nm: 'Pengajuan', ket: 'Ajukan pembelian barang dan lihat statusnya.', ik: 'purch', l: ['Pengajuan@.m'] },
+        // 28 Des 2026: stok opname Gudang Utama & Kantor Packing, scan label atau isi manual (opname.js).
+        { k: 'opname', nm: 'Stok opname', ket: 'Hitung stok fisik Gudang Utama dan Kantor Packing. Scan label barcode atau isi manual, lalu kirim selisihnya untuk disetujui.', ik: 'setuju', panel: 'opname', pendek: 'Opname' },
         { k: 'stok', nm: 'Stok', ket: 'Sisa stok barang di Gudang Utama. Barang minus berarti ada catatan yang terlewat.', ik: 'stok', l: ['Stok@.m'] },
         { grup: 'LAINNYA' },
         { k: 'riwayat', nm: 'Riwayat', ket: 'Semua catatan barang masuk dan keluar Gudang Utama.', ik: 'riwayat', l: ['Riwayat@.m'] },
@@ -1434,6 +1436,9 @@
       // 22 Des 2026: Cek kirim Kantor Packing - scan resi paket yang sudah dikemas (cekkirim.js, sql/339).
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.CekKirim) CekKirim.gambar(el, M.sb);
+    } else if (mm && mm.panel === 'opname') {
+      el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
+      if (window.Opname) Opname.gambar(el, M.sb, { nama: C.nama });
     } else if (mm && mm.panel === 'label') {
       // 22 Des 2026: cetak label barcode per barang + warna (labelbarcode.js, sql/338).
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
