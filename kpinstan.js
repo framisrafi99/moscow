@@ -2,7 +2,7 @@
    KABAR PAKET INSTAN (Kantor Packing) - 22 Des 2026
    Dicek tiap 20 detik di semua menu. Paket instan baru: bunyi + pita oranye di atas halaman, bunyi diulang tiap menit sampai ditekan "Kerjakan" atau "Nanti".
    Data: rpc kp_instan_baca (sql/355); pesanan ditarik dari Shopee & Tokopedia tiap 1 menit oleh Edge Function pesanan-cepat.
-   Kode jemput (29 Des 2026, sql/403): paket instan Shopee yang menunggu kurir, kodenya dicocokkan dengan HP kurir. Resi berganti = peringatan merah + tombol cetak ulang.
+   Kode jemput (29 Des 2026, sql/403): paket instan Shopee dan Tokopedia (sql/404) yang menunggu kurir, kodenya dicocokkan dengan HP kurir. Resi berganti = peringatan merah + tombol cetak ulang.
    ===================================================================== */
 (function () {
   var K = { sb: null, buka: null, ada: [], jemput: [], tahu: {}, segar: null, bunyiAkhir: 0, detak: 0, sidik: null, judul: '' };
@@ -25,9 +25,9 @@
   function jam(t) { var d = new Date(t); return isNaN(d) ? '' : new Date(d.getTime() + 8 * 36e5).toISOString().slice(11, 16); }
   function kotakJemput() {
     var S = K.jemput, J = K.lihat ? S : S.filter(function (x) { return x.ganti; }); if (!S.length) return '';
-    return '<div class="cd" id="kpJemput" style="margin:0 0 14px"><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center"><span style="flex:1 1 260px"><b>' + S.length + ' paket menunggu kurir instan Shopee</b><small style="display:block;color:var(--abu)">Serahkan paket hanya kalau kodenya sama dengan di HP kurir.</small></span><button type="button" class="tbl" data-ki-lihat aria-expanded="' + !!K.lihat + '">' + (K.lihat ? 'Tutup' : 'Lihat kode jemput') + '</button></div>' + (J.length ? '<table class="tabel" style="margin-top:8px"><tbody>' + J.map(function (x) {
+    return '<div class="cd" id="kpJemput" style="margin:0 0 14px"><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center"><span style="flex:1 1 260px"><b>' + S.length + ' paket menunggu kurir instan</b><small style="display:block;color:var(--abu)">Serahkan paket hanya kalau kodenya sama dengan di HP kurir. Tokopedia tidak memberi kode, jadi cocokkan resinya.</small></span><button type="button" class="tbl" data-ki-lihat aria-expanded="' + !!K.lihat + '">' + (K.lihat ? 'Tutup' : 'Lihat daftar') + '</button></div>' + (J.length ? '<table class="tabel" style="margin-top:8px"><tbody>' + J.map(function (x) {
       var tua = x.dicek && Date.now() - Date.parse(x.dicek) > 10 * 6e4;
-      return '<tr><td style="width:1%;white-space:nowrap;vertical-align:top;padding-right:16px"><b style="font-size:26px;letter-spacing:2px">' + esc(x.kode || '–') + '</b><small style="display:block;color:' + (tua ? 'var(--merah)' : 'var(--abu)') + '">' + (x.dicek ? 'dicek ' + jam(x.dicek) : 'belum dicek') + '</small></td><td><b>' + esc(isi(x)) + '</b><small style="display:block;color:var(--abu)">' + esc(x.eks || 'Instan') + ' · pesanan ' + esc(x.no) + ' · resi ' + esc(x.resi) + '</small>' +
+      return '<tr><td style="width:1%;white-space:nowrap;vertical-align:top;padding-right:16px"><b style="font-size:26px;letter-spacing:2px">' + esc(x.p === 'tiktok' ? String(x.resi || '').slice(-5) : x.kode || '–') + '</b><small style="display:block;color:' + (tua ? 'var(--merah)' : 'var(--abu)') + '">' + (x.p === 'tiktok' ? 'cocokkan resi' : x.dicek ? 'dicek ' + jam(x.dicek) : 'belum dicek') + '</small></td><td>' + KpSisa.titik(x.p) + '<b>' + esc(isi(x)) + '</b><small style="display:block;color:var(--abu)">' + esc(x.eks || 'Instan') + ' · pesanan ' + esc(x.no) + ' · resi ' + esc(x.resi) + '</small>' +
         (x.ganti ? '<b style="display:block;color:var(--merah)">Resi berganti, cetak ulang dan tempel yang baru.</b>' : '') + (x.gagal ? '<b style="display:block;color:#b45309">Gagal dijemput. Cek di Shopee Seller Centre, atur ulang jemputnya.</b>' : '') + '</td><td class="r" style="vertical-align:middle">' + (x.ganti ? '<button type="button" class="tbl pri" data-ki-ulang="' + esc(x.no) + '">Cetak ulang</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '') + '</div>';
   }
   function gambar() {
