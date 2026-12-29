@@ -10,16 +10,16 @@
   function ambil(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
 
   var A = { el: null, sb: null, data: null, cari: '', kat: '', pilih: {}, lebar: Number(ambil('lbLebar', 20)) || 20, tinggi: Number(ambil('lbTinggi', 10)) || 10,
-    kolom: Number(ambil('lbKolom', 4)) || 4, jarak: Number(ambil('lbJarak', 2)), tepi: Number(ambil('lbTepi2', 0)),
-    gx: Number(ambil('lbGeserX2', -0.5)), gy: Number(ambil('lbGeserY2', 0)) };   // geser cetakan (mm): diukur dari hasil cetak 22 Des di XP-420B dengan stock 86 x 10 mm (sisa kertas kiri & kanan 2 mm)
-  if (!isFinite(A.gx)) A.gx = -0.5; if (!isFinite(A.gy)) A.gy = 0;
+    kolom: Number(ambil('lbKolom', 4)) || 4, jarak: Number(ambil('lbJarak2', 2.5)), tepi: Number(ambil('lbTepi2', 0)),
+    gx: Number(ambil('lbGeserX3', 0.35)), gy: Number(ambil('lbGeserY3', -0.35)) };   // geser cetakan (mm): diukur dari hasil cetak 22 Des di XP-420B dengan stock 86 x 10 mm (sisa kertas kiri & kanan 2 mm)
+  if (!isFinite(A.gx)) A.gx = 0.35; if (!isFinite(A.gy)) A.gy = -0.35;   // 29 Des 2026: diukur dari hasil cetak lembar 86 x 94 mm di komputer packing (jarak kolom stiker 2,5 mm)
   // 28 Des 2026: panel Atur posisi. Geseran tambahan untuk tulisan (tx, ty) dan barcode (bx, by) sendiri-sendiri, di atas geseran semua (gx, gy).
-  var POS = { semua: ['gx', 'gy'], tulisan: ['tx', 'ty'], barcode: ['bx', 'by'] }, KUNCI = { gx: 'lbGeserX2', gy: 'lbGeserY2', tx: 'lbTulisX', ty: 'lbTulisY', bx: 'lbBarX', by: 'lbBarY' }, AWAL = { gx: -0.5, gy: 0, tx: 0, ty: 0, bx: 0, by: 0 };
+  var POS = { semua: ['gx', 'gy'], tulisan: ['tx', 'ty'], barcode: ['bx', 'by'] }, KUNCI = { gx: 'lbGeserX3', gy: 'lbGeserY3', tx: 'lbTulisX', ty: 'lbTulisY', bx: 'lbBarX', by: 'lbBarY' }, AWAL = { gx: 0.35, gy: -0.35, tx: 0, ty: 0, bx: 0, by: 0 };
   ['tx', 'ty', 'bx', 'by'].forEach(function (k) { var v = Number(ambil(KUNCI[k], 0)); A[k] = isFinite(v) ? v : 0; });
   A.jml = Math.max(1, Math.min(500, Math.floor(Number(ambil('lbJml', 1))) || 1));
   A.fotoSatu = ambil('lbFotoSatu', '1') === '1'; A.bagian = 'semua'; A.langkah = Number(ambil('lbLangkah', 0.5)) || 0.5;
   A.jb = Number(ambil('lbJarakBaris', 2)); if (!isFinite(A.jb)) A.jb = 2;
-  if (!isFinite(A.jarak)) A.jarak = 2; if (!isFinite(A.tepi)) A.tepi = 0;
+  if (!isFinite(A.jarak)) A.jarak = 2.5; if (!isFinite(A.tepi)) A.tepi = 0;
 
   async function muat() {
     var r = await A.sb.rpc('barang_barcode_daftar');
@@ -96,9 +96,9 @@
     document.getElementById('lbCari').oninput = function () { A.cari = this.value; ulang(); };
     document.getElementById('lbKat').onchange = function () { A.kat = this.value; ulang(); };
     var atur = function (id, kunci, min, max, awal, bulat) {
-      document.getElementById(id).onchange = function () { var v = Number(this.value); if (!isFinite(v) || this.value === '') v = awal; v = Math.max(min, Math.min(max, bulat ? Math.round(v) : v)); A[kunci] = v; this.value = v; simpan(id === 'lbTepi' ? 'lbTepi2' : id, v); ukuranKertas(); contoh(); };
+      document.getElementById(id).onchange = function () { var v = Number(this.value); if (!isFinite(v) || this.value === '') v = awal; v = Math.max(min, Math.min(max, bulat ? Math.round(v) : v)); A[kunci] = v; this.value = v; simpan(id === 'lbTepi' ? 'lbTepi2' : id === 'lbJarak' ? 'lbJarak2' : id, v); ukuranKertas(); contoh(); };
     };
-    atur('lbLebar', 'lebar', 15, 110, 20); atur('lbTinggi', 'tinggi', 8, 110, 10); atur('lbKolom', 'kolom', 1, 6, 4, true); atur('lbJarak', 'jarak', 0, 10, 2); atur('lbTepi', 'tepi', 0, 10, 0); atur('lbJarakBaris', 'jb', 0, 10, 2);
+    atur('lbLebar', 'lebar', 15, 110, 20); atur('lbTinggi', 'tinggi', 8, 110, 10); atur('lbKolom', 'kolom', 1, 6, 4, true); atur('lbJarak', 'jarak', 0, 10, 2.5); atur('lbTepi', 'tepi', 0, 10, 0); atur('lbJarakBaris', 'jb', 0, 10, 2);
     ukuranKertas(); pasangPosisi();
     document.getElementById('lbSatu').onclick = function () { tampil().forEach(function (x) { A.pilih[x.bc] = A.jml; }); ulang(); };
     document.getElementById('lbJml').oninput = function () { A.jml = Math.max(1, Math.min(500, Math.floor(Number(this.value)) || 1)); simpan('lbJml', A.jml); ringkas(); };
@@ -172,7 +172,9 @@
   }
 
   // Ukuran kertas = satu baris label: tepi + (lebar x jumlah per baris) + jarak di antaranya; tinggi = tinggi satu label.
-  function lebarKertas() { return Math.round((A.tepi * 2 + A.kolom * A.lebar + (A.kolom - 1) * A.jarak) * 10) / 10; }
+  // Stiker 4 kolom 20 mm berjarak 2,5 mm (total 87,5 mm), tapi kertas di printer tetap 86 mm: label terakhir melewati tepi 1,5 mm, jadi tulisannya dibatasi supaya tidak terpotong (lebarTulisan).
+  function lebarKertas() { return A.lebar === 20 && A.kolom === 4 && !A.tepi ? 86 : Math.round((A.tepi * 2 + A.kolom * A.lebar + (A.kolom - 1) * A.jarak) * 10) / 10; }
+  function lebarTulisan() { var t = A.tinggi < 20 ? 0.8 : 2, tengah = A.tepi + (A.kolom - 1) * (A.lebar + A.jarak) + A.lebar / 2; return Math.min(A.lebar - 2 * t, 2 * (lebarKertas() - tengah - Math.max(0, A.gx + A.tx) - 0.2)); }
   // 29 Des 2026: Chrome membalik kertas yang lebih lebar daripada tingginya (86 x 10 mm), lalu printer memutar cetakannya 90 derajat.
   // Karena itu satu halaman = beberapa baris label sekaligus (86 x 94 mm = 8 baris), paling sedikit sampai tingginya melebihi lebarnya. Printer mencari jarak antar stiker lagi di akhir tiap halaman.
   function barisHal() { var n = 1; while (n < 40 && n * A.tinggi + (n - 1) * A.jb < lebarKertas() + 3) n++; return n; }
@@ -354,9 +356,9 @@
       svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('shape-rendering', 'crispEdges'); svg.removeAttribute('width'); svg.removeAttribute('height'); svg.removeAttribute('style');
       var dua = duaBaris(x), judul, tb = hBar;
       if (dua) {
-        var lt = W - (kecil ? 1.6 : 4), f1 = hurufMuat(dua[0], lt, kecil ? 5.5 : fA), f2 = hurufMuat(dua[1], lt, kecil ? 6.5 : fA + 2);
+        var lt = lebarTulisan(), f1 = hurufMuat(dua[0], lt, kecil ? 5.5 : fA), f2 = hurufMuat(dua[1], lt, kecil ? 6.5 : fA + 2);
         judul = '<div class="a" style="font-size:' + f1 + 'pt;line-height:1">' + esc(dua[0]) + '</div><div class="a" style="font-size:' + f2 + 'pt;line-height:1">' + esc(dua[1]) + '</div>';
-        tb = Math.round(Math.max(4, H - (f1 + f2) * 0.3528 - (adaNo ? (kecil ? 2.2 : 2.8) : 0) - (kecil ? 1.4 : 3.3)) * 10) / 10;
+        tb = Math.round(Math.max(4, H - (f1 + f2) * 0.3528 - (adaNo ? (kecil ? 2.2 : 2.8) : 0) - (kecil ? 2.2 : 3.3)) * 10) / 10;   // label 10 mm: sisa 1,1 mm di atas dan bawah untuk pergeseran kertas
       }
       var jd = muatkan(x.k, x.w, W - (kecil ? 1.2 : 4), fA);
       var satu = '<div class="lb">' + (dua ? judul : '<div class="a"' + (jd.f !== fA ? ' style="font-size:' + jd.f + 'pt"' : '') + '>' + esc(jd.t) + '</div>' + (adaNama ? '<div class="n">' + esc(x.n) + '</div>' : '')) +
@@ -404,8 +406,8 @@
     var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle';
     var o = {}; window.JsBarcode(o, bc, { format: 'CODE128' }); var garis = o.encodings.map(function (e) { return e.data; }).join('');
     var titik = [3, 2, 1].filter(function (k) { return (garis.length + 20) * k * 0.125 <= W; })[0] || 1, lg = titik * P / 8;
-    var kecil = H < 20, adaNo = H >= 12, lt = W - (kecil ? 1.6 : 4), d = duaBaris(x) || [x.k, String(x.w || '')], m = kecil ? 5.5 : W >= 40 ? 9 : 7.5;
-    var f = [hurufMuat(d[0], lt, m), d[1] ? hurufMuat(d[1], lt, m + (kecil ? 1 : 2)) : 0].map(function (v) { return v * 0.3528; }), hNo = adaNo ? (kecil ? 2.2 : 2.8) : 0, tepi = kecil ? 0.6 : 1.4;
+    var kecil = H < 20, adaNo = H >= 12, lt = berkas ? lebarTulisan() : W - (kecil ? 1.6 : 4), d = duaBaris(x) || [x.k, String(x.w || '')], m = kecil ? 5.5 : W >= 40 ? 9 : 7.5;
+    var f = [hurufMuat(d[0], lt, m), d[1] ? hurufMuat(d[1], lt, m + (kecil ? 1 : 2)) : 0].map(function (v) { return v * 0.3528; }), hNo = adaNo ? (kecil ? 2.2 : 2.8) : 0, tepi = kecil ? (berkas ? 1 : 0.6) : 1.4;
     var hBar = Math.max(3, H - 2 * tepi - f[0] - f[1] - hNo - 0.4);
     for (var n = 0; n < (satu ? 1 : A.kolom); n++) {
       var x0 = Math.round(n * (W + A.jarak) * P), cx = x0 + W * P / 2, y = tepi;
