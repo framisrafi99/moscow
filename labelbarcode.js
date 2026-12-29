@@ -57,6 +57,7 @@
     var n = jumlahLabel(), b = document.getElementById('lbCetak');
     if (b) { b.disabled = !n; b.textContent = n ? 'Cetak ' + n + ' label' : 'Cetak label'; }
     var f = document.getElementById('lbBerkas'); if (f && !A.buat) { f.disabled = !n; f.textContent = n ? 'Simpan ' + n + ' label jadi 1 file' : 'Simpan 1 file'; }
+    var ol = document.getElementById('lbKirimOl'); if (ol) { ol.disabled = !n; ol.textContent = n ? 'Kirim ' + n + ' label ke OpenLabel+' : 'Kirim ke OpenLabel+'; }
     var q = document.getElementById('lbSisa'), per = barisHal() * A.kolom; if (q) q.textContent = n ? Math.ceil(n / per) + ' lembar' + (n % per ? '. Lembar terakhir tidak penuh, ' + (per - n % per) + ' stiker lewat kosong. Tambah ' + (per - n % per) + ' label supaya tidak terbuang.' : ', semua stiker terpakai.') : '';
     var t = document.getElementById('lbSatu'); if (t) t.textContent = 'Isi ' + A.jml + ' untuk ' + tampil().length + ' barang yang tampil';
   }
@@ -83,7 +84,7 @@
       '<p class="sb" id="lbKertas" style="margin:8px 0 0"></p>' + panelPosisi() +
       '<div class="lb-atur" style="margin:12px 0"><label>Jumlah tiap barang<input class="isian" type="number" id="lbJml" min="1" max="500" step="1" inputmode="numeric" value="' + A.jml + '" style="width:110px;min-width:0"></label>' +
       '<button type="button" class="tbl" id="lbSatu"></button><button type="button" class="tbl" id="lbKosong">Kosongkan</button></div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><button type="button" class="tbl pri" id="lbCetak" disabled>Cetak label</button><button type="button" class="tbl" id="lbBerkas" disabled>Simpan 1 file</button></div><p class="sb" id="lbSisa" style="margin:0 0 12px"></p><div id="lbHasil"></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><button type="button" class="tbl pri" id="lbCetak" disabled>Cetak label</button><button type="button" class="tbl" id="lbKirimOl" disabled>Kirim ke OpenLabel+</button><button type="button" class="tbl" id="lbBerkas" disabled>Simpan 1 file</button></div><p class="sb" id="lbSisa" style="margin:0 0 12px"></p><div id="lbHasil"></div>' +
       '<details class="lb-pos" id="lbOl"' + (A.bukaOl ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Cetak lewat OpenLabel+</summary>' +
       '<p class="sb" style="margin:8px 0 10px">Tekan <b>Foto</b> di baris barang pada tabel bawah. Foto labelnya terunduh, lengkap dengan tulisan dan barcode. Buka foto itu di OpenLabel+ dan cetak. Berapa banyak yang dicetak diisi di OpenLabel+.</p>' +
       '<div class="lb-atur"><label>Isi satu foto<select class="isian" id="lbFotoIsi" style="max-width:100%"></select></label><button type="button" class="tbl" id="lbFotoBanyak" style="white-space:normal;max-width:100%">Unduh foto semua barang yang jumlahnya diisi</button></div>' +
@@ -102,6 +103,7 @@
     document.getElementById('lbSatu').onclick = function () { tampil().forEach(function (x) { A.pilih[x.bc] = A.jml; }); ulang(); };
     document.getElementById('lbJml').oninput = function () { A.jml = Math.max(1, Math.min(500, Math.floor(Number(this.value)) || 1)); simpan('lbJml', A.jml); ringkas(); };
     document.getElementById('lbBerkas').onclick = simpanBerkas;
+    document.getElementById('lbKirimOl').onclick = kirimOpenLabel;
     document.getElementById('lbKosong').onclick = function () { A.pilih = {}; ulang(); };
     document.getElementById('lbCetak').onclick = cetak;
     document.getElementById('lbOl').ontoggle = function () { A.bukaOl = this.open; };
@@ -440,6 +442,35 @@
       document.getElementById('lbPesan').innerHTML = '<div class="msg ok">' + K.length + ' foto diunduh. Kalau browser bertanya soal unduhan banyak file, pilih Izinkan.</div>'; } catch (e) { alertTeks(e.message); }
     tb.disabled = false;
   }
+  // ----- Kirim ke OpenLabel+ (29 Des 2026) -----
+  // Template "Label Moscow 20x10" di OpenLabel+ membaca satu berkas tetap: Label Moscow.csv (Baris 1, Baris 2, Barcode; satu baris = satu label).
+  // Aplikasi menimpa berkas itu, lalu di OpenLabel+ cukup Refresh dan Print. Lokasi berkas dipilih sekali dan diingat browser (IndexedDB); browser yang tidak mendukung: unduhan biasa.
+  function isiCsv(pilih) {
+    var P = {}, ck = function (t) { t = String(t == null ? '' : t); return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }, B = ['Baris 1,Baris 2,Barcode']; A.data.forEach(function (x) { P[x.bc] = x; });
+    Object.keys(pilih).sort().forEach(function (bc) { var x = P[bc]; if (!x) return; var d = duaBaris(x) || [x.k, String(x.w || '')], b = [d[0], d[1], bc].map(ck).join(','); for (var i = 0; i < pilih[bc]; i++) B.push(b); });
+    return B.join('\r\n') + '\r\n';
+  }
+  function simpanan(mode, kerja) {
+    return new Promise(function (ok, gagal) { var r = indexedDB.open('labelMoscow', 1); r.onupgradeneeded = function () { r.result.createObjectStore('berkas'); }; r.onerror = function () { gagal(r.error); };
+      r.onsuccess = function () { var q = kerja(r.result.transaction('berkas', mode).objectStore('berkas')); q.onsuccess = function () { ok(q.result); r.result.close(); }; q.onerror = function () { gagal(q.error); r.result.close(); }; }; });
+  }
+  async function kirimOpenLabel(e) {
+    var n = jumlahLabel(), tb = document.getElementById('lbKirimOl'), H = document.getElementById('lbHasil'), isi = isiCsv(A.pilih), lama = null, h = null, ganti = e && e.pilihUlang; if (!n || tb.disabled) return;
+    tb.disabled = true; document.getElementById('lbPesan').innerHTML = '';
+    try {
+      if (window.showSaveFilePicker) {
+        if (!ganti) try { lama = await simpanan('readonly', function (s) { return s.get('csv'); }); } catch (x) { }
+        if (lama && (await lama.queryPermission({ mode: 'readwrite' }) === 'granted' || await lama.requestPermission({ mode: 'readwrite' }) === 'granted')) h = lama;
+        if (!h) { h = await window.showSaveFilePicker({ suggestedName: 'Label Moscow.csv', startIn: 'downloads', types: [{ description: 'Data label', accept: { 'text/csv': ['.csv'] } }] }); try { await simpanan('readwrite', function (s) { return s.put(h, 'csv'); }); } catch (x) { } }
+        var w = await h.createWritable(); await w.write(isi); await w.close();
+      } else { var a = document.createElement('a'), u = URL.createObjectURL(new Blob([isi], { type: 'text/csv' })); a.href = u; a.download = 'Label Moscow.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }
+      var s4 = n % A.kolom;
+      H.innerHTML = '<div class="msg ok" style="margin:0 0 12px"><b>' + n.toLocaleString('id-ID') + ' label terkirim ke ' + esc(h ? h.name : 'Label Moscow.csv') + '.</b><br>Sekarang di OpenLabel+: buka template Label Moscow 20x10, tekan <b>Refresh</b> dua kali, lalu <b>Print</b>. Pilih printer Xprinter XP-420B dan isi Print range <b>1 sampai ' + n + '</b>.' +
+        (s4 ? '<br>Baris terakhir tidak penuh, ' + (A.kolom - s4) + ' stiker kosong.' : '') + (h ? '<div style="margin-top:8px"><button type="button" class="tbl" id="lbOlGanti">Ganti lokasi berkas</button></div>' : '') + '</div>';
+      var gb = document.getElementById('lbOlGanti'); if (gb) gb.onclick = function () { kirimOpenLabel({ pilihUlang: true }); };
+    } catch (x) { if (x && x.name !== 'AbortError') alertTeks(/NoModificationAllowed|locked|InvalidState/i.test(x.name + x.message) ? 'Berkas Label Moscow.csv sedang terbuka di Excel. Tutup dulu, lalu coba lagi.' : 'Belum terkirim: ' + x.message); }
+    tb.disabled = false; ringkas();
+  }
   // ----- Satu file PDF berisi semua label (29 Des 2026) -----
   // Satu halaman = beberapa baris label (barisHal), ukurannya sama dengan Paper size di driver. Tiap barang digambar sekali lalu dipakai berulang, jadi file tetap kecil walau labelnya ribuan.
   function muatPdf() {
@@ -473,5 +504,5 @@
   }
   function alertTeks(t) { var m = document.getElementById('lbPesan'); if (m) m.innerHTML = '<div class="msg bad">' + esc(t) + '</div>'; }
 
-  window.LabelBarcode = { gambar: function (el, sb) { A.el = el; A.sb = sb; if (A.data) gambar(); else { el.innerHTML = '<div class="ksg">Memuat daftar barcode…</div>'; muat(); } }, _html: halamanCetak, _foto: kanvasLabel, _berkas: buatBerkas, _A: A };
+  window.LabelBarcode = { gambar: function (el, sb) { A.el = el; A.sb = sb; if (A.data) gambar(); else { el.innerHTML = '<div class="ksg">Memuat daftar barcode…</div>'; muat(); } }, _html: halamanCetak, _foto: kanvasLabel, _berkas: buatBerkas, _csv: isiCsv, _A: A };
 })();
