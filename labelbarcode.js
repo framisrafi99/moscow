@@ -18,6 +18,7 @@
   ['tx', 'ty', 'bx', 'by'].forEach(function (k) { var v = Number(ambil(KUNCI[k], 0)); A[k] = isFinite(v) ? v : 0; });
   A.jml = Math.max(1, Math.min(500, Math.floor(Number(ambil('lbJml', 1))) || 1));
   A.fotoSatu = ambil('lbFotoSatu', '1') === '1'; A.bagian = 'semua'; A.langkah = Number(ambil('lbLangkah', 0.5)) || 0.5;
+  A.jb = Number(ambil('lbJarakBaris', 2)); if (!isFinite(A.jb)) A.jb = 2;
   if (!isFinite(A.jarak)) A.jarak = 2; if (!isFinite(A.tepi)) A.tepi = 0;
 
   async function muat() {
@@ -56,6 +57,7 @@
     var n = jumlahLabel(), b = document.getElementById('lbCetak');
     if (b) { b.disabled = !n; b.textContent = n ? 'Cetak ' + n + ' label' : 'Cetak label'; }
     var f = document.getElementById('lbBerkas'); if (f && !A.buat) { f.disabled = !n; f.textContent = n ? 'Simpan ' + n + ' label jadi 1 file' : 'Simpan 1 file'; }
+    var q = document.getElementById('lbSisa'), per = barisHal() * A.kolom; if (q) q.textContent = n ? Math.ceil(n / per) + ' lembar' + (n % per ? '. Lembar terakhir tidak penuh, ' + (per - n % per) + ' stiker lewat kosong. Tambah ' + (per - n % per) + ' label supaya tidak terbuang.' : ', semua stiker terpakai.') : '';
     var t = document.getElementById('lbSatu'); if (t) t.textContent = 'Isi ' + A.jml + ' untuk ' + tampil().length + ' barang yang tampil';
   }
 
@@ -69,18 +71,19 @@
     var kat = []; A.data.forEach(function (x) { if (x.kat && kat.indexOf(x.kat) === -1) kat.push(x.kat); });
     var h = '<div id="lbPesan"></div><div class="cd"><div class="kpl"><h3>Label barcode</h3><span class="sb">' + A.data.length + ' label (per barang dan warna)</span></div>' +
       '<p class="sb" style="margin:0 0 10px">Tiap barang dan warna punya nomor barcode sendiri yang tidak berubah. Isi jumlah label yang mau dicetak, lalu tekan Cetak. Untuk disimpan dan dicetak nanti, tekan Simpan 1 file. ' +
-      'Kalau cetakan kurang pas, buka "Atur posisi cetakan". Di jendela cetak: Layout yang membuat kertasnya tampak memanjang ke samping, Paper size = ukuran label yang dibuat di driver printer (sama dengan "Ukuran kertas" di bawah), Margins "None", Scale 100, Headers and footers tidak dicentang.</p>' +
+      'Kalau cetakan kurang pas, buka "Atur posisi cetakan". Di jendela cetak: Layout "Portrait", Paper size = ukuran label yang dibuat di driver printer (sama dengan "Ukuran kertas" di bawah), Margins "None", Scale 100, Headers and footers tidak dicentang.</p>' +
       '<div class="lb-atur"><label>Lebar label (mm)<input class="isian" type="number" id="lbLebar" min="15" max="110" step="0.5" value="' + A.lebar + '" style="width:90px"></label>' +
       '<label>Tinggi label (mm)<input class="isian" type="number" id="lbTinggi" min="8" max="110" step="0.5" value="' + A.tinggi + '" style="width:90px"></label>' +
       '<label>Label per baris<input class="isian" type="number" id="lbKolom" min="1" max="6" value="' + A.kolom + '" style="width:90px"></label>' +
       '<label>Jarak antar label (mm)<input class="isian" type="number" id="lbJarak" min="0" max="10" step="0.5" value="' + A.jarak + '" style="width:90px"></label>' +
+      '<label>Jarak antar baris (mm)<input class="isian" type="number" id="lbJarakBaris" min="0" max="10" step="0.1" value="' + A.jb + '" style="width:90px"></label>' +
       '<label>Tepi kiri &amp; kanan (mm)<input class="isian" type="number" id="lbTepi" min="0" max="10" step="0.5" value="' + A.tepi + '" style="width:90px"></label>' +
       '<label>Kategori<select class="isian" id="lbKat"><option value="">Semua</option>' + kat.map(function (k) { return '<option' + (k === A.kat ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select></label>' +
       '<label>Cari<input class="isian" type="search" id="lbCari" placeholder="Kode, nama, warna" value="' + esc(A.cari) + '"></label></div>' +
       '<p class="sb" id="lbKertas" style="margin:8px 0 0"></p>' + panelPosisi() +
       '<div class="lb-atur" style="margin:12px 0"><label>Jumlah tiap barang<input class="isian" type="number" id="lbJml" min="1" max="500" step="1" inputmode="numeric" value="' + A.jml + '" style="width:110px;min-width:0"></label>' +
       '<button type="button" class="tbl" id="lbSatu"></button><button type="button" class="tbl" id="lbKosong">Kosongkan</button></div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><button type="button" class="tbl pri" id="lbCetak" disabled>Cetak label</button><button type="button" class="tbl" id="lbBerkas" disabled>Simpan 1 file</button></div><div id="lbHasil"></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><button type="button" class="tbl pri" id="lbCetak" disabled>Cetak label</button><button type="button" class="tbl" id="lbBerkas" disabled>Simpan 1 file</button></div><p class="sb" id="lbSisa" style="margin:0 0 12px"></p><div id="lbHasil"></div>' +
       '<details class="lb-pos" id="lbOl"' + (A.bukaOl ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Cetak lewat OpenLabel+</summary>' +
       '<p class="sb" style="margin:8px 0 10px">Tekan <b>Foto</b> di baris barang pada tabel bawah. Foto labelnya terunduh, lengkap dengan tulisan dan barcode. Buka foto itu di OpenLabel+ dan cetak. Berapa banyak yang dicetak diisi di OpenLabel+.</p>' +
       '<div class="lb-atur"><label>Isi satu foto<select class="isian" id="lbFotoIsi" style="max-width:100%"></select></label><button type="button" class="tbl" id="lbFotoBanyak" style="white-space:normal;max-width:100%">Unduh foto semua barang yang jumlahnya diisi</button></div>' +
@@ -94,7 +97,7 @@
     var atur = function (id, kunci, min, max, awal, bulat) {
       document.getElementById(id).onchange = function () { var v = Number(this.value); if (!isFinite(v) || this.value === '') v = awal; v = Math.max(min, Math.min(max, bulat ? Math.round(v) : v)); A[kunci] = v; this.value = v; simpan(id === 'lbTepi' ? 'lbTepi2' : id, v); ukuranKertas(); contoh(); };
     };
-    atur('lbLebar', 'lebar', 15, 110, 20); atur('lbTinggi', 'tinggi', 8, 110, 10); atur('lbKolom', 'kolom', 1, 6, 4, true); atur('lbJarak', 'jarak', 0, 10, 2); atur('lbTepi', 'tepi', 0, 10, 0);
+    atur('lbLebar', 'lebar', 15, 110, 20); atur('lbTinggi', 'tinggi', 8, 110, 10); atur('lbKolom', 'kolom', 1, 6, 4, true); atur('lbJarak', 'jarak', 0, 10, 2); atur('lbTepi', 'tepi', 0, 10, 0); atur('lbJarakBaris', 'jb', 0, 10, 2);
     ukuranKertas(); pasangPosisi();
     document.getElementById('lbSatu').onclick = function () { tampil().forEach(function (x) { A.pilih[x.bc] = A.jml; }); ulang(); };
     document.getElementById('lbJml').oninput = function () { A.jml = Math.max(1, Math.min(500, Math.floor(Number(this.value)) || 1)); simpan('lbJml', A.jml); ringkas(); };
@@ -121,7 +124,7 @@
       '<label style="font-size:12.5px;font-weight:600;display:block;margin-top:8px">Sekali tekan <select class="isian" id="lbLangkah" style="width:auto;margin:0 0 0 6px">' +
       [0.25, 0.5, 1].map(function (v) { return '<option value="' + v + '"' + (v === A.langkah ? ' selected' : '') + '>' + mm(v) + ' mm</option>'; }).join('') + '</select></label></div></div>' +
       '<p class="sb" id="lbLetak" style="margin:10px 0 0"></p><div id="lbAwas"></div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="tbl" id="lbCoba">Cetak contoh 1 baris</button><button type="button" class="tbl" id="lbAwal">Kembalikan semua ke awal</button></div></details>';
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="tbl" id="lbCoba">Cetak contoh 1 lembar</button><button type="button" class="tbl" id="lbAwal">Kembalikan semua ke awal</button></div></details>';
   }
   function barangContoh() { var k = Object.keys(A.pilih).sort()[0] || (tampil()[0] || A.data[0] || {}).bc; return k; }
   function geser(bg, dx, dy) {
@@ -162,16 +165,21 @@
     }; });
     document.getElementById('lbLangkah').onchange = function () { A.langkah = Number(this.value) || 0.5; simpan('lbLangkah', A.langkah); };
     document.getElementById('lbAwal').onclick = function () { Object.keys(AWAL).forEach(function (k) { A[k] = AWAL[k]; simpan(KUNCI[k], A[k]); }); contoh(); };
-    document.getElementById('lbCoba').onclick = function () { var bc = barangContoh(), p = {}; if (!bc) return; p[bc] = A.kolom; cetak(p); };
+    document.getElementById('lbCoba').onclick = function () { var bc = barangContoh(), p = {}; if (!bc) return; p[bc] = A.kolom * barisHal(); cetak(p); };
     contoh();
   }
 
   // Ukuran kertas = satu baris label: tepi + (lebar x jumlah per baris) + jarak di antaranya; tinggi = tinggi satu label.
   function lebarKertas() { return Math.round((A.tepi * 2 + A.kolom * A.lebar + (A.kolom - 1) * A.jarak) * 10) / 10; }
+  // 29 Des 2026: Chrome membalik kertas yang lebih lebar daripada tingginya (86 x 10 mm), lalu printer memutar cetakannya 90 derajat.
+  // Karena itu satu halaman = beberapa baris label sekaligus (86 x 94 mm = 8 baris), paling sedikit sampai tingginya melebihi lebarnya. Printer mencari jarak antar stiker lagi di akhir tiap halaman.
+  function barisHal() { var n = 1; while (n < 40 && n * A.tinggi + (n - 1) * A.jb < lebarKertas() + 3) n++; return n; }
+  function tinggiKertas() { var n = barisHal(); return Math.round((n * A.tinggi + (n - 1) * A.jb) * 10) / 10; }
+  function teksKertas() { return String(lebarKertas()).replace('.', ',') + ' × ' + String(tinggiKertas()).replace('.', ',') + ' mm'; }
   function ukuranKertas() { var o = document.getElementById('lbFotoIsi'), u = document.getElementById('lbFotoUk');
     if (o) { o.innerHTML = '<option value="0">1 baris kertas (' + A.kolom + ' label yang sama)</option><option value="1">1 label saja</option>'; o.value = A.fotoSatu ? '1' : '0'; }
     if (u) u.innerHTML = 'Ukuran label di OpenLabel+: <b>' + ukuranFoto().map(function (v) { return String(v).replace('.', ','); }).join(' × ') + ' mm</b>. Foto harus memenuhi label itu, jangan ditarik gepeng.';
-    var e = document.getElementById('lbKertas'); if (e) e.textContent = 'Ukuran kertas (Paper size) di driver printer: ' + String(lebarKertas()).replace('.', ',') + ' × ' + String(A.tinggi).replace('.', ',') + ' mm (satu baris berisi ' + A.kolom + ' label).'; }
+    var e = document.getElementById('lbKertas'); if (e) e.textContent = 'Ukuran kertas (Paper size) di driver printer: ' + teksKertas() + '. Satu lembar berisi ' + barisHal() + ' baris × ' + A.kolom + ' = ' + barisHal() * A.kolom + ' label.'; ringkas(); }
   // Judul label (kode + warna) dimuatkan ke lebar label: huruf dikecilkan dulu (paling kecil 4,5pt), lalu kata terpanjang disingkat 3 huruf.
   function muatkan(kode, warna, lebarMm, f) {
     var kata = String(warna || '').split(' ').filter(Boolean), min = Math.min(f, 4.5);
@@ -353,25 +361,26 @@
         '<div class="b" style="width:' + lb + 'mm;height:' + tb + 'mm">' + svg.outerHTML + '</div>' + (adaNo ? '<div class="c">' + esc(bc) + '</div>' : '') + '</div>';
       for (var i = 0; i < pilih[bc]; i++) sel.push(satu);
     });
-    for (var r = 0; r < sel.length; r += A.kolom) isi += '<div class="br">' + sel.slice(r, r + A.kolom).join('') + '</div>';
+    var per = o.contoh ? 1 : barisHal() * A.kolom;
+    for (var h = 0; h < sel.length; h += per) { isi += '<div class="hal">'; for (var r = h; r < Math.min(sel.length, h + per); r += A.kolom) isi += '<div class="br">' + sel.slice(r, Math.min(r + A.kolom, h + per)).join('') + '</div>'; isi += '</div>'; }
     return '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Label barcode</title><style>' +
       '@page{margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Arial,Helvetica,sans-serif;color:#000}' +
-      '.br{width:' + lebarKertas() + 'mm;height:' + H + 'mm;padding:0 ' + A.tepi + 'mm;display:flex;gap:' + A.jarak + 'mm;overflow:hidden;page-break-after:always;break-after:page}' +
+      '.br{width:' + lebarKertas() + 'mm;height:' + H + 'mm;padding:0 ' + A.tepi + 'mm;display:flex;gap:' + A.jarak + 'mm;overflow:hidden;margin-bottom:' + A.jb + 'mm}.br:last-child{margin-bottom:0}.hal{height:' + (tinggiKertas() - 0.3) + 'mm;overflow:hidden;page-break-after:always;break-after:page}.hal:last-child{page-break-after:auto;break-after:auto}' +
       '.lb>*{transform:translate(' + (A.gx + A.tx) + 'mm,' + (A.gy + A.ty) + 'mm)}.lb>.b{transform:translate(' + (A.gx + A.bx) + 'mm,' + (A.gy + A.by) + 'mm)}' +
       '.lb{flex:0 0 ' + W + 'mm;width:' + W + 'mm;height:' + H + 'mm;padding:' + (kecil ? '.5mm 0' : '1.2mm 2mm') + ';overflow:visible;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}' +
       '.a{font-size:' + fA + 'pt;font-weight:700;line-height:1.05;white-space:nowrap;overflow:hidden;max-width:100%}' +
       '.n{font-size:6pt;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}' +
       '.b{height:' + hBar + 'mm;margin:' + (kecil ? '.3mm 0 .2mm' : '.6mm 0 .3mm') + '}.b svg{width:100%;height:100%;display:block}' +
       '.c{font-size:' + (kecil ? 5 : 7) + 'pt;letter-spacing:.5px;line-height:1}' +
-      '@media screen{body{background:#ddd;padding:12px}.br{margin:0 auto 8px}.lb{background:#fff}}' +
-      (o.contoh ? '' : cekKertas().css) + (o.contoh ? 'html{zoom:' + o.z + ';overflow:hidden;touch-action:none;cursor:move;user-select:none}body{padding:' + o.tepi + 'mm!important;background:#dfe5ec!important}.br{width:' + W + 'mm;padding:0;margin:0!important;overflow:visible}' : '') +
+      '@media screen{body{background:#ddd;padding:12px}.hal{height:auto;margin-bottom:16px}.br{margin:0 auto ' + A.jb + 'mm}.lb{background:#fff}}' +
+      (o.contoh ? '' : cekKertas().css) + (o.contoh ? 'html{zoom:' + o.z + ';overflow:hidden;touch-action:none;cursor:move;user-select:none}body{padding:' + o.tepi + 'mm!important;background:#dfe5ec!important}.hal{height:auto!important;margin:0!important;overflow:visible!important}.br{width:' + W + 'mm;padding:0;margin:0!important;overflow:visible}' : '') +
       '</style></head><body>' + (o.contoh ? '' : cekKertas().html) + isi + (o.contoh ? '</body></html>' : '<script>window.onload=function(){setTimeout(function(){window.print()},200)}<\/script></body></html>');
   }
   // 29 Des 2026: ukuran kertas dicek di pratinjau cetak. Kalau Paper size yang dipilih bukan ukuran baris label, labelnya disembunyikan dan diganti petunjuk, supaya stiker tidak terbuang.
   function cekKertas() {
-    var L = lebarKertas(), H = A.tinggi, u = String(L).replace('.', ',') + ' × ' + String(H).replace('.', ',') + ' mm', S = ['(max-width:' + (L - 2.5) + 'mm)', '(min-width:' + (L + 2.5) + 'mm)', '(max-height:' + (H - 1.5) + 'mm)', '(min-height:' + (H + 1.5) + 'mm)'];
-    return { css: '.salah{display:none}@media ' + S.map(function (q) { return 'print and ' + q; }).join(',') + '{.br{display:none!important}.salah{display:block;box-sizing:border-box;width:100vw;padding:3vw;font-weight:700;font-size:5vw;line-height:1.25}.salah small{display:block;font-size:3.6vw;font-weight:400;margin-top:2vw}}',
-      html: '<div class="salah">JANGAN DICETAK. Ukuran atau arah kertas salah.<small>Pilih Paper size ' + u + '. Margins: None. Scale: 100. Kalau kertasnya tampak berdiri (tinggi dan sempit), ganti Layout: Landscape atau Portrait. Setelah benar, tulisan ini hilang dan labelnya muncul.</small></div>' };
+    var L = lebarKertas(), H = tinggiKertas(), u = teksKertas(), S = ['(max-width:' + (L - 2.5) + 'mm)', '(min-width:' + (L + 2.5) + 'mm)', '(max-height:' + (H - 1.5) + 'mm)', '(min-height:' + (H + 1.5) + 'mm)'];
+    return { css: '.salah{display:none}@media ' + S.map(function (q) { return 'print and ' + q; }).join(',') + '{.hal{display:none!important}.salah{display:block;box-sizing:border-box;width:100vw;padding:3vw;font-weight:700;font-size:5vw;line-height:1.25}.salah small{display:block;font-size:3.6vw;font-weight:400;margin-top:2vw}}',
+      html: '<div class="salah">JANGAN DICETAK. Ukuran atau arah kertas salah.<small>Pilih Paper size ' + u + '. Margins: None. Scale: 100. Layout: Portrait. Setelah benar, tulisan ini hilang dan labelnya muncul.</small></div>' };
   }
   function cetak(contohPilih) {
     if (!window.JsBarcode) { alertTeks('Pembuat barcode belum termuat. Muat ulang halaman lalu coba lagi.'); return; }
@@ -432,7 +441,7 @@
     tb.disabled = false;
   }
   // ----- Satu file PDF berisi semua label (29 Des 2026) -----
-  // Satu halaman = satu baris kertas, ukurannya sama dengan Paper size di driver. Tiap barang digambar sekali lalu dipakai berulang, jadi file tetap kecil walau labelnya ribuan.
+  // Satu halaman = beberapa baris label (barisHal), ukurannya sama dengan Paper size di driver. Tiap barang digambar sekali lalu dipakai berulang, jadi file tetap kecil walau labelnya ribuan.
   function muatPdf() {
     if (window.PDFLib) return Promise.resolve();
     return new Promise(function (ok, gagal) { var s = document.createElement('script'); s.src = 'pdf-lib.min.js?v=1'; s.onload = ok; s.onerror = function () { s.remove(); gagal(new Error('Pembuat PDF gagal dimuat. Periksa internet lalu coba lagi.')); }; document.head.appendChild(s); });
@@ -444,8 +453,8 @@
       for (var n = 0; n < pilih[K[i]]; n++) urut.push(im);
       if (kabar) kabar(i + 1, K.length); if (i % 10 === 9) await new Promise(function (ok) { setTimeout(ok, 0); });
     }
-    var LK = lebarKertas(), hal = null;
-    urut.forEach(function (im, i) { var k = i % kol; if (!k) hal = doc.addPage([LK * mm2, H * mm2]); hal.drawImage(im, { x: (A.tepi + k * (W + A.jarak)) * mm2, y: 0, width: W * mm2, height: H * mm2 }); });
+    var LK = lebarKertas(), TH = tinggiKertas(), bh = barisHal(), hal = null;
+    urut.forEach(function (im, i) { var k = i % kol, b1 = Math.floor(i / kol) % bh; if (!k && !b1) hal = doc.addPage([LK * mm2, TH * mm2]); hal.drawImage(im, { x: (A.tepi + k * (W + A.jarak)) * mm2, y: (TH - (b1 + 1) * H - b1 * A.jb) * mm2, width: W * mm2, height: H * mm2 }); });
     doc.setTitle('Label barcode'); return { isi: await doc.save(), label: urut.length, barang: K.length, baris: doc.getPageCount() };
   }
   async function simpanBerkas() {
@@ -457,7 +466,7 @@
       if (A.urlBerkas) URL.revokeObjectURL(A.urlBerkas); A.urlBerkas = URL.createObjectURL(new Blob([r.isi], { type: 'application/pdf' }));
       var t = new Date(Date.now() + 8 * 3600e3).toISOString(), nama = 'Label barcode ' + t.slice(0, 10) + ' ' + t.slice(11, 16).replace(':', '.') + ' - ' + r.label + ' label.pdf', a = document.createElement('a');
       a.href = A.urlBerkas; a.download = nama; document.body.appendChild(a); a.click(); a.remove();
-      if (H) H.innerHTML = '<div class="msg ok" style="margin:0 0 12px"><b>File tersimpan: ' + esc(nama) + '</b><br>' + r.barang + ' barang, ' + r.label.toLocaleString('id-ID') + ' label, ' + r.baris.toLocaleString('id-ID') + ' baris kertas. Saat mencetak: Paper size ' + String(lebarKertas()).replace('.', ',') + ' × ' + String(A.tinggi).replace('.', ',') + ' mm, skala 100% (Actual size). Cetak halaman 1 dulu, cek posisinya, baru sisanya.' +
+      if (H) H.innerHTML = '<div class="msg ok" style="margin:0 0 12px"><b>File tersimpan: ' + esc(nama) + '</b><br>' + r.barang + ' barang, ' + r.label.toLocaleString('id-ID') + ' label, ' + r.baris.toLocaleString('id-ID') + ' lembar. Saat mencetak: Paper size ' + teksKertas() + ', skala 100% (Actual size). Cetak halaman 1 dulu, cek posisinya, baru sisanya.' +
         '<div style="margin-top:8px"><a class="tbl" href="' + A.urlBerkas + '" target="_blank" rel="noopener" style="text-decoration:none">Buka file</a></div><small style="display:block;margin-top:8px">Mau dicetak sekarang? Lebih aman pakai tombol Cetak di atas: kalau ukuran kertasnya salah, pratinjaunya memberi tahu. File PDF tidak bisa mengecek itu.</small></div>';
     } catch (e) { alertTeks('File gagal dibuat: ' + e.message); }
     A.buat = false; ringkas();
