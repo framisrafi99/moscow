@@ -69,7 +69,7 @@
     var kat = []; A.data.forEach(function (x) { if (x.kat && kat.indexOf(x.kat) === -1) kat.push(x.kat); });
     var h = '<div id="lbPesan"></div><div class="cd"><div class="kpl"><h3>Label barcode</h3><span class="sb">' + A.data.length + ' label (per barang dan warna)</span></div>' +
       '<p class="sb" style="margin:0 0 10px">Tiap barang dan warna punya nomor barcode sendiri yang tidak berubah. Isi jumlah label yang mau dicetak, lalu tekan Cetak. Untuk disimpan dan dicetak nanti, tekan Simpan 1 file. ' +
-      'Kalau cetakan kurang pas, buka "Atur posisi cetakan". Di jendela cetak: Layout "Portrait", Paper size = ukuran label yang dibuat di driver printer (sama dengan "Ukuran kertas" di bawah), Margins "None", Scale 100, Headers and footers tidak dicentang.</p>' +
+      'Kalau cetakan kurang pas, buka "Atur posisi cetakan". Di jendela cetak: Layout yang membuat kertasnya tampak memanjang ke samping, Paper size = ukuran label yang dibuat di driver printer (sama dengan "Ukuran kertas" di bawah), Margins "None", Scale 100, Headers and footers tidak dicentang.</p>' +
       '<div class="lb-atur"><label>Lebar label (mm)<input class="isian" type="number" id="lbLebar" min="15" max="110" step="0.5" value="' + A.lebar + '" style="width:90px"></label>' +
       '<label>Tinggi label (mm)<input class="isian" type="number" id="lbTinggi" min="8" max="110" step="0.5" value="' + A.tinggi + '" style="width:90px"></label>' +
       '<label>Label per baris<input class="isian" type="number" id="lbKolom" min="1" max="6" value="' + A.kolom + '" style="width:90px"></label>' +
@@ -371,7 +371,7 @@
   function cekKertas() {
     var L = lebarKertas(), H = A.tinggi, u = String(L).replace('.', ',') + ' × ' + String(H).replace('.', ',') + ' mm', S = ['(max-width:' + (L - 2.5) + 'mm)', '(min-width:' + (L + 2.5) + 'mm)', '(max-height:' + (H - 1.5) + 'mm)', '(min-height:' + (H + 1.5) + 'mm)'];
     return { css: '.salah{display:none}@media ' + S.map(function (q) { return 'print and ' + q; }).join(',') + '{.br{display:none!important}.salah{display:block;box-sizing:border-box;width:100vw;padding:3vw;font-weight:700;font-size:5vw;line-height:1.25}.salah small{display:block;font-size:3.6vw;font-weight:400;margin-top:2vw}}',
-      html: '<div class="salah">JANGAN DICETAK. Paper size salah.<small>Pilih Paper size ' + u + '. Margins: None. Scale: 100. Layout: Portrait. Setelah benar, tulisan ini hilang dan labelnya muncul.</small></div>' };
+      html: '<div class="salah">JANGAN DICETAK. Ukuran atau arah kertas salah.<small>Pilih Paper size ' + u + '. Margins: None. Scale: 100. Kalau kertasnya tampak berdiri (tinggi dan sempit), ganti Layout: Landscape atau Portrait. Setelah benar, tulisan ini hilang dan labelnya muncul.</small></div>' };
   }
   function cetak(contohPilih) {
     if (!window.JsBarcode) { alertTeks('Pembuat barcode belum termuat. Muat ulang halaman lalu coba lagi.'); return; }
