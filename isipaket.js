@@ -25,16 +25,7 @@
   var BANYAK = 10, JEDA = 1000;   // BANYAK: mulai jumlah ini cukup scan sekali + hitung. JEDA: label yang sama terbaca lagi secepat ini dianggap bacaan dobel.
   var A = { ulang: '', akhir: null, el: null, sb: null, peta: null, foto: null, hari: null, paket: null, hitung: {}, salah: 0, info: null, sisa: null, antre: [], sibuk: false, gagalSimpan: false, suara: null };
 
-  function bunyi(jenis) {   // ok: satu bip tinggi; lengkap: dua bip; salah: bunyi rendah panjang
-    try {
-      A.suara = A.suara || new (window.AudioContext || window.webkitAudioContext)();
-      var nada = jenis === 'salah' ? [[240, 0, 0.5]] : jenis === 'lengkap' ? [[1250, 0, 0.09], [1650, 0.12, 0.16]] : [[1250, 0, 0.08]];
-      nada.forEach(function (n) {
-        var o = A.suara.createOscillator(), g = A.suara.createGain(), t = A.suara.currentTime + n[1];
-        o.type = 'square'; o.frequency.value = n[0]; g.gain.value = 0.08; o.connect(g); g.connect(A.suara.destination); o.start(t); o.stop(t + n[2]);
-      });
-    } catch (e) { }
-  }
+  function bunyi(jenis) { KpBunyi.main(jenis); }   // arti tiap bunyi: kpsisa.js
   function info(jenis, judul, teks, b) { A.ulang = ''; A.info = { j: jenis, h: judul, t: teks || '', b: jenis === 'bad' ? null : b || null }; }
   function fotonya(b) { return b && A.foto ? A.foto[(b.k || '') + '|' + (b.w || '')] || null : null; }
   function alamat(f) { return /shopee/.test(f.f) ? f.f + '_tn' : f.f; }   // _tn = ukuran kecil Shopee
@@ -94,7 +85,7 @@
     else if (d.hasil === 'resi_lama') info('bad', 'RESI LAMA, cetak ulang dulu', 'Resi pesanan ' + d.no + ' sudah diganti ' + (NP[d.platform] || 'Shopee') + '. Buka Pesanan & resi, cetak ulang resinya, tempel, lalu scan resi yang baru.');
     else if (d.hasil === 'tidak_ada') info('bad', 'Resi tidak ditemukan', d.kode + (A.batal ? ' belum selesai dicari.' : ' sudah dicari langsung ke Shopee, Tokopedia, dan Lazada toko Official, tapi tidak ada. Kemungkinan paket lama atau dari toko lain.'));
     else info('bad', 'Kode tidak dikenali', kode + ' bukan resi atau nomor pesanan.');
-    bunyi('salah');
+    bunyi(d.hasil === 'sudah' ? 'sudah' : d.hasil === 'batal' || d.hasil === 'resi_lama' ? 'bahaya' : 'salah');
   }
 
   function catatSalah(jenis, kode) { A.salah++; rpc('kp_isi_catat_salah', { p_resi: A.paket.kode, p_jenis: jenis, p_barcode: kode }); bunyi('salah'); }
@@ -127,7 +118,7 @@
     if (h === 'ok' || h === 'sudah') { var it = insPaket(P); A.paket = null; info('ok', it ? 'PAKET INSTAN LENGKAP, taruh di tempat instan' : 'PAKET LENGKAP, taruh di tumpukan kirim', (it ? KpSisa.namaIns(it) + ' · ' : '') + (NP[P.pesanan[0].platform] || '') + ' · ' + P.kode + ' · ' + fmt(r.data.jumlah) + ' barang. Scan resi berikutnya.', A.fb); bunyi('lengkap'); segar(); return; }
     if (h === 'batal') { A.paket = null; info('bad', 'PESANAN DIBATALKAN, jangan dikirim', P.kode); }
     else { A.gagalSimpan = true; info('bad', 'Belum tersimpan', r.data.pesan || 'Coba simpan ulang.'); }
-    bunyi('salah');
+    bunyi(h === 'batal' ? 'bahaya' : 'salah');
   }
 
   // Hitungan tangan: angka yang benar tidak ditampilkan. Angka 4 digit = label yang discan ke kotak ini, bukan hitungan.
@@ -195,7 +186,7 @@
     if (!A.el) return;
     if (!$('ipCss')) { var st = document.createElement('style'); st.id = 'ipCss'; st.textContent = CSS; document.head.appendChild(st); }
     if (!$('ipKode')) {
-      A.el.innerHTML = '<div class="cd"><div class="ip-scan"><input class="isian" id="ipKode" data-scan type="text" autocomplete="off" spellcheck="false" aria-label="Scan resi atau label barang"><button type="button" class="tbl pri" id="ipCatat">Catat</button></div><div id="ipInfo" aria-live="assertive"></div></div><div id="ipPaket"></div><div id="ipHari"></div>';
+      A.el.innerHTML = '<div class="cd"><div class="ip-scan"><input class="isian" id="ipKode" data-scan type="text" autocomplete="off" spellcheck="false" aria-label="Scan resi atau label barang"><button type="button" class="tbl pri" id="ipCatat">Catat</button></div><div id="ipInfo" aria-live="assertive"></div>' + KpBunyi.kotak() + '</div><div id="ipPaket"></div><div id="ipHari"></div>';
       var kirim = function () { var i = $('ipKode'), v = i.value.trim(); i.value = ''; fokus(); if (v) scan(v); };
       $('ipKode').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); kirim(); } }; $('ipCatat').onclick = kirim;
     }

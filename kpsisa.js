@@ -63,3 +63,24 @@
 
   window.KpSisa = { gabung: gabung, kotak: kotak, daftar: daftar, pasang: pasang, kalimat: kalimat, titik: titik, ingat: ingat, instan: instan, namaIns: namaIns, S: S };
 })();
+/* =====================================================================
+   BUNYI SCAN (29 Des 2026): satu tempat untuk Kemas paket dan Cek paket keluar, supaya artinya selalu sama.
+   ok = satu bip tinggi · lengkap = dua bip naik · sudah = dua nada sedang (sudah pernah discan) · salah = satu nada rendah panjang · bahaya = tiga nada rendah (batal / resi lama)
+   Bunyinya dari komputer, bukan dari alat scanner: alat scanner selalu berbunyi sama setiap kali barcode terbaca.
+   ===================================================================== */
+(function () {
+  var suara = null, N = {   // [frekuensi, mulai, lama]
+    ok: [[1250, 0, .09]], lengkap: [[1250, 0, .09], [1650, .12, .18]], sudah: [[620, 0, .14], [620, .22, .14]], salah: [[220, 0, .6]], bahaya: [[220, 0, .22], [220, .3, .22], [220, .6, .22]] };
+  var CONTOH = [['ok', 'Benar'], ['lengkap', 'Paket lengkap'], ['sudah', 'Sudah pernah discan'], ['salah', 'Salah'], ['bahaya', 'Batal / resi lama']];
+  function main(j) {
+    KpBunyi.akhir = j;
+    try {
+      suara = suara || new (window.AudioContext || window.webkitAudioContext)(); if (suara.state === 'suspended') suara.resume();
+      (N[j] || N.salah).forEach(function (n) { var o = suara.createOscillator(), g = suara.createGain(), t = suara.currentTime + n[1]; o.type = 'square'; o.frequency.value = n[0]; g.gain.value = .16; o.connect(g); g.connect(suara.destination); o.start(t); o.stop(t + n[2]); });
+    } catch (e) { }
+  }
+  function kotak() { return '<details style="margin:10px 0 0"><summary style="cursor:pointer;color:var(--abu);font-size:13px">Contoh bunyi scan</summary><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' + CONTOH.map(function (c) { return '<button type="button" class="tbl" data-kp-bunyi="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div></details>'; }
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-kp-bunyi]'); if (!b) return; main(b.getAttribute('data-kp-bunyi'));
+    var i = b.closest('.cd') && b.closest('.cd').querySelector('#ckKode, #ipKode'); if (i) i.focus(); });   // kursor kembali ke kotak scan
+  window.KpBunyi = { main: main, kotak: kotak, akhir: '' };
+})();
