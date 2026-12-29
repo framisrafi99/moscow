@@ -25,13 +25,10 @@
   var TAB = [['belum', 'Belum keluar'], ['keluar', 'Sudah keluar hari ini'], ['tanpa', 'Diambil kurir tanpa discan'], ['tarik', 'Perlu ditarik kembali'], ['tunda', 'Belum dikenali']];
   var A = { el: null, sb: null, data: null, tab: 'belum', toko: '', hasil: null, sibuk: false, antre: [], suara: null, pesan: '' };
 
-  function bunyi(baik) {
-    try {
-      A.suara = A.suara || new (window.AudioContext || window.webkitAudioContext)();
-      var o = A.suara.createOscillator(), g = A.suara.createGain();
-      o.type = 'square'; o.frequency.value = baik ? 1250 : 240; g.gain.value = 0.08;
-      o.connect(g); g.connect(A.suara.destination); o.start(); o.stop(A.suara.currentTime + (baik ? 0.09 : 0.45));
-    } catch (e) { }
+  // Paket yang tercatat keluar selalu berbunyi benar, juga kalau isinya belum dicek di Kemas paket (peringatannya tetap tampil di layar).
+  function bunyi(h) {
+    var P = (h && h.pesanan) || [], ada = function (x) { return P.some(function (p) { return p.hasil === x; }); };
+    KpBunyi.main(!h || h.galat ? 'salah' : h.lama || ada('batal') ? 'bahaya' : ada('ok') ? 'ok' : ada('sudah') ? 'sudah' : 'salah');
   }
   function fokus() { var i = document.getElementById('ckKode'); if (i) { try { i.focus(); } catch (e) { } } }
 
@@ -166,11 +163,11 @@
     var gagal = [], berhasil = false;
     while (A.antre.length) {
       var k = A.antre.shift(), r;
-      if (/^\d{4}$/.test(k)) { A.hasil = { hasil: 'salah', kode: k, pesan: 'Ini label barang, bukan resi. Scan barcode resi di paketnya.' }; bunyi(false); var h4 = document.getElementById('ckHasil'); if (h4) h4.innerHTML = kotakHasil(); continue; }
+      if (/^\d{4}$/.test(k)) { A.hasil = { hasil: 'salah', kode: k, pesan: 'Ini label barang, bukan resi. Scan barcode resi di paketnya.' }; bunyi(A.hasil); var h4 = document.getElementById('ckHasil'); if (h4) h4.innerHTML = kotakHasil(); continue; }
       try { r = await A.sb.rpc('kp_cek_scan', { p_kode: k }); } catch (e) { r = { error: { message: 'internet terputus' } }; }
       if (r.error) gagal.push(k); else berhasil = true;
       A.hasil = r.error ? { galat: k + ' belum tercatat: ' + r.error.message } : r.data;
-      bunyi(!r.error && r.data && r.data.hasil === 'ok' && r.data.pesanan.every(function (p) { return p.isi; }));
+      bunyi(A.hasil);
       var hs = document.getElementById('ckHasil'); if (hs) hs.innerHTML = kotakHasil();
     }
     A.sibuk = false;
@@ -191,7 +188,7 @@
         var r = await A.sb.rpc('kp_cek_scan', { p_kode: h.kode });
         if (!r.error && A.hasil === h) {
           (r.data.pesanan || []).forEach(function (p) { if (p.hasil === 'sudah') p.hasil = 'ok'; });
-          A.hasil = r.data; var e2 = document.getElementById('ckHasil'); if (e2) e2.innerHTML = kotakHasil(); bunyi((r.data.pesanan || []).every(function (p) { return p.hasil === 'ok'; }));
+          A.hasil = r.data; var e2 = document.getElementById('ckHasil'); if (e2) e2.innerHTML = kotakHasil(); bunyi(A.hasil);
         }
       }
       if (!T.length) break;
@@ -204,7 +201,7 @@
     A.el.innerHTML = '<div id="ckPesan"></div><div class="cd"><div class="kpl"><h3>Cek paket keluar</h3><span class="sb">scan resi tiap paket yang ditumpuk untuk kurir</span></div>' +
       '<div class="ck-scan"><input class="isian" id="ckKode" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Scan resi di sini" aria-label="Scan nomor resi atau nomor pesanan">' +
       '<button type="button" class="tbl pri" id="ckCatat">Catat</button><button type="button" class="tbl" id="ckSegar">Tarik data terbaru</button></div>' +
-      '<div id="ckHasil" aria-live="assertive">' + kotakHasil() + '</div></div><div id="ckBawah">' + bawah() + '</div>';
+      '<div id="ckHasil" aria-live="assertive">' + kotakHasil() + '</div>' + KpBunyi.kotak() + '</div><div id="ckBawah">' + bawah() + '</div>';
     var i = document.getElementById('ckKode');
     i.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); scan(); } };
     document.getElementById('ckCatat').onclick = scan;
