@@ -11,10 +11,10 @@
 
   var A = { el: null, sb: null, data: null, cari: '', kat: '', pilih: {}, lebar: Number(ambil('lbLebar', 20)) || 20, tinggi: Number(ambil('lbTinggi', 10)) || 10,
     kolom: Number(ambil('lbKolom', 4)) || 4, jarak: Number(ambil('lbJarak4', 2)), tepi: Number(ambil('lbTepi3', 1.5)),
-    gx: Number(ambil('lbGeserX5', 2.1)), gy: Number(ambil('lbGeserY4', 0.15)) };   // geser cetakan (mm): diukur dari hasil cetak 22 Des di XP-420B dengan stock 86 x 10 mm (sisa kertas kiri & kanan 2 mm)
-  if (!isFinite(A.gx)) A.gx = 2.1; if (!isFinite(A.gy)) A.gy = 0.15;   // 29 Des 2026: diukur dari 4 hasil cetak di komputer packing (XP-420B, kertas '86x94' yang lebar aslinya sekitar 90 mm, stiker 4 kolom berjarak 2 mm)
+    gx: Number(ambil('lbGeserX5', 2.1)), gy: Number(ambil('lbGeserY5', 0.65)) };   // geser cetakan (mm): diukur dari hasil cetak 22 Des di XP-420B dengan stock 86 x 10 mm (sisa kertas kiri & kanan 2 mm)
+  if (!isFinite(A.gx)) A.gx = 2.1; if (!isFinite(A.gy)) A.gy = 0.65;   // 29 Des 2026: diukur dari 5 hasil cetak di komputer packing (XP-420B, kertas '86x94' yang lebar aslinya sekitar 90 mm, stiker 4 kolom berjarak 2 mm)
   // 28 Des 2026: panel Atur posisi. Geseran tambahan untuk tulisan (tx, ty) dan barcode (bx, by) sendiri-sendiri, di atas geseran semua (gx, gy).
-  var POS = { semua: ['gx', 'gy'], tulisan: ['tx', 'ty'], barcode: ['bx', 'by'] }, KUNCI = { gx: 'lbGeserX5', gy: 'lbGeserY4', tx: 'lbTulisX', ty: 'lbTulisY', bx: 'lbBarX', by: 'lbBarY' }, AWAL = { gx: 2.1, gy: 0.15, tx: 0, ty: 0, bx: 0, by: 0 };
+  var POS = { semua: ['gx', 'gy'], tulisan: ['tx', 'ty'], barcode: ['bx', 'by'] }, KUNCI = { gx: 'lbGeserX5', gy: 'lbGeserY5', tx: 'lbTulisX', ty: 'lbTulisY', bx: 'lbBarX', by: 'lbBarY' }, AWAL = { gx: 2.1, gy: 0.65, tx: 0, ty: 0, bx: 0, by: 0 };
   ['tx', 'ty', 'bx', 'by'].forEach(function (k) { var v = Number(ambil(KUNCI[k], 0)); A[k] = isFinite(v) ? v : 0; });
   A.jml = Math.max(1, Math.min(500, Math.floor(Number(ambil('lbJml', 1))) || 1));
   A.fotoSatu = ambil('lbFotoSatu', '1') === '1'; A.bagian = 'semua'; A.langkah = Number(ambil('lbLangkah', 0.5)) || 0.5;
@@ -359,7 +359,7 @@
       if (dua) {
         var lt = lebarTulisan(), f1 = hurufMuat(dua[0], lt, kecil ? 5.5 : fA), f2 = hurufMuat(dua[1], lt, kecil ? 6.5 : fA + 2);
         judul = '<div class="a" style="font-size:' + f1 + 'pt;line-height:1">' + esc(dua[0]) + '</div><div class="a" style="font-size:' + f2 + 'pt;line-height:1">' + esc(dua[1]) + '</div>';
-        tb = Math.round(Math.max(4, H - (f1 + f2) * 0.3528 - (adaNo ? (kecil ? 2.2 : 2.8) : 0) - (kecil ? 2.2 : 3.3)) * 10) / 10;   // label 10 mm: sisa 1,1 mm di atas dan bawah untuk pergeseran kertas
+        tb = Math.round(Math.max(kecil ? 3.4 : 4, H - (f1 + f2) * 0.3528 - (adaNo ? (kecil ? 2.2 : 2.8) : 0) - (kecil ? 2.8 : 3.3)) * 10) / 10;   // label 10 mm: sisa 1,4 mm di atas dan bawah untuk pergeseran kertas
       }
       var jd = muatkan(x.k, x.w, W - (kecil ? 1.2 : 4), fA);
       var satu = '<div class="lb">' + (dua ? judul : '<div class="a"' + (jd.f !== fA ? ' style="font-size:' + jd.f + 'pt"' : '') + '>' + esc(jd.t) + '</div>' + (adaNama ? '<div class="n">' + esc(x.n) + '</div>' : '')) +
@@ -408,7 +408,7 @@
     var o = {}; window.JsBarcode(o, bc, { format: 'CODE128' }); var garis = o.encodings.map(function (e) { return e.data; }).join('');
     var titik = [3, 2, 1].filter(function (k) { return (garis.length + 20) * k * 0.125 <= W; })[0] || 1, lg = titik * P / 8;
     var kecil = H < 20, adaNo = H >= 12, lt = berkas ? lebarTulisan() : W - (kecil ? 1.6 : 4), d = duaBaris(x) || [x.k, String(x.w || '')], m = kecil ? 5.5 : W >= 40 ? 9 : 7.5;
-    var f = [hurufMuat(d[0], lt, m), d[1] ? hurufMuat(d[1], lt, m + (kecil ? 1 : 2)) : 0].map(function (v) { return v * 0.3528; }), hNo = adaNo ? (kecil ? 2.2 : 2.8) : 0, tepi = kecil ? (berkas ? 1 : 0.6) : 1.4;
+    var f = [hurufMuat(d[0], lt, m), d[1] ? hurufMuat(d[1], lt, m + (kecil ? 1 : 2)) : 0].map(function (v) { return v * 0.3528; }), hNo = adaNo ? (kecil ? 2.2 : 2.8) : 0, tepi = kecil ? (berkas ? 1.3 : 0.6) : 1.4;
     var hBar = Math.max(3, H - 2 * tepi - f[0] - f[1] - hNo - 0.4);
     for (var n = 0; n < (satu ? 1 : A.kolom); n++) {
       var x0 = Math.round(n * (W + A.jarak) * P), cx = x0 + W * P / 2, y = tepi;
