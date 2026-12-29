@@ -71,9 +71,11 @@
         { k: 'stok', nm: 'Stok bahan', ket: 'Sisa stok setiap bahan. Stok minus berarti ada catatan yang terlewat.', ik: 'stok', l: ['#pgsT1', 'Stok bahan@#tabs'], pendek: 'Stok' },
         { k: 'beli', nm: 'Barang datang & pembelian', ket: 'Pembelian bahan dan tombol tandai diterima saat barang datang, walau belum di-ACC atau belum ada bukti bayar. Periksa satuan dan koma sebelum simpan.', ik: 'purch', pendek: 'Barang datang', l: ['#pgsT1', '#tabBeli'] },
         { k: 'ajuan', nm: 'Pengajuan pembelian', ket: 'Ajukan pembelian bahan dan lihat statusnya sampai diterima.', ik: 'purch', l: ['#pgsT2'], pendek: 'Pengajuan' },
+        // 29 Des 2026: tambah bahan + aktif/nonaktif (bahan-baru.js) dan ubah resep dengan riwayat (resep-bb.js), sql/403.
+        { k: 'bahanbaru', nm: 'Bahan baku', ket: 'Tambah bahan baku baru, dan nonaktifkan bahan yang sudah tidak dipakai supaya tidak muncul di pilihan.', ik: 'atur', panel: 'bbbaru', pendek: 'Bahan baku' },
+        { k: 'resep', nm: 'Ubah resep', ket: 'Ubah resep bahan jadi, mixing warna, dan mixing pigment. Resep lama tersimpan di riwayat dan bisa dipakai lagi.', ik: 'nota', panel: 'bbresep', pendek: 'Resep' },
         { grup: 'LAINNYA' },
         { k: 'sesuai', nm: 'Penyesuaian', ket: 'Betulkan stok bahan dari hasil hitung fisik. Pilih alasannya dari daftar.', ik: 'atur', l: ['#pgsT1', 'Penyesuaian@#tabs'] },
-        { k: 'bahanbaru', nm: 'Bahan baru', ket: 'Tambah bahan mentah baru ke daftar bahan, misalnya bahan pengganti. Kode dibuat otomatis.', ik: 'atur', panel: 'bbbaru', pendek: 'Bahan baru' },
         { k: 'harga', nm: 'Harga beli bahan', ket: 'Harga beli bahan terakhir.', ik: 'harga', pendek: 'Harga beli', l: ['#pgsT1', '#tabHarga'] },
         { k: 'laporan', nm: 'Laporan', ket: 'Rekap pemakaian dan pembelian bahan.', ik: 'laporan', l: ['#pgsT1', 'Laporan@#tabs'] },
         { k: 'pantau', nm: 'Pantau produksi', ket: 'Pantau hasil produksi bahan jadi.', ik: 'dasbor', l: ['#pgsT1', '#tabPP'] },
@@ -272,7 +274,12 @@
     bahanbaku: {
       ptrData: function () { return window.Pengadaan.ptrData(sb, 'bahanbaku'); },
       pgsTerbuka: function () { return window.Pengadaan.pgsTerbuka(sb, 'bahanbaku'); },
-      bahanBakuData: function (a) { return window.BahanBaku.bahanBakuData(sb, a[0]); },
+      // Bahan nonaktif tidak ditawarkan di pilihan (29 Des 2026). Kalau daftarnya gagal dibaca, semua bahan tetap tampil.
+      bahanBakuData: async function (a) {
+        var h = await Promise.all([window.BahanBaku.bahanBakuData(sb, a[0]), sb.rpc('bbk_nonaktif').then(function (r) { return r.data || []; }, function () { return []; })]), r = h[0], off = h[1];
+        if (r && r.ok && off.length) { r.barang = r.barang.filter(function (x) { return off.indexOf(x.k) < 0; }); r.warna = r.warna.filter(function (w) { return !w.target || off.indexOf(w.target.k) < 0; }); }
+        return r;
+      },
       bahanBakuLaporan: function (a) { return window.BahanBaku.bahanBakuLaporan(sb, a[0]); },
       pantauProduksi: function (a) { return window.BahanBaku.pantauProduksi(sb, a[0], 'bahan'); },
       rencanaBahan: function (a) { return window.BahanBaku.rencanaBahan(sb, a[0]); },
@@ -1429,6 +1436,9 @@
     } else if (mm && mm.panel === 'bbbaru') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.BahanBaru) BahanBaru.gambar(el, M.sb, { nama: C.nama });
+    } else if (mm && mm.panel === 'bbresep') {
+      el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
+      if (window.ResepBB) ResepBB.gambar(el, M.sb, { nama: C.nama });
     } else if (mm && mm.panel === 'kemasorder') {
       el.hidden = false; C.panel = true; sec.classList.add('pk-mode'); $('muatan').hidden = true; document.documentElement.classList.remove('berbingkai');
       if (window.KemasOrder) KemasOrder.gambar(el, M.sb);
