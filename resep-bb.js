@@ -1,7 +1,8 @@
 /* =====================================================================
    UBAH RESEP (aplikasi Staf Bahan Baku) - 29 Des 2026, SQL 403
    Ubah takaran / bahan di resep bahan jadi, mixing warna, dan mixing pigment. Resep lama selalu disimpan di riwayat dan bisa dipakai lagi.
-   Data: rpc bbk_resep_data, bbk_resep_ubah. ResepBB.gambar(el, sb, { nama })
+   Perubahan dari staf menunggu ACC manajemen (sql/404): di sini dan di Master Data > Persetujuan > Perubahan resep.
+   Data: rpc bbk_resep_data, bbk_resep_ubah, bbk_resep_ajuan, bbk_resep_putus. ResepBB.gambar(el, sb, { nama }); Master Data: muatSetuju, menunggu, gambarSetuju
    ===================================================================== */
 (function () {
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -29,14 +30,45 @@
   function bersih() { return S.isi.map(function (x) { return { t: x.t, k: x.k, n: namaBahan(x), q: angka(x.q), s: x.s }; }); }
 
   async function muat() {
-    var r; try { r = await S.sb.rpc('bbk_resep_data'); } catch (e) { r = { error: { message: 'internet terputus' } }; }
+    var r, q; try { var h = await Promise.all([S.sb.rpc('bbk_resep_data'), S.sb.rpc('bbk_resep_ajuan')]); r = h[0]; q = h[1]; } catch (e) { r = { error: { message: 'internet terputus' } }; }
+    if (!r.error && q && (q.error || !q.data || !q.data.ok)) r = { error: { message: 'Daftar ajuan resep gagal dimuat.' } };
+    if (!r.error) S.aj = q.data;
     if (r.error || !r.data || !r.data.ok) { S.gagal = (r.data && r.data.pesan) || (r.error && r.error.message) || 'Gagal memuat.'; } else { S.gagal = ''; S.d = r.data; if (S.buka && !satu()) S.buka = null; }
     gambar();
   }
   function layarDaftar() {
-    return '<div class="kt"><h3>Pilih resep yang mau diubah</h3><div class="ak">' + Object.keys(NJ).map(function (k) { return '<button type="button" class="b2" data-jenis="' + k + '" aria-pressed="' + (S.jenis === k) + '">' + NJ[k] + '</button>'; }).join('') + '</div>' +
+    var T = S.aj.rows.filter(function (x) { return x.st === 'Menunggu'; }), P = S.aj.rows.filter(function (x) { return x.st === 'Ditolak'; }).slice(0, 5);
+    return (T.length ? '<div class="kt"><h3>Menunggu ACC manajemen Moscow Supplies</h3>' + T.map(function (x) { return kartuAjuan(x, S.aj.mgmt); }).join('') + '</div>' : '') + '<div class="kt"><h3>Pilih resep yang mau diubah</h3><div class="ak">' + Object.keys(NJ).map(function (k) { return '<button type="button" class="b2" data-jenis="' + k + '" aria-pressed="' + (S.jenis === k) + '">' + NJ[k] + '</button>'; }).join('') + '</div>' +
       '<input id="rsbCari" type="search" placeholder="Cari nama resep atau bahan" value="' + esc(S.cari) + '" style="width:100%;margin:10px 0 4px"><div id="rsbDaftar"></div></div>' +
-      '<div class="kt"><h3>Riwayat penggantian resep</h3>' + riwayat(S.d.riwayat.slice(0, 40), true) + '</div>';
+      '<div class="kt"><h3>Riwayat penggantian resep</h3>' + riwayat(S.d.riwayat.slice(0, 40), true) + '</div>' +
+      (P.length ? '<div class="kt"><h3>Ajuan yang ditolak</h3>' + P.map(function (x) { return '<details><summary><b>' + esc(x.n) + '</b> · ' + esc(x.pw) + '<div class="kc">Alasan ditolak: ' + esc(x.cat || '-') + '</div></summary>' + banding(x.lama, x.baru) + '</details>'; }).join('') + '</div>' : '');
+  }
+  function kartuAjuan(x, mgmt) {
+    return '<div style="border-top:1px solid #eef1f5;padding:10px 0"><b>' + esc(x.n) + '</b><div class="kc">' + esc(x.w) + ' · ' + esc(x.o) + ' · alasan: ' + esc(x.al || '-') + '</div>' + banding(x.lama, x.baru) +
+      (mgmt ? '<input data-cat="' + x.id + '" maxlength="200" placeholder="Catatan (wajib kalau ditolak)" style="width:100%;margin:8px 0"><div class="ak"><button type="button" class="bt" data-putus="setuju" data-id="' + x.id + '">Setujui</button><button type="button" class="b2 no" data-putus="tolak" data-id="' + x.id + '">Tolak</button></div>'
+        : '<button type="button" class="b2 no" data-putus="batal" data-id="' + x.id + '" style="margin-top:8px">Batalkan ajuan</button>') + '</div>';
+  }
+  // Dipakai di sini dan di Master Data. wadah = elemen yang memuat kolom catatan. Hasil: ['ok'|'bad', pesan] atau null bila dibatalkan.
+  var putusSibuk = false;
+  async function putuskan(sb, wadah, t, nama) {
+    if (putusSibuk) return null; var id = t.getAttribute('data-id'), ak = t.getAttribute('data-putus'), c = wadah.querySelector('[data-cat="' + id + '"]'), cat = c ? c.value.trim() : '';
+    if (ak === 'tolak' && cat.length < 3) return ['bad', 'Tulis alasan ditolak di kolom catatan.', true];
+    if (!confirm(ak === 'setuju' ? 'Setujui resep baru ini? Langsung berlaku untuk catatan berikutnya.' : ak === 'tolak' ? 'Tolak perubahan resep ini?' : 'Batalkan ajuan ini?')) return null;
+    putusSibuk = true; t.disabled = true; var r;
+    try { r = await sb.rpc('bbk_resep_putus', { p_id: Number(id), p_aksi: ak, p_catatan: cat, p_oleh: nama || '' }); } catch (e) { r = { error: { message: 'Internet terputus. Coba lagi, aman tidak tercatat dua kali.' } }; }
+    putusSibuk = false; t.disabled = false; var ok = !r.error && r.data && r.data.ok; if (ok && window.Lembar && window.Lembar.lupakan) window.Lembar.lupakan();
+    return [ok ? 'ok' : 'bad', r.error ? r.error.message : (r.data && r.data.pesan) || 'Gagal.'];
+  }
+  // Master Data > Persetujuan > Perubahan resep
+  var MD = { d: null, pesan: null };
+  async function muatSetuju(sb) { var r = await sb.rpc('bbk_resep_ajuan'); if (!r.error && r.data && r.data.ok) MD.d = r.data; }
+  function menunggu() { return MD.d ? MD.d.rows.filter(function (x) { return x.st === 'Menunggu'; }).length : 0; }
+  function gambarSetuju(el, sb, ubah) {
+    if (!el) return; css(); var L = MD.d ? MD.d.rows : [], T = L.filter(function (x) { return x.st === 'Menunggu'; }), R = L.filter(function (x) { return x.st !== 'Menunggu'; }).slice(0, 15);
+    el.innerHTML = '<div class="rsb">' + (MD.pesan ? '<div class="ms ' + MD.pesan[0] + '" role="status">' + esc(MD.pesan[1]) + '</div>' : '') + '<div class="kt">' + (!MD.d ? '<div class="kc">Memuat…</div>' : T.length ? '<h3>Perubahan resep menunggu ACC</h3>' + T.map(function (x) { return kartuAjuan(x, true); }).join('') : '<div class="kc">Tidak ada perubahan resep yang menunggu.</div>') + '</div>' +
+      (R.length ? '<div class="kt"><h3>Riwayat ajuan resep</h3>' + R.map(function (x) { return '<details><summary><b>' + esc(x.n) + '</b> · ' + esc(x.st) + '<div class="kc">' + esc(x.o) + ' · ' + esc(x.w) + (x.cat ? ' · ' + esc(x.cat) : '') + '</div></summary>' + banding(x.lama, x.baru) + '</details>'; }).join('') + '</div>' : '') + '</div>';
+    var w = el.firstChild; w.onclick = async function (e) { var t = e.target.closest('[data-putus]'); if (!t || t.disabled) return; var h = await putuskan(sb, w, t, ''); if (!h) return; MD.pesan = h; if (h[2]) { var m = w.querySelector('.ms') || w.insertBefore(document.createElement('div'), w.firstChild); m.className = 'ms bad'; m.textContent = h[1]; return; }
+      try { await muatSetuju(sb); } catch (x) { } gambarSetuju(el, sb, ubah); if (ubah) ubah(); };
   }
   function lukisDaftar() {
     var q = S.cari.trim().toLowerCase(), L = S.d.resep.filter(function (x) { return kelompok(x) === S.jenis && (!q || (x.n + ' ' + x.kel + ' ' + x.isi.map(function (y) { return y.n; }).join(' ')).toLowerCase().indexOf(q) > -1); });
@@ -68,10 +100,10 @@
     if (S.periksa) {
       var baru = bersih(), besar = baru.filter(function (x) { var a = r.isi.filter(function (y) { return y.t + y.k === x.t + x.k; })[0]; return a && gram(a) && (gram(x) / gram(a) >= 3 || gram(x) / gram(a) <= 1 / 3); });
       return '<div class="kt"><h3>Periksa perubahan ' + esc(r.n) + '</h3>' + (besar.length ? '<div class="ms wr" style="margin-top:8px">Berubah 3 kali lipat atau lebih: ' + besar.map(function (x) { return esc(x.n); }).join(', ') + '. Pastikan angka dan satuannya benar.</div>' : '') + banding(r.isi, baru) +
-        '<div class="kc" style="margin-top:10px">Alasan: ' + esc(S.al) + ' · oleh ' + esc(S.nama) + '</div><div class="ak" style="margin-top:12px"><button type="button" class="bt" data-simpan' + (S.sibuk ? ' disabled' : '') + '>' + (S.sibuk ? 'Menyimpan…' : 'Simpan resep baru') + '</button><button type="button" class="b2" data-balik' + (S.sibuk ? ' disabled' : '') + '>Kembali mengubah</button></div>' +
-        '<div class="kc" style="margin-top:8px">Berlaku untuk catatan yang disimpan setelah ini. Catatan yang sudah ada tidak berubah.</div></div>';
+        '<div class="kc" style="margin-top:10px">Alasan: ' + esc(S.al) + ' · oleh ' + esc(S.nama) + '</div><div class="ak" style="margin-top:12px"><button type="button" class="bt" data-simpan' + (S.sibuk ? ' disabled' : '') + '>' + (S.sibuk ? 'Mengirim…' : (S.aj.mgmt ? 'Simpan resep baru' : 'Kirim untuk di-ACC')) + '</button><button type="button" class="b2" data-balik' + (S.sibuk ? ' disabled' : '') + '>Kembali mengubah</button></div>' +
+        '<div class="kc" style="margin-top:8px">' + (S.aj.mgmt ? 'Langsung berlaku' : 'Resep lama tetap dipakai sampai di-ACC manajemen Moscow Supplies. Setelah itu berlaku') + ' untuk catatan berikutnya. Catatan yang sudah ada tidak berubah.</div></div>';
     }
-    return '<div class="ak" style="margin-bottom:12px"><button type="button" class="b2" data-daftar>Kembali ke daftar</button></div><div class="kt"><h3>' + esc(r.n) + '</h3><div class="kc">' + NJ[kelompok(r)] + (r.j === 'warna' ? ' · ' + esc(r.kel) + ' · semua takaran dalam gram' : ' · takaran untuk 1 kali produksi') + '. Untuk desimal pakai koma, misalnya 2,5. Jangan pakai titik ribuan: tulis 1500, bukan 1.500.</div><div style="margin-top:8px">' +
+    return '<div class="ak" style="margin-bottom:12px"><button type="button" class="b2" data-daftar>Kembali ke daftar</button></div>' + (S.aj.rows.some(function (x) { return x.st === 'Menunggu' && x.j === r.j && x.kunci === r.id; }) ? '<div class="ms wr">Resep ini masih punya ajuan yang menunggu ACC. Yang tampil di bawah adalah resep yang berlaku sekarang.</div>' : '') + '<div class="kt"><h3>' + esc(r.n) + '</h3><div class="kc">' + NJ[kelompok(r)] + (r.j === 'warna' ? ' · ' + esc(r.kel) + ' · semua takaran dalam gram' : ' · takaran untuk 1 kali produksi') + '. Untuk desimal pakai koma, misalnya 2,5. Jangan pakai titik ribuan: tulis 1500, bukan 1.500.</div><div style="margin-top:8px">' +
       S.isi.map(function (x, i) { return '<div class="br"><select data-i="' + i + '" data-f="k" aria-label="Bahan ' + (i + 1) + '">' + pilihan(x, r) + '</select><input data-i="' + i + '" data-f="q" inputmode="decimal" maxlength="10" autocomplete="off" aria-label="Takaran ' + (i + 1) + '" value="' + esc(x.q) + '">' +
         (r.j === 'resep' ? '<select data-i="' + i + '" data-f="s" aria-label="Satuan ' + (i + 1) + '"><option' + (x.s === 'gram' ? ' selected' : '') + '>gram</option><option' + (x.s === 'kg' ? ' selected' : '') + '>kg</option></select>' : '<span class="kc">gram</span>') + '<button type="button" class="b2 no" data-hapus="' + i + '" aria-label="Hapus baris ' + (i + 1) + '">Hapus</button></div>'; }).join('') +
       '</div><div class="ak" style="margin-top:8px;justify-content:space-between"><button type="button" class="b2" data-tambah>+ Tambah bahan</button><span id="rsbTot"></span></div>' +
@@ -80,9 +112,10 @@
       '<div class="kt"><h3>Riwayat resep ' + esc(r.n) + '</h3>' + riwayat(h, false) + '</div>';
   }
   function total() { var t = document.getElementById('rsbTot'); if (t) t.innerHTML = 'Total <b>' + berat(jumlah(bersih())) + '</b> <span class="kc">(sekarang ' + berat(jumlah(satu().isi)) + ')</span>'; }
+  function css() { if (!document.getElementById('rsbCss')) { var c = document.createElement('style'); c.id = 'rsbCss'; c.textContent = CSS; document.head.appendChild(c); } }
   function gambar() {
     var el = S.el; if (!el || !el.isConnected) return;
-    if (!document.getElementById('rsbCss')) { var c = document.createElement('style'); c.id = 'rsbCss'; c.textContent = CSS; document.head.appendChild(c); }
+    css();
     var ps = S.pesan ? '<div class="ms ' + S.pesan[0] + '" role="status">' + esc(S.pesan[1]) + '</div>' : '';
     el.innerHTML = '<div class="rsb">' + (S.gagal ? '<div class="ms bad">' + esc(S.gagal) + '</div><button type="button" class="b2" data-muat>Coba lagi</button>' : !S.d ? '<div class="kc">Memuat resep…</div>' : ps + (S.buka ? layarUbah() : layarDaftar())) + '</div>';
     var w = el.firstChild; w.onclick = klik; w.oninput = w.onchange = isi;
@@ -111,6 +144,7 @@
   }
   function klik(e) {
     var t = e.target.closest('button'); if (!t || t.disabled) return; var a = function (n) { return t.getAttribute(n); };
+    if (a('data-putus')) { putuskan(S.sb, S.el, t, S.nama).then(function (h) { if (!h) return; S.pesan = h; if (h[2]) { var m = S.el.querySelector('.ms') || S.el.firstChild.insertBefore(document.createElement('div'), S.el.firstChild.firstChild); m.className = 'ms bad'; m.textContent = h[1]; return atas(); } muat().then(atas); }); return; }
     if (a('data-muat') !== null) { S.gagal = ''; S.d = null; gambar(); return muat(); }
     if (a('data-jenis')) { S.jenis = a('data-jenis'); S.pesan = null; return gambar(); }
     if (a('data-buka')) { var id = a('data-buka'); buka(S.d.resep.filter(function (x) { return x.j + x.id === id; })[0]); gambar(); return atas(); }
@@ -124,5 +158,5 @@
     if (a('data-ulang') !== null) { S.isi = salin(satu().isi); S.pesan = null; return gambar(); }
     if (a('data-periksa') !== null) return periksa(); if (a('data-balik') !== null) { S.periksa = false; return gambar(); } if (a('data-simpan') !== null) return simpan();
   }
-  window.ResepBB = { gambar: function (el, sb, o) { S.el = el; S.sb = sb; S.d = null; S.gagal = ''; S.buka = null; S.periksa = false; S.pesan = null; S.sibuk = false; S.nama = (o && o.nama) || ''; try { S.nama = S.nama || localStorage.getItem('bbnNama') || ''; } catch (e) { } gambar(); muat(); }, _angka: angka };
+  window.ResepBB = { muatSetuju: muatSetuju, menunggu: menunggu, gambarSetuju: gambarSetuju, gambar: function (el, sb, o) { S.el = el; S.sb = sb; S.d = null; S.gagal = ''; S.buka = null; S.periksa = false; S.pesan = null; S.sibuk = false; S.nama = (o && o.nama) || ''; try { S.nama = S.nama || localStorage.getItem('bbnNama') || ''; } catch (e) { } gambar(); muat(); }, _angka: angka };
 })();

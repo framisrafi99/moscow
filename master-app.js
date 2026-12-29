@@ -10,7 +10,7 @@
     'md:gudang': 'gudang', 'md:beli:lalu': 'beliLalu', 'md:pengadaan': 'pengadaan', 'md:tanpa': 'tanpa',
     'md:prod': 'prod', 'md:botol': 'botol', 'md:bbk': 'bbk', 'md:rpd': 'rpd', 'md:rbb': 'rbb', 'md:pp:prod': 'ppProd', 'md:pp:bahan': 'ppBahan',
     'md:barang': 'barang', 'md:akses': 'akses', 'md:acc': 'acc', 'md:acc:lalu': 'accLalu', 'md:hrgnaik': 'hrgnaik', 'md:hbb': 'hbb', 'md:tpb': 'tpb' };
-  function jumlahTunggu() { return (D.setuju && D.setuju.menunggu || 0) + (D.request && D.request.n || 0) + (window.KoreksiJual ? window.KoreksiJual.menunggu() : 0) + (KS && KS.ok ? KS.menunggu || 0 : 0); }
+  function jumlahTunggu() { return (D.setuju && D.setuju.menunggu || 0) + (D.request && D.request.n || 0) + (window.KoreksiJual ? window.KoreksiJual.menunggu() : 0) + (KS && KS.ok ? KS.menunggu || 0 : 0) + (window.ResepBB ? window.ResepBB.menunggu() : 0); }
   // 5 Des 2026: ajuan penyesuaian saldo Kas tunai Toko Offline (ACC General Manager).
   var KS = null;
   // 22 Des 2026: isi tiap menu penjualan (kunci menu -> bagian yang tampil sebagai tombol di atas).
@@ -94,6 +94,7 @@
         setelah: function (k) { sb.from('md_aksi').insert({ fungsi: 'segarkan', param: {}, ringkas: 'Hitung ulang sesudah koreksi penjualan ' + k.no }).then(function () { }, function () { }); } });
       try { await window.KoreksiJual.muatSetuju(); } catch (e) { }
     }
+    if (window.ResepBB) { try { await window.ResepBB.muatSetuju(sb); } catch (e) { } }   // 29 Des 2026: ACC perubahan resep (resep-bb.js)
     await muatKs();
     M.badge('setuju', jumlahTunggu());
     gambarBeranda(BR.janji ? false : undefined);
@@ -2924,14 +2925,16 @@
     var el = $('bSetuju');
     var nR = D.request ? D.request.n || 0 : 0, nP = D.pantau ? (D.pantau.aktif || []).length : 0, nS = D.setuju ? D.setuju.menunggu || 0 : 0;
     var nK = window.KoreksiJual ? window.KoreksiJual.menunggu() : 0, nKs = KS && KS.ok ? KS.menunggu || 0 : 0;
-    M.badge('setuju', nR + nS + nK + nKs);
+    var nRs = window.ResepBB ? window.ResepBB.menunggu() : 0;
+    M.badge('setuju', nR + nS + nK + nKs + nRs);
     var antre = D.aksi.filter(function (a) { return a.status === 'menunggu'; });
     var h = '<div id="msgUtama"></div>';
     if (antre.length) h += '<div class="msg tunggu">' + antre.length + ' keputusan sedang diterapkan ke Google Sheets (paling lambat 10 menit): ' + antre.slice(0, 3).map(function (a) { return esc(a.ringkas); }).join(' · ') + '</div>';
     h += '<div class="chip" role="group" aria-label="Bagian persetujuan">' +
-      [['request', 'Request barang', nR + ' menunggu'], ['pantau', 'Pantau pengiriman', nP + ' berjalan'], ['sesuai', 'Penyesuaian stok', nS + ' menunggu'], ['koreksi', 'Koreksi penjualan', nK + ' menunggu'], ['kas', 'Penyesuaian kas', nKs + ' menunggu'], ['otomatis', 'Disetujui otomatis', (OTO ? OTO.length : '…') + ' (30 hari)']].map(function (b) {
+      [['request', 'Request barang', nR + ' menunggu'], ['pantau', 'Pantau pengiriman', nP + ' berjalan'], ['sesuai', 'Penyesuaian stok', nS + ' menunggu'], ['koreksi', 'Koreksi penjualan', nK + ' menunggu'], ['kas', 'Penyesuaian kas', nKs + ' menunggu'], ['resep', 'Perubahan resep', nRs + ' menunggu'], ['otomatis', 'Disetujui otomatis', (OTO ? OTO.length : '…') + ' (30 hari)']].map(function (b) {
         return '<button type="button" data-bg="' + b[0] + '" aria-pressed="' + (BAGIAN === b[0]) + '"><span>' + b[1] + '</span><b>' + b[2] + '</b></button>';
       }).join('') + '</div>';
+    h += '<div id="bgResep"' + (BAGIAN === 'resep' ? '' : ' hidden') + '></div>';
     h += '<div id="bgRequest"' + (BAGIAN === 'request' ? '' : ' hidden') + '></div><div id="bgPantau"' + (BAGIAN === 'pantau' ? '' : ' hidden') + '></div><div id="bgSesuai"' + (BAGIAN === 'sesuai' ? '' : ' hidden') + '></div><div id="bgKoreksi"' + (BAGIAN === 'koreksi' ? '' : ' hidden') + '></div><div id="bgOtomatis"' + (BAGIAN === 'otomatis' ? '' : ' hidden') + '></div><div id="bgKas"' + (BAGIAN === 'kas' ? '' : ' hidden') + '></div>';
     var log = D.aksi.filter(function (a) { return a.fungsi !== 'segarkan'; });
     if (log.length) {
@@ -2944,6 +2947,7 @@
     el.querySelectorAll('[data-bg]').forEach(function (b) { b.onclick = function () { BAGIAN = b.getAttribute('data-bg'); gambarSetuju(); }; });
     gambarRequest(); gambarPantau(); gambarSesuai(); gambarOtomatis(); gambarKas();
     if (window.KoreksiJual) window.KoreksiJual.gambarSetuju($('bgKoreksi'));
+    if (window.ResepBB) window.ResepBB.gambarSetuju($('bgResep'), sb, function () { gambarSetuju(); });
   }
 
   var KS_SIBUK = false;
