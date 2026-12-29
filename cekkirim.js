@@ -50,7 +50,7 @@
   function kotakHasil() {
     var h = A.hasil; if (!h) return '';
     if (h.galat) return '<div class="ck-h ck-batal"><h4>Gagal mencatat</h4><p>' + esc(h.galat) + '</p></div>';
-    if (h.hasil === 'tunda' || h.hasil === 'salah') return '<div class="ck-h ck-tunda"><h4>' + (h.hasil === 'salah' ? 'Kode tidak dikenali' : 'Belum dikenali, sedang dicari ke marketplace') + '</h4><p>' + esc(h.kode) + ' · ' + esc(h.pesan || '') + '</p></div>';
+    if (h.hasil === 'tunda' || h.hasil === 'salah') return '<div class="ck-h ck-tunda"' + (h.lama ? ' style="border-color:#d43b3b;background:#fde8e8"' : '') + '><h4>' + (h.lama ? 'RESI LAMA, cetak ulang dulu' : h.hasil === 'salah' ? 'Kode tidak dikenali' : 'Belum dikenali, sedang dicari ke marketplace') + '</h4><p>' + esc(h.kode) + ' · ' + esc(h.pesan || '') + '</p></div>';
     return (h.pesanan || []).map(function (p) {
       var kls = p.hasil === 'ok' ? (p.isi ? 'ck-ok' : 'ck-sudah') : p.hasil === 'sudah' ? 'ck-sudah' : 'ck-batal';
       var jdl = p.hasil === 'ok' ? (p.isi ? 'Paket keluar tercatat' : 'Tercatat keluar, tapi isinya belum dicek di Kemas paket') : p.hasil === 'sudah' ? 'Sudah discan keluar (' + tglJam(p.waktu) + (p.oleh ? ', ' + esc(p.oleh) : '') + ')' : 'PESANAN DIBATALKAN, jangan dikirim';
