@@ -10,16 +10,16 @@
   function ambil(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
 
   var A = { el: null, sb: null, data: null, cari: '', kat: '', pilih: {}, lebar: Number(ambil('lbLebar', 20)) || 20, tinggi: Number(ambil('lbTinggi', 10)) || 10,
-    kolom: Number(ambil('lbKolom', 4)) || 4, jarak: Number(ambil('lbJarak3', 2.25)), tepi: Number(ambil('lbTepi3', 1.5)),
-    gx: Number(ambil('lbGeserX4', 1.8)), gy: Number(ambil('lbGeserY4', 0.15)) };   // geser cetakan (mm): diukur dari hasil cetak 22 Des di XP-420B dengan stock 86 x 10 mm (sisa kertas kiri & kanan 2 mm)
-  if (!isFinite(A.gx)) A.gx = 1.8; if (!isFinite(A.gy)) A.gy = 0.15;   // 29 Des 2026: diukur dari 3 hasil cetak di komputer packing (XP-420B, kertas '86x94' yang lebar aslinya sekitar 90 mm, stiker 4 kolom berjarak 2,25 mm)
+    kolom: Number(ambil('lbKolom', 4)) || 4, jarak: Number(ambil('lbJarak4', 2)), tepi: Number(ambil('lbTepi3', 1.5)),
+    gx: Number(ambil('lbGeserX5', 2.1)), gy: Number(ambil('lbGeserY4', 0.15)) };   // geser cetakan (mm): diukur dari hasil cetak 22 Des di XP-420B dengan stock 86 x 10 mm (sisa kertas kiri & kanan 2 mm)
+  if (!isFinite(A.gx)) A.gx = 2.1; if (!isFinite(A.gy)) A.gy = 0.15;   // 29 Des 2026: diukur dari 4 hasil cetak di komputer packing (XP-420B, kertas '86x94' yang lebar aslinya sekitar 90 mm, stiker 4 kolom berjarak 2 mm)
   // 28 Des 2026: panel Atur posisi. Geseran tambahan untuk tulisan (tx, ty) dan barcode (bx, by) sendiri-sendiri, di atas geseran semua (gx, gy).
-  var POS = { semua: ['gx', 'gy'], tulisan: ['tx', 'ty'], barcode: ['bx', 'by'] }, KUNCI = { gx: 'lbGeserX4', gy: 'lbGeserY4', tx: 'lbTulisX', ty: 'lbTulisY', bx: 'lbBarX', by: 'lbBarY' }, AWAL = { gx: 1.8, gy: 0.15, tx: 0, ty: 0, bx: 0, by: 0 };
+  var POS = { semua: ['gx', 'gy'], tulisan: ['tx', 'ty'], barcode: ['bx', 'by'] }, KUNCI = { gx: 'lbGeserX5', gy: 'lbGeserY4', tx: 'lbTulisX', ty: 'lbTulisY', bx: 'lbBarX', by: 'lbBarY' }, AWAL = { gx: 2.1, gy: 0.15, tx: 0, ty: 0, bx: 0, by: 0 };
   ['tx', 'ty', 'bx', 'by'].forEach(function (k) { var v = Number(ambil(KUNCI[k], 0)); A[k] = isFinite(v) ? v : 0; });
   A.jml = Math.max(1, Math.min(500, Math.floor(Number(ambil('lbJml', 1))) || 1));
   A.fotoSatu = ambil('lbFotoSatu', '1') === '1'; A.bagian = 'semua'; A.langkah = Number(ambil('lbLangkah', 0.5)) || 0.5;
   A.jb = Number(ambil('lbJarakBaris', 2)); if (!isFinite(A.jb)) A.jb = 2;
-  if (!isFinite(A.jarak)) A.jarak = 2.25; if (!isFinite(A.tepi)) A.tepi = 1.5;
+  if (!isFinite(A.jarak)) A.jarak = 2; if (!isFinite(A.tepi)) A.tepi = 1.5;
 
   async function muat() {
     var r = await A.sb.rpc('barang_barcode_daftar');
@@ -96,9 +96,9 @@
     document.getElementById('lbCari').oninput = function () { A.cari = this.value; ulang(); };
     document.getElementById('lbKat').onchange = function () { A.kat = this.value; ulang(); };
     var atur = function (id, kunci, min, max, awal, bulat) {
-      document.getElementById(id).onchange = function () { var v = Number(this.value); if (!isFinite(v) || this.value === '') v = awal; v = Math.max(min, Math.min(max, bulat ? Math.round(v) : v)); A[kunci] = v; this.value = v; simpan(id === 'lbTepi' ? 'lbTepi3' : id === 'lbJarak' ? 'lbJarak3' : id, v); ukuranKertas(); contoh(); };
+      document.getElementById(id).onchange = function () { var v = Number(this.value); if (!isFinite(v) || this.value === '') v = awal; v = Math.max(min, Math.min(max, bulat ? Math.round(v) : v)); A[kunci] = v; this.value = v; simpan(id === 'lbTepi' ? 'lbTepi3' : id === 'lbJarak' ? 'lbJarak4' : id, v); ukuranKertas(); contoh(); };
     };
-    atur('lbLebar', 'lebar', 15, 110, 20); atur('lbTinggi', 'tinggi', 8, 110, 10); atur('lbKolom', 'kolom', 1, 6, 4, true); atur('lbJarak', 'jarak', 0, 10, 2.25); atur('lbTepi', 'tepi', 0, 10, 1.5); atur('lbJarakBaris', 'jb', 0, 10, 2);
+    atur('lbLebar', 'lebar', 15, 110, 20); atur('lbTinggi', 'tinggi', 8, 110, 10); atur('lbKolom', 'kolom', 1, 6, 4, true); atur('lbJarak', 'jarak', 0, 10, 2); atur('lbTepi', 'tepi', 0, 10, 1.5); atur('lbJarakBaris', 'jb', 0, 10, 2);
     ukuranKertas(); pasangPosisi();
     document.getElementById('lbSatu').onclick = function () { tampil().forEach(function (x) { A.pilih[x.bc] = A.jml; }); ulang(); };
     document.getElementById('lbJml').oninput = function () { A.jml = Math.max(1, Math.min(500, Math.floor(Number(this.value)) || 1)); simpan('lbJml', A.jml); ringkas(); };
@@ -174,7 +174,8 @@
   // Ukuran kertas = satu baris label: tepi + (lebar x jumlah per baris) + jarak di antaranya; tinggi = tinggi satu label.
   function lebarKertas() { return Math.round((A.tepi * 2 + A.kolom * A.lebar + (A.kolom - 1) * A.jarak) * 10) / 10; }
   // Tulisan disisakan 1,1 mm di kiri dan kanan supaya tetap utuh kalau kertasnya bergeser sedikit.
-  function lebarTulisan() { var t = A.tinggi < 20 ? 1.1 : 2, tengah = A.tepi + (A.kolom - 1) * (A.lebar + A.jarak) + A.lebar / 2; return Math.min(A.lebar - 2 * t, 2 * (lebarKertas() - tengah - Math.max(0, A.gx + A.tx) - 0.2)); }
+  // Printer berhenti mencetak sekitar 1 mm sebelum tepi kanan kertas (terukur 29 Des 2026: huruf terakhir kolom 4 terpotong di 88 mm).
+  function lebarTulisan() { var t = A.tinggi < 20 ? 1.1 : 2, tengah = A.tepi + (A.kolom - 1) * (A.lebar + A.jarak) + A.lebar / 2; return Math.min(A.lebar - 2 * t, 2 * (lebarKertas() - tengah - Math.max(0, A.gx + A.tx) - (A.tinggi < 20 ? 1 : 0.2))); }
   // 29 Des 2026: Chrome membalik kertas yang lebih lebar daripada tingginya (86 x 10 mm), lalu printer memutar cetakannya 90 derajat.
   // Karena itu satu halaman = beberapa baris label sekaligus (86 x 94 mm = 8 baris), paling sedikit sampai tingginya melebihi lebarnya. Printer mencari jarak antar stiker lagi di akhir tiap halaman.
   function barisHal() { var n = 1; while (n < 40 && n * A.tinggi + (n - 1) * A.jb < lebarKertas() + 3) n++; return n; }
