@@ -278,7 +278,7 @@
           '<td>' + (s.id ? '<input type="checkbox" data-oto="' + s.id + '"' + (s.lembur_oto ? ' checked' : '') + (A.sibuk ? ' disabled' : '') + ' style="width:22px;height:22px" aria-label="Lembur otomatis ' + esc(n) + '">' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="tbl pri" id="stSimpan"' + (A.sibuk ? ' disabled' : '') + '>Simpan daftar staf</button>' +
-      '<span class="sb" style="margin:0">Centang "Absen" untuk staf yang wajib absen. Telat dihitung lewat 15 menit dari jam masuk, lembur dihitung sesudah 8 jam kerja (jam masuk + 8 jam) dan perlu ACC. Centang "Lembur otomatis" = lembur dihitung sejak jam pulang tanpa ACC, paling lama 2 jam, berlaku mulai hari dicentang dan langsung tersimpan. Di luar hari kerja staf (mis. Sabtu WFH) tidak perlu absen dan tidak dihitung alpa.</span></div>';
+      '<span class="sb" style="margin:0">Centang "Absen" untuk staf yang wajib absen. Telat dihitung lewat 15 menit dari jam masuk, lembur dihitung sesudah 8 jam kerja (jam masuk + 8 jam) dan perlu ACC. Centang "Lembur otomatis" = lembur dihitung sejak jam pulang tanpa ACC, paling lama 2 jam. Pulang sampai 15 menit lewat dianggap pulang biasa (mulai 30 Des 2026). Berlaku mulai hari dicentang dan langsung tersimpan. Di luar hari kerja staf (mis. Sabtu WFH) tidak perlu absen dan tidak dihitung alpa.</span></div>';
     h += '</div>';
     A._nama = nama;
     return h;

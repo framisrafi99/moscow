@@ -227,7 +227,8 @@
   // SQL 400: absen pulang lewat jam lembur (staf lembur otomatis) wajib memilih lembur / lupa absen pulang.
   function menitLembur() {
     var d = D.saya; if (!d || !d.lembur_oto || !d.masuk || d.pulang || d.libur || d.wfh) return 0;
-    var p = bagian(waktuServer()); return Math.max(0, (+p.hour) * 60 + (+p.minute) - (menit(d.lembur_dari || d.jam_pulang) || 1020));
+    var p = bagian(waktuServer()); var n = (+p.hour) * 60 + (+p.minute) - (menit(d.lembur_dari || d.jam_pulang) || 1020);
+    return n > (d.lembur_toleransi || 0) ? n : 0;   // SQL 407: sampai 15 menit lewat = pulang biasa
   }
   function pilihPulang() {
     var t = $('abTombol'), el = document.createElement('div'), n = menitLembur(), d = D.saya; if (!t) return;
@@ -259,6 +260,7 @@
     var lb = $('abLembur'), d = D.saya; if (!lb || !d) return;
     var n = (+p.hour) * 60 + (+p.minute) - (menit(d.lembur_dari || d.jam_pulang) || 1020);
     if ($('abPilihMnt')) $('abPilihMnt').textContent = lama(Math.max(n, 0));
+    if (n <= (d.lembur_toleransi || 0)) n = 0;
     lb.hidden = n <= 0; if (n > 0) lb.innerHTML = '<b>Sedang lembur: ' + lama(n) + '</b> sejak jam ' + esc(d.lembur_dari || d.jam_pulang) + '. Jangan lupa absen pulang kalau sudah selesai.'; }
   setInterval(detak, 5000);
 
@@ -461,7 +463,7 @@
     $('lbKirim').disabled = false;
     $('lbKartu').querySelectorAll('.f2, .lb, #lbKirim').forEach(function (x) { x.style.display = d.lembur_oto ? 'none' : ''; });
     $('lbJudul').textContent = d.lembur_oto ? 'Lembur' : 'Ajukan lembur';
-    if (d.lembur_oto) $('lbCatat').textContent = 'Lemburmu dihitung otomatis: dari jam ' + (d.lembur_dari || d.jam_pulang) + ' sampai kamu absen pulang. Tidak perlu diajukan. Saat absen pulang, pilih "Lembur" atau "Lupa absen pulang". Paling lama ' + lama(d.lembur_maks || 120) + ' per hari.';
+    if (d.lembur_oto) $('lbCatat').textContent = 'Lemburmu dihitung otomatis: dari jam ' + (d.lembur_dari || d.jam_pulang) + ' sampai kamu absen pulang. Tidak perlu diajukan. ' + (d.lembur_toleransi ? 'Absen pulang sampai ' + d.lembur_toleransi + ' menit lewat dianggap pulang biasa, tidak ada lembur. Lebih dari itu, pilih' : 'Saat absen pulang, pilih') + ' "Lembur" atau "Lupa absen pulang". Paling lama ' + lama(d.lembur_maks || 120) + ' per hari.';
     if (!$('lbTgl').value) $('lbTgl').value = d.tanggal;
     var L = d.lembur || [];
     el.innerHTML = L.length ? L.map(function (i) {
