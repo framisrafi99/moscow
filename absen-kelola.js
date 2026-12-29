@@ -267,8 +267,8 @@
         return '<tr><td><b>' + esc(n) + '</b>' + (A.payroll && A.payroll.indexOf(n) < 0 ? '<small style="color:var(--merah)">Tidak ada di Payroll bulan ini</small>' : '') + '</td>' +
           '<td><input type="email" data-email="' + i + '" value="' + esc(s.email || '') + '" placeholder="nama@gmail.com" autocomplete="off"></td>' +
           '<td><select data-lok="' + i + '"><option value="">— pilih —</option>' + lok.map(function (l) { return '<option value="' + l.id + '"' + (s.lokasi_id === l.id ? ' selected' : '') + '>' + esc(l.nama) + '</option>'; }).join('') + '</select></td>' +
-          '<td><input type="time" data-jm="' + i + '" value="' + esc(s.jam_masuk || '10:00') + '" aria-label="Jam masuk ' + esc(n) + '"></td>' +
-          '<td><input type="time" data-jp="' + i + '" value="' + esc(s.jam_pulang || '17:00') + '" aria-label="Jam pulang ' + esc(n) + '"></td>' +
+          '<td><input type="time" data-jm="' + i + '" value="' + esc(s.atur_masuk || s.jam_masuk || '10:00') + '" aria-label="Jam masuk ' + esc(n) + '"></td>' +
+          '<td><input type="time" data-jp="' + i + '" value="' + esc(s.atur_pulang || s.jam_pulang || '17:00') + '" aria-label="Jam pulang ' + esc(n) + '">' + (s.jadwal ? '<small>' + (String(s.jadwal.mulai) > String(d.hari_ini) ? 'Mulai ' + esc(String(s.jadwal.mulai).split('-').reverse().join('/')) + ': ' + esc(s.jadwal.masuk) + '–' + esc(s.jadwal.pulang) + (s.jadwal.sabtu ? ', ' : '') : '') + (s.jadwal.sabtu ? 'Sabtu pulang ' + esc(s.jadwal.sabtu) : '') + '</small>' : '') + '</td>' +
           '<td><select data-hk="' + i + '" aria-label="Hari kerja ' + esc(n) + '">' + (function () {
             var v = (Array.isArray(s.hari_kerja) ? s.hari_kerja : [1, 2, 3, 4, 5, 6]).join(','), op = [['1,2,3,4,5,6', 'Senin–Sabtu'], ['1,2,3,4,5', 'Senin–Jumat (Sabtu WFH / libur)']];
             if (!op.some(function (o) { return o[0] === v; })) op.push([v, v.split(',').map(function (x) { return HARI[+x].slice(0, 3); }).join(', ')]);

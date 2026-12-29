@@ -128,7 +128,7 @@
       var d = await S.sb.rpc('absen_kelola_data', { p_tanggal: hariIni() });
       var s = d.data && d.data.ok ? (d.data.staf || []).filter(function (x) { return x.nama === nama; })[0] : null;
       if (!s || !s.aktif) return '';
-      var r = await S.sb.rpc('absen_staf_simpan', { p_items: [{ nama: s.nama, email: s.email || '', lokasi_id: s.lokasi_id || '', aktif: false, jam_masuk: s.jam_masuk || '', jam_pulang: s.jam_pulang || '' }] });
+      var r = await S.sb.rpc('absen_staf_simpan', { p_items: [{ nama: s.nama, email: s.email || '', lokasi_id: s.lokasi_id || '', aktif: false, jam_masuk: '', jam_pulang: '' }] });
       return r.error || !r.data || !r.data.ok ? ' Nonaktifkan juga di Absensi staf.' : ' Absensinya juga sudah dinonaktifkan.';
     } catch (e) { return ' Nonaktifkan juga di Absensi staf.'; }
   }
