@@ -16,6 +16,7 @@
   // 28 Des 2026: panel Atur posisi. Geseran tambahan untuk tulisan (tx, ty) dan barcode (bx, by) sendiri-sendiri, di atas geseran semua (gx, gy).
   var POS = { semua: ['gx', 'gy'], tulisan: ['tx', 'ty'], barcode: ['bx', 'by'] }, KUNCI = { gx: 'lbGeserX2', gy: 'lbGeserY2', tx: 'lbTulisX', ty: 'lbTulisY', bx: 'lbBarX', by: 'lbBarY' }, AWAL = { gx: -0.5, gy: 0, tx: 0, ty: 0, bx: 0, by: 0 };
   ['tx', 'ty', 'bx', 'by'].forEach(function (k) { var v = Number(ambil(KUNCI[k], 0)); A[k] = isFinite(v) ? v : 0; });
+  A.jml = Math.max(1, Math.min(500, Math.floor(Number(ambil('lbJml', 1))) || 1));
   A.fotoSatu = ambil('lbFotoSatu', '1') === '1'; A.bagian = 'semua'; A.langkah = Number(ambil('lbLangkah', 0.5)) || 0.5;
   if (!isFinite(A.jarak)) A.jarak = 2; if (!isFinite(A.tepi)) A.tepi = 0;
 
@@ -54,6 +55,8 @@
     if (A.contohBc !== barangContoh()) { A.contohBc = barangContoh(); contoh(); }
     var n = jumlahLabel(), b = document.getElementById('lbCetak');
     if (b) { b.disabled = !n; b.textContent = n ? 'Cetak ' + n + ' label' : 'Cetak label'; }
+    var f = document.getElementById('lbBerkas'); if (f && !A.buat) { f.disabled = !n; f.textContent = n ? 'Simpan ' + n + ' label jadi 1 file' : 'Simpan 1 file'; }
+    var t = document.getElementById('lbSatu'); if (t) t.textContent = 'Isi ' + A.jml + ' untuk ' + tampil().length + ' barang yang tampil';
   }
 
   function gambar() {
@@ -65,7 +68,7 @@
       document.head.appendChild(st); }
     var kat = []; A.data.forEach(function (x) { if (x.kat && kat.indexOf(x.kat) === -1) kat.push(x.kat); });
     var h = '<div id="lbPesan"></div><div class="cd"><div class="kpl"><h3>Label barcode</h3><span class="sb">' + A.data.length + ' label (per barang dan warna)</span></div>' +
-      '<p class="sb" style="margin:0 0 10px">Tiap barang dan warna punya nomor barcode sendiri yang tidak berubah. Isi jumlah label yang mau dicetak, lalu tekan Cetak. ' +
+      '<p class="sb" style="margin:0 0 10px">Tiap barang dan warna punya nomor barcode sendiri yang tidak berubah. Isi jumlah label yang mau dicetak, lalu tekan Cetak. Untuk disimpan dan dicetak nanti, tekan Simpan 1 file. ' +
       'Kalau cetakan kurang pas, buka "Atur posisi cetakan". Di jendela cetak: Layout "Portrait", Paper size = ukuran label yang dibuat di driver printer (sama dengan "Ukuran kertas" di bawah), Margins "None", Scale 100, Headers and footers tidak dicentang.</p>' +
       '<div class="lb-atur"><label>Lebar label (mm)<input class="isian" type="number" id="lbLebar" min="15" max="110" step="0.5" value="' + A.lebar + '" style="width:90px"></label>' +
       '<label>Tinggi label (mm)<input class="isian" type="number" id="lbTinggi" min="8" max="110" step="0.5" value="' + A.tinggi + '" style="width:90px"></label>' +
@@ -75,8 +78,9 @@
       '<label>Kategori<select class="isian" id="lbKat"><option value="">Semua</option>' + kat.map(function (k) { return '<option' + (k === A.kat ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select></label>' +
       '<label>Cari<input class="isian" type="search" id="lbCari" placeholder="Kode, nama, warna" value="' + esc(A.cari) + '"></label></div>' +
       '<p class="sb" id="lbKertas" style="margin:8px 0 0"></p>' + panelPosisi() +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button type="button" class="tbl pri" id="lbCetak" disabled>Cetak label</button>' +
-      '<button type="button" class="tbl" id="lbSatu">Isi 1 untuk semua yang tampil</button><button type="button" class="tbl" id="lbKosong">Kosongkan</button></div>' +
+      '<div class="lb-atur" style="margin:12px 0"><label>Jumlah tiap barang<input class="isian" type="number" id="lbJml" min="1" max="500" step="1" inputmode="numeric" value="' + A.jml + '" style="width:110px;min-width:0"></label>' +
+      '<button type="button" class="tbl" id="lbSatu"></button><button type="button" class="tbl" id="lbKosong">Kosongkan</button></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><button type="button" class="tbl pri" id="lbCetak" disabled>Cetak label</button><button type="button" class="tbl" id="lbBerkas" disabled>Simpan 1 file</button></div><div id="lbHasil"></div>' +
       '<details class="lb-pos" id="lbOl"' + (A.bukaOl ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Cetak lewat OpenLabel+</summary>' +
       '<p class="sb" style="margin:8px 0 10px">Tekan <b>Foto</b> di baris barang pada tabel bawah. Foto labelnya terunduh, lengkap dengan tulisan dan barcode. Buka foto itu di OpenLabel+ dan cetak. Berapa banyak yang dicetak diisi di OpenLabel+.</p>' +
       '<div class="lb-atur"><label>Isi satu foto<select class="isian" id="lbFotoIsi" style="max-width:100%"></select></label><button type="button" class="tbl" id="lbFotoBanyak" style="white-space:normal;max-width:100%">Unduh foto semua barang yang jumlahnya diisi</button></div>' +
@@ -92,7 +96,9 @@
     };
     atur('lbLebar', 'lebar', 15, 110, 20); atur('lbTinggi', 'tinggi', 8, 110, 10); atur('lbKolom', 'kolom', 1, 6, 4, true); atur('lbJarak', 'jarak', 0, 10, 2); atur('lbTepi', 'tepi', 0, 10, 0);
     ukuranKertas(); pasangPosisi();
-    document.getElementById('lbSatu').onclick = function () { tampil().forEach(function (x) { if (!A.pilih[x.bc]) A.pilih[x.bc] = 1; }); ulang(); };
+    document.getElementById('lbSatu').onclick = function () { tampil().forEach(function (x) { A.pilih[x.bc] = A.jml; }); ulang(); };
+    document.getElementById('lbJml').oninput = function () { A.jml = Math.max(1, Math.min(500, Math.floor(Number(this.value)) || 1)); simpan('lbJml', A.jml); ringkas(); };
+    document.getElementById('lbBerkas').onclick = simpanBerkas;
     document.getElementById('lbKosong').onclick = function () { A.pilih = {}; ulang(); };
     document.getElementById('lbCetak').onclick = cetak;
     document.getElementById('lbOl').ontoggle = function () { A.bukaOl = this.open; };
@@ -371,8 +377,10 @@
   // OpenLabel+ yang dipakai meminta gambar. Satu foto = satu barang. 32 titik gambar per mm = tepat 4 x titik printer (203 dpi, 8 titik per mm), supaya garis barcode tetap tajam.
   // Geseran "Atur posisi cetakan" sengaja tidak ikut; posisi diatur di OpenLabel+.
   function ukuranFoto() { return A.fotoSatu ? [A.lebar, A.tinggi] : [Math.round((A.kolom * A.lebar + (A.kolom - 1) * A.jarak) * 10) / 10, A.tinggi]; }
-  function kanvasLabel(bc) {
-    var P = 32, W = A.lebar, H = A.tinggi, x = A.data.filter(function (d) { return d.bc === bc; })[0], uk = ukuranFoto();
+  // o.berkas: satu label untuk file PDF; geseran "Atur posisi cetakan" ikut, karena filenya dicetak langsung ke printer label.
+  function kanvasLabel(bc, o1) {
+    var berkas = !!(o1 && o1.berkas), satu = berkas || A.fotoSatu, P = 32, W = A.lebar, H = A.tinggi, x = A.data.filter(function (d) { return d.bc === bc; })[0], uk = berkas ? [W, H] : ukuranFoto();
+    var gT = berkas ? [A.gx + A.tx, A.gy + A.ty] : [0, 0], gB = (berkas ? [A.gx + A.bx, A.gy + A.by] : [0, 0]).map(function (v) { return Math.round(v * 8) * 4; });   // barcode digeser per titik printer supaya garisnya tetap tajam
     if (!x) throw new Error('Barang tidak ditemukan.');
     if (!window.JsBarcode) throw new Error('Pembuat barcode belum termuat. Muat ulang halaman lalu coba lagi.');
     var c = document.createElement('canvas'); c.width = Math.round(uk[0] * P); c.height = Math.round(uk[1] * P);
@@ -382,12 +390,12 @@
     var kecil = H < 20, adaNo = H >= 12, lt = W - (kecil ? 1.6 : 4), d = duaBaris(x) || [x.k, String(x.w || '')], m = kecil ? 5.5 : W >= 40 ? 9 : 7.5;
     var f = [hurufMuat(d[0], lt, m), d[1] ? hurufMuat(d[1], lt, m + (kecil ? 1 : 2)) : 0].map(function (v) { return v * 0.3528; }), hNo = adaNo ? (kecil ? 2.2 : 2.8) : 0, tepi = kecil ? 0.6 : 1.4;
     var hBar = Math.max(3, H - 2 * tepi - f[0] - f[1] - hNo - 0.4);
-    for (var n = 0; n < (A.fotoSatu ? 1 : A.kolom); n++) {
+    for (var n = 0; n < (satu ? 1 : A.kolom); n++) {
       var x0 = Math.round(n * (W + A.jarak) * P), cx = x0 + W * P / 2, y = tepi;
-      [0, 1].forEach(function (i) { if (!d[i]) return; g.font = 'bold ' + f[i] * P + 'px Arial, Helvetica, sans-serif'; g.fillText(d[i], cx, (y + f[i] / 2) * P); y += f[i]; });
+      [0, 1].forEach(function (i) { if (!d[i]) return; g.font = 'bold ' + f[i] * P + 'px Arial, Helvetica, sans-serif'; g.fillText(d[i], cx + gT[0] * P, (y + f[i] / 2 + gT[1]) * P); y += f[i]; });
       y += 0.4; var kiri = Math.round((cx - garis.length * lg / 2) / 4) * 4;
-      for (var b = 0; b < garis.length; b++) if (garis[b] === '1') g.fillRect(kiri + b * lg, Math.round(y * P), lg, Math.round(hBar * P));
-      if (adaNo) { g.font = (hNo - 0.6) * P + 'px Arial, Helvetica, sans-serif'; g.fillText(bc, cx, (y + hBar + hNo / 2) * P); }
+      for (var b = 0; b < garis.length; b++) if (garis[b] === '1') g.fillRect(kiri + gB[0] + b * lg, Math.round(y * P) + gB[1], lg, Math.round(hBar * P));
+      if (adaNo) { g.font = (hNo - 0.6) * P + 'px Arial, Helvetica, sans-serif'; g.fillText(bc, cx + gT[0] * P, (y + hBar + hNo / 2 + gT[1]) * P); }
     }
     // hitam putih murni: printer termal tidak punya abu-abu
     var im = g.getImageData(0, 0, c.width, c.height), q = im.data; for (var i = 0; i < q.length; i += 4) q[i] = q[i + 1] = q[i + 2] = q[i] < 140 ? 0 : 255; g.putImageData(im, 0, 0);
@@ -417,7 +425,38 @@
       document.getElementById('lbPesan').innerHTML = '<div class="msg ok">' + K.length + ' foto diunduh. Kalau browser bertanya soal unduhan banyak file, pilih Izinkan.</div>'; } catch (e) { alertTeks(e.message); }
     tb.disabled = false;
   }
+  // ----- Satu file PDF berisi semua label (29 Des 2026) -----
+  // Satu halaman = satu baris kertas, ukurannya sama dengan Paper size di driver. Tiap barang digambar sekali lalu dipakai berulang, jadi file tetap kecil walau labelnya ribuan.
+  function muatPdf() {
+    if (window.PDFLib) return Promise.resolve();
+    return new Promise(function (ok, gagal) { var s = document.createElement('script'); s.src = 'pdf-lib.min.js?v=1'; s.onload = ok; s.onerror = function () { s.remove(); gagal(new Error('Pembuat PDF gagal dimuat. Periksa internet lalu coba lagi.')); }; document.head.appendChild(s); });
+  }
+  async function buatBerkas(pilih, kabar) {
+    await muatPdf(); var K = Object.keys(pilih).sort(), doc = await PDFLib.PDFDocument.create(), mm2 = 72 / 25.4, urut = [], W = A.lebar, H = A.tinggi, kol = A.kolom;
+    for (var i = 0; i < K.length; i++) {
+      var r = kanvasLabel(K[i], { berkas: true }), b = await new Promise(function (ok) { r.c.toBlob(ok, 'image/png'); }), im = await doc.embedPng(await b.arrayBuffer());
+      for (var n = 0; n < pilih[K[i]]; n++) urut.push(im);
+      if (kabar) kabar(i + 1, K.length); if (i % 10 === 9) await new Promise(function (ok) { setTimeout(ok, 0); });
+    }
+    var LK = lebarKertas(), hal = null;
+    urut.forEach(function (im, i) { var k = i % kol; if (!k) hal = doc.addPage([LK * mm2, H * mm2]); hal.drawImage(im, { x: (A.tepi + k * (W + A.jarak)) * mm2, y: 0, width: W * mm2, height: H * mm2 }); });
+    doc.setTitle('Label barcode'); return { isi: await doc.save(), label: urut.length, barang: K.length, baris: doc.getPageCount() };
+  }
+  async function simpanBerkas() {
+    if (A.buat) return; var tb = document.getElementById('lbBerkas'), n = jumlahLabel(), H = document.getElementById('lbHasil'); if (!n) return;
+    if (n > 8000) { alertTeks('Paling banyak 8.000 label dalam satu file. Sekarang terisi ' + n.toLocaleString('id-ID') + '. Bagi jadi beberapa file.'); return; }
+    A.buat = true; tb.disabled = true; tb.textContent = 'Menyiapkan file…'; document.getElementById('lbPesan').innerHTML = '';
+    try {
+      var r = await buatBerkas(Object.assign({}, A.pilih), function (a, b) { tb.textContent = 'Menyiapkan ' + a + ' dari ' + b + ' barang…'; });
+      if (A.urlBerkas) URL.revokeObjectURL(A.urlBerkas); A.urlBerkas = URL.createObjectURL(new Blob([r.isi], { type: 'application/pdf' }));
+      var t = new Date(Date.now() + 8 * 3600e3).toISOString(), nama = 'Label barcode ' + t.slice(0, 10) + ' ' + t.slice(11, 16).replace(':', '.') + ' - ' + r.label + ' label.pdf', a = document.createElement('a');
+      a.href = A.urlBerkas; a.download = nama; document.body.appendChild(a); a.click(); a.remove();
+      if (H) H.innerHTML = '<div class="msg ok" style="margin:0 0 12px"><b>File tersimpan: ' + esc(nama) + '</b><br>' + r.barang + ' barang, ' + r.label.toLocaleString('id-ID') + ' label, ' + r.baris.toLocaleString('id-ID') + ' baris kertas. Saat mencetak: Paper size ' + String(lebarKertas()).replace('.', ',') + ' × ' + String(A.tinggi).replace('.', ',') + ' mm, skala 100% (Actual size). Cetak halaman 1 dulu, cek posisinya, baru sisanya.' +
+        '<div style="margin-top:8px"><a class="tbl" href="' + A.urlBerkas + '" target="_blank" rel="noopener" style="text-decoration:none">Buka file untuk dicetak</a></div></div>';
+    } catch (e) { alertTeks('File gagal dibuat: ' + e.message); }
+    A.buat = false; ringkas();
+  }
   function alertTeks(t) { var m = document.getElementById('lbPesan'); if (m) m.innerHTML = '<div class="msg bad">' + esc(t) + '</div>'; }
 
-  window.LabelBarcode = { gambar: function (el, sb) { A.el = el; A.sb = sb; if (A.data) gambar(); else { el.innerHTML = '<div class="ksg">Memuat daftar barcode…</div>'; muat(); } }, _html: halamanCetak, _foto: kanvasLabel, _A: A };
+  window.LabelBarcode = { gambar: function (el, sb) { A.el = el; A.sb = sb; if (A.data) gambar(); else { el.innerHTML = '<div class="ksg">Memuat daftar barcode…</div>'; muat(); } }, _html: halamanCetak, _foto: kanvasLabel, _berkas: buatBerkas, _A: A };
 })();
