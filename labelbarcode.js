@@ -9,17 +9,17 @@
   function simpan(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
   function ambil(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
 
-  var A = { el: null, sb: null, data: null, cari: '', kat: '', pilih: {}, lebar: Number(ambil('lbLebar', 20)) || 20, tinggi: Number(ambil('lbTinggi', 10)) || 10,
-    kolom: Number(ambil('lbKolom', 4)) || 4, jarak: Number(ambil('lbJarak4', 2)), tepi: Number(ambil('lbTepi3', 1.5)),
-    gx: Number(ambil('lbGeserX5', 2.1)), gy: Number(ambil('lbGeserY5', 0.65)) };   // geser cetakan (mm): diukur dari hasil cetak 22 Des di XP-420B dengan stock 86 x 10 mm (sisa kertas kiri & kanan 2 mm)
-  if (!isFinite(A.gx)) A.gx = 2.1; if (!isFinite(A.gy)) A.gy = 0.65;   // 29 Des 2026: diukur dari 5 hasil cetak di komputer packing (XP-420B, kertas '86x94' yang lebar aslinya sekitar 90 mm, stiker 4 kolom berjarak 2 mm)
+  // 29 Des 2026: setelan DIKUNCI. Angkanya diukur dari 5 hasil cetak di komputer packing (XP-420B, kertas driver '86x94' yang lebar aslinya
+  // sekitar 90 mm, stiker 20 x 10 mm, 4 kolom berjarak 2 mm) dan sudah dipakai mencetak. Setelan lama yang tersimpan di browser tidak dibaca lagi.
+  // Hanya akun manajemen yang bisa membuka kunci, dan ubahannya hilang saat halaman dibuka ulang. Ganti stiker/printer = ubah angka TETAP di sini.
+  var TETAP = { lebar: 20, tinggi: 10, kolom: 4, jarak: 2, jb: 2, tepi: 1.5, gx: 2.1, gy: 0.65, tx: 0, ty: 0, bx: 0, by: 0 }, KERTAS = '86x94';
+  var A = { el: null, sb: null, data: null, cari: '', kat: '', pilih: {}, kunci: true };
+  function kunciUlang() { Object.keys(TETAP).forEach(function (k) { A[k] = TETAP[k]; }); A.kunci = true; }
+  kunciUlang();
   // 28 Des 2026: panel Atur posisi. Geseran tambahan untuk tulisan (tx, ty) dan barcode (bx, by) sendiri-sendiri, di atas geseran semua (gx, gy).
-  var POS = { semua: ['gx', 'gy'], tulisan: ['tx', 'ty'], barcode: ['bx', 'by'] }, KUNCI = { gx: 'lbGeserX5', gy: 'lbGeserY5', tx: 'lbTulisX', ty: 'lbTulisY', bx: 'lbBarX', by: 'lbBarY' }, AWAL = { gx: 2.1, gy: 0.65, tx: 0, ty: 0, bx: 0, by: 0 };
-  ['tx', 'ty', 'bx', 'by'].forEach(function (k) { var v = Number(ambil(KUNCI[k], 0)); A[k] = isFinite(v) ? v : 0; });
+  var POS = { semua: ['gx', 'gy'], tulisan: ['tx', 'ty'], barcode: ['bx', 'by'] }, AWAL = { gx: 2.1, gy: 0.65, tx: 0, ty: 0, bx: 0, by: 0 };
   A.jml = Math.max(1, Math.min(500, Math.floor(Number(ambil('lbJml', 1))) || 1));
   A.fotoSatu = ambil('lbFotoSatu', '1') === '1'; A.bagian = 'semua'; A.langkah = Number(ambil('lbLangkah', 0.5)) || 0.5;
-  A.jb = Number(ambil('lbJarakBaris', 2)); if (!isFinite(A.jb)) A.jb = 2;
-  if (!isFinite(A.jarak)) A.jarak = 2; if (!isFinite(A.tepi)) A.tepi = 1.5;
 
   async function muat() {
     var r = await A.sb.rpc('barang_barcode_daftar');
@@ -72,16 +72,16 @@
     var kat = []; A.data.forEach(function (x) { if (x.kat && kat.indexOf(x.kat) === -1) kat.push(x.kat); });
     var h = '<div id="lbPesan"></div><div class="cd"><div class="kpl"><h3>Label barcode</h3><span class="sb">' + A.data.length + ' label (per barang dan warna)</span></div>' +
       '<p class="sb" style="margin:0 0 10px">Tiap barang dan warna punya nomor barcode sendiri yang tidak berubah. Isi jumlah label yang mau dicetak, lalu tekan Cetak. Untuk disimpan dan dicetak nanti, tekan Simpan 1 file. ' +
-      'Kalau cetakan kurang pas, buka "Atur posisi cetakan". Di jendela cetak: Layout "Portrait", Paper size = ukuran label yang dibuat di driver printer (sama dengan "Ukuran kertas" di bawah), Margins "None", Scale 100, Headers and footers tidak dicentang.</p>' +
-      '<div class="lb-atur"><label>Lebar label (mm)<input class="isian" type="number" id="lbLebar" min="15" max="110" step="0.5" value="' + A.lebar + '" style="width:90px"></label>' +
+      'Di jendela cetak: Paper size "' + KERTAS + '", Layout "Portrait", Margins "None", Scale 100, Headers and footers tidak dicentang.</p>' +
+      '<div class="lb-atur">' + (A.kunci ? '' : '<label>Lebar label (mm)<input class="isian" type="number" id="lbLebar" min="15" max="110" step="0.5" value="' + A.lebar + '" style="width:90px"></label>' +
       '<label>Tinggi label (mm)<input class="isian" type="number" id="lbTinggi" min="8" max="110" step="0.5" value="' + A.tinggi + '" style="width:90px"></label>' +
       '<label>Label per baris<input class="isian" type="number" id="lbKolom" min="1" max="6" value="' + A.kolom + '" style="width:90px"></label>' +
       '<label>Jarak antar label (mm)<input class="isian" type="number" id="lbJarak" min="0" max="10" step="0.05" value="' + A.jarak + '" style="width:90px"></label>' +
       '<label>Jarak antar baris (mm)<input class="isian" type="number" id="lbJarakBaris" min="0" max="10" step="0.1" value="' + A.jb + '" style="width:90px"></label>' +
-      '<label>Tepi kiri &amp; kanan (mm)<input class="isian" type="number" id="lbTepi" min="0" max="10" step="0.5" value="' + A.tepi + '" style="width:90px"></label>' +
+      '<label>Tepi kiri &amp; kanan (mm)<input class="isian" type="number" id="lbTepi" min="0" max="10" step="0.5" value="' + A.tepi + '" style="width:90px"></label>') +
       '<label>Kategori<select class="isian" id="lbKat"><option value="">Semua</option>' + kat.map(function (k) { return '<option' + (k === A.kat ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select></label>' +
       '<label>Cari<input class="isian" type="search" id="lbCari" placeholder="Kode, nama, warna" value="' + esc(A.cari) + '"></label></div>' +
-      '<p class="sb" id="lbKertas" style="margin:8px 0 0"></p>' + panelPosisi() +
+      '<p class="sb" id="lbKertas" style="margin:8px 0 0"></p>' + (A.kunci ? panelKunci() : '<div class="msg w" style="margin-top:10px">Kunci sedang dibuka. Perubahan hanya berlaku sampai halaman ini ditutup atau dikunci lagi. <button type="button" class="tbl" id="lbKunciLagi">Kunci lagi</button></div>' + panelPosisi()) +
       '<div class="lb-atur" style="margin:12px 0"><label>Jumlah tiap barang<input class="isian" type="number" id="lbJml" min="1" max="500" step="1" inputmode="numeric" value="' + A.jml + '" style="width:110px;min-width:0"></label>' +
       '<button type="button" class="tbl" id="lbSatu"></button><button type="button" class="tbl" id="lbKosong">Kosongkan</button></div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><button type="button" class="tbl pri" id="lbCetak" disabled>Cetak label</button><button type="button" class="tbl" id="lbKirimOl" disabled>Kirim ke OpenLabel+</button><button type="button" class="tbl" id="lbBerkas" disabled>Simpan 1 file</button></div><p class="sb" id="lbSisa" style="margin:0 0 12px"></p><div id="lbHasil"></div>' +
@@ -96,10 +96,11 @@
     document.getElementById('lbCari').oninput = function () { A.cari = this.value; ulang(); };
     document.getElementById('lbKat').onchange = function () { A.kat = this.value; ulang(); };
     var atur = function (id, kunci, min, max, awal, bulat) {
-      document.getElementById(id).onchange = function () { var v = Number(this.value); if (!isFinite(v) || this.value === '') v = awal; v = Math.max(min, Math.min(max, bulat ? Math.round(v) : v)); A[kunci] = v; this.value = v; simpan(id === 'lbTepi' ? 'lbTepi3' : id === 'lbJarak' ? 'lbJarak4' : id, v); ukuranKertas(); contoh(); };
+      document.getElementById(id).onchange = function () { var v = Number(this.value); if (!isFinite(v) || this.value === '') v = awal; v = Math.max(min, Math.min(max, bulat ? Math.round(v) : v)); A[kunci] = v; this.value = v; ukuranKertas(); contoh(); };
     };
-    atur('lbLebar', 'lebar', 15, 110, 20); atur('lbTinggi', 'tinggi', 8, 110, 10); atur('lbKolom', 'kolom', 1, 6, 4, true); atur('lbJarak', 'jarak', 0, 10, 2); atur('lbTepi', 'tepi', 0, 10, 1.5); atur('lbJarakBaris', 'jb', 0, 10, 2);
-    ukuranKertas(); pasangPosisi();
+    if (!A.kunci) { atur('lbLebar', 'lebar', 15, 110, 20); atur('lbTinggi', 'tinggi', 8, 110, 10); atur('lbKolom', 'kolom', 1, 6, 4, true); atur('lbJarak', 'jarak', 0, 10, 2); atur('lbTepi', 'tepi', 0, 10, 1.5); atur('lbJarakBaris', 'jb', 0, 10, 2); pasangPosisi(); document.getElementById('lbKunciLagi').onclick = function () { kunciUlang(); gambar(); }; }
+    else { document.getElementById('lbCoba').onclick = cetakContoh; document.getElementById('lbBuka').onclick = bukaKunci; }
+    ukuranKertas();
     document.getElementById('lbSatu').onclick = function () { tampil().forEach(function (x) { A.pilih[x.bc] = A.jml; }); ulang(); };
     document.getElementById('lbJml').oninput = function () { A.jml = Math.max(1, Math.min(500, Math.floor(Number(this.value)) || 1)); simpan('lbJml', A.jml); ringkas(); };
     document.getElementById('lbBerkas').onclick = simpanBerkas;
@@ -117,7 +118,7 @@
   function panelPosisi() {
     var B = [['semua', 'Semua'], ['tulisan', 'Tulisan saja'], ['barcode', 'Barcode saja']];
     return '<details class="lb-pos" id="lbPos"' + (A.buka ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Atur posisi cetakan</summary>' +
-      '<p class="sb" style="margin:8px 0 0">Pilih yang mau digeser, lalu tekan panah atau tarik gambarnya. Kotak putih = satu label. Printer bisa sedikit bergeser dari gambar ini, jadi cek dengan Cetak contoh. Posisi tersimpan di komputer ini dan berlaku untuk semua label.</p>' +
+      '<p class="sb" style="margin:8px 0 0">Pilih yang mau digeser, lalu tekan panah atau tarik gambarnya. Kotak putih = satu label. Printer bisa sedikit bergeser dari gambar ini, jadi cek dengan Cetak contoh. Berlaku untuk semua label selama kunci terbuka.</p>' +
       '<div class="isi"><iframe id="lbContoh" title="Contoh label" scrolling="no"></iframe><div>' +
       '<div class="lb-pil" role="group" aria-label="Yang digeser">' + B.map(function (b) { return '<button type="button" class="tbl" data-bagianlb="' + b[0] + '" aria-pressed="' + (A.bagian === b[0]) + '">' + b[1] + '</button>'; }).join('') + '</div>' +
       '<div class="lb-arah"><span></span><button type="button" class="tbl" data-arah="0,-1" aria-label="Geser ke atas">▲</button><span></span>' +
@@ -128,9 +129,21 @@
       '<p class="sb" id="lbLetak" style="margin:10px 0 0"></p><div id="lbAwas"></div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="tbl" id="lbCoba">Cetak contoh 1 lembar</button><button type="button" class="tbl" id="lbAwal">Kembalikan semua ke awal</button></div></details>';
   }
+  function panelKunci() {
+    return '<div class="lb-pos"><b>Pengaturan cetak terkunci</b><p class="sb" style="margin:4px 0 10px">Stiker ' + TETAP.lebar + ' × ' + TETAP.tinggi + ' mm, ' + TETAP.kolom + ' per baris. Posisinya sudah pas dan sama di semua komputer.</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="tbl" id="lbCoba">Cetak contoh 1 lembar</button><button type="button" class="tbl" id="lbBuka">Buka kunci (manajemen)</button></div></div>';
+  }
+  async function bukaKunci() {
+    var b = this; b.disabled = true; var r = null; try { r = await A.sb.rpc('peran_saya'); } catch (e) { }
+    b.disabled = false;
+    if (!r || r.error) { alertTeks('Kunci belum bisa dibuka karena akun gagal dicek. Periksa internet, lalu coba lagi.'); return; }
+    if (r.data !== 'manajemen') { alertTeks('Hanya akun manajemen yang bisa membuka kunci pengaturan cetak.'); return; }
+    A.kunci = false; A.buka = true; gambar();
+  }
+  function cetakContoh() { var bc = barangContoh(), p = {}; if (!bc) return; p[bc] = A.kolom * barisHal(); cetak(p); }
   function barangContoh() { var k = Object.keys(A.pilih).sort()[0] || (tampil()[0] || A.data[0] || {}).bc; return k; }
   function geser(bg, dx, dy) {
-    [dx, dy].forEach(function (d, i) { var k = POS[bg][i]; A[k] = Math.max(-10, Math.min(10, Math.round((A[k] + d) * 1000) / 1000)); simpan(KUNCI[k], A[k]); });
+    [dx, dy].forEach(function (d, i) { var k = POS[bg][i]; A[k] = Math.max(-10, Math.min(10, Math.round((A[k] + d) * 1000) / 1000)); });
   }
   function contoh() {
     var f = document.getElementById('lbContoh'), bc = barangContoh(); if (!f || !A.buka || !bc || !window.JsBarcode) return;
@@ -162,12 +175,12 @@
     P.querySelectorAll('[data-bagianlb]').forEach(function (b) { b.onclick = function () { A.bagian = b.getAttribute('data-bagianlb'); P.querySelectorAll('[data-bagianlb]').forEach(function (c) { c.setAttribute('aria-pressed', String(c === b)); }); }; });
     P.querySelectorAll('[data-arah]').forEach(function (b) { b.onclick = function () {
       var a = b.getAttribute('data-arah').split(',').map(Number), K = POS[A.bagian];
-      if (!a[0] && !a[1]) K.forEach(function (k) { A[k] = AWAL[k]; simpan(KUNCI[k], A[k]); }); else geser(A.bagian, a[0] * A.langkah, a[1] * A.langkah);
+      if (!a[0] && !a[1]) K.forEach(function (k) { A[k] = AWAL[k]; }); else geser(A.bagian, a[0] * A.langkah, a[1] * A.langkah);
       contoh();
     }; });
     document.getElementById('lbLangkah').onchange = function () { A.langkah = Number(this.value) || 0.5; simpan('lbLangkah', A.langkah); };
-    document.getElementById('lbAwal').onclick = function () { Object.keys(AWAL).forEach(function (k) { A[k] = AWAL[k]; simpan(KUNCI[k], A[k]); }); contoh(); };
-    document.getElementById('lbCoba').onclick = function () { var bc = barangContoh(), p = {}; if (!bc) return; p[bc] = A.kolom * barisHal(); cetak(p); };
+    document.getElementById('lbAwal').onclick = function () { Object.keys(AWAL).forEach(function (k) { A[k] = AWAL[k]; }); contoh(); };
+    document.getElementById('lbCoba').onclick = cetakContoh;
     contoh();
   }
 
@@ -184,7 +197,7 @@
   function ukuranKertas() { var o = document.getElementById('lbFotoIsi'), u = document.getElementById('lbFotoUk');
     if (o) { o.innerHTML = '<option value="0">1 baris kertas (' + A.kolom + ' label yang sama)</option><option value="1">1 label saja</option>'; o.value = A.fotoSatu ? '1' : '0'; }
     if (u) u.innerHTML = 'Ukuran label di OpenLabel+: <b>' + ukuranFoto().map(function (v) { return String(v).replace('.', ','); }).join(' × ') + ' mm</b>. Foto harus memenuhi label itu, jangan ditarik gepeng.';
-    var e = document.getElementById('lbKertas'); if (e) e.textContent = 'Ukuran kertas (Paper size) di driver printer: ' + teksKertas() + '. Satu lembar berisi ' + barisHal() + ' baris × ' + A.kolom + ' = ' + barisHal() * A.kolom + ' label.'; ringkas(); }
+    var e = document.getElementById('lbKertas'); if (e) e.textContent = 'Ukuran kertas (Paper size) di driver printer: ' + (A.kunci ? '"' + KERTAS + '"' : teksKertas()) + '. Satu lembar berisi ' + barisHal() + ' baris × ' + A.kolom + ' = ' + barisHal() * A.kolom + ' label.'; ringkas(); }
   // Judul label (kode + warna) dimuatkan ke lebar label: huruf dikecilkan dulu (paling kecil 4,5pt), lalu kata terpanjang disingkat 3 huruf.
   function muatkan(kode, warna, lebarMm, f) {
     var kata = String(warna || '').split(' ').filter(Boolean), min = Math.min(f, 4.5);
@@ -383,7 +396,7 @@
   }
   // 29 Des 2026: ukuran kertas dicek di pratinjau cetak. Kalau Paper size yang dipilih bukan ukuran baris label, labelnya disembunyikan dan diganti petunjuk, supaya stiker tidak terbuang.
   function cekKertas() {
-    var L = lebarKertas(), H = tinggiKertas(), u = teksKertas(), S = ['(max-width:' + (L - 2.5) + 'mm)', '(min-width:' + (L + 2.5) + 'mm)', '(max-height:' + (H - 1.5) + 'mm)', '(min-height:' + (H + 1.5) + 'mm)'];
+    var L = lebarKertas(), H = tinggiKertas(), u = A.kunci ? KERTAS : teksKertas(), S = ['(max-width:' + (L - 2.5) + 'mm)', '(min-width:' + (L + 2.5) + 'mm)', '(max-height:' + (H - 1.5) + 'mm)', '(min-height:' + (H + 1.5) + 'mm)'];
     return { css: '.salah{display:none}@media ' + S.map(function (q) { return 'print and ' + q; }).join(',') + '{.hal{display:none!important}.salah{display:block;box-sizing:border-box;width:100vw;padding:3vw;font-weight:700;font-size:5vw;line-height:1.25}.salah small{display:block;font-size:3.6vw;font-weight:400;margin-top:2vw}}',
       html: '<div class="salah">JANGAN DICETAK. Ukuran atau arah kertas salah.<small>Pilih Paper size ' + u + '. Margins: None. Scale: 100. Layout: Portrait. Setelah benar, tulisan ini hilang dan labelnya muncul.</small></div>' };
   }
