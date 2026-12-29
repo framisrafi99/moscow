@@ -91,6 +91,7 @@
     }
     if (d.hasil === 'batal') info('bad', 'PESANAN DIBATALKAN, jangan dikirim', (NP[p.platform] || '') + ' · pesanan ' + p.no);
     else if (d.hasil === 'sudah') { info('', 'Isi paket ini sudah pernah dicek', 'Pukul ' + jam(p.cek) + (p.cek_oleh ? ' oleh ' + p.cek_oleh : '') + '. Kalau isinya perlu dicek lagi, tekan tombol di bawah.'), A.ulang = kode; }
+    else if (d.hasil === 'resi_lama') info('bad', 'RESI LAMA, cetak ulang dulu', 'Resi pesanan ' + d.no + ' sudah diganti Shopee. Buka Pesanan & resi, cetak ulang resinya, tempel, lalu scan resi yang baru.');
     else if (d.hasil === 'tidak_ada') info('bad', 'Resi tidak ditemukan', d.kode + (A.batal ? ' belum selesai dicari.' : ' sudah dicari langsung ke Shopee, Tokopedia, dan Lazada toko Official, tapi tidak ada. Kemungkinan paket lama atau dari toko lain.'));
     else info('bad', 'Kode tidak dikenali', kode + ' bukan resi atau nomor pesanan.');
     bunyi('salah');
