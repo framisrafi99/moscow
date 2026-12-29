@@ -364,8 +364,14 @@
       '.b{height:' + hBar + 'mm;margin:' + (kecil ? '.3mm 0 .2mm' : '.6mm 0 .3mm') + '}.b svg{width:100%;height:100%;display:block}' +
       '.c{font-size:' + (kecil ? 5 : 7) + 'pt;letter-spacing:.5px;line-height:1}' +
       '@media screen{body{background:#ddd;padding:12px}.br{margin:0 auto 8px}.lb{background:#fff}}' +
-      (o.contoh ? 'html{zoom:' + o.z + ';overflow:hidden;touch-action:none;cursor:move;user-select:none}body{padding:' + o.tepi + 'mm!important;background:#dfe5ec!important}.br{width:' + W + 'mm;padding:0;margin:0!important;overflow:visible}' : '') +
-      '</style></head><body>' + isi + (o.contoh ? '</body></html>' : '<script>window.onload=function(){setTimeout(function(){window.print()},200)}<\/script></body></html>');
+      (o.contoh ? '' : cekKertas().css) + (o.contoh ? 'html{zoom:' + o.z + ';overflow:hidden;touch-action:none;cursor:move;user-select:none}body{padding:' + o.tepi + 'mm!important;background:#dfe5ec!important}.br{width:' + W + 'mm;padding:0;margin:0!important;overflow:visible}' : '') +
+      '</style></head><body>' + (o.contoh ? '' : cekKertas().html) + isi + (o.contoh ? '</body></html>' : '<script>window.onload=function(){setTimeout(function(){window.print()},200)}<\/script></body></html>');
+  }
+  // 29 Des 2026: ukuran kertas dicek di pratinjau cetak. Kalau Paper size yang dipilih bukan ukuran baris label, labelnya disembunyikan dan diganti petunjuk, supaya stiker tidak terbuang.
+  function cekKertas() {
+    var L = lebarKertas(), H = A.tinggi, u = String(L).replace('.', ',') + ' × ' + String(H).replace('.', ',') + ' mm', S = ['(max-width:' + (L - 2.5) + 'mm)', '(min-width:' + (L + 2.5) + 'mm)', '(max-height:' + (H - 1.5) + 'mm)', '(min-height:' + (H + 1.5) + 'mm)'];
+    return { css: '.salah{display:none}@media ' + S.map(function (q) { return 'print and ' + q; }).join(',') + '{.br{display:none!important}.salah{display:block;box-sizing:border-box;width:100vw;padding:3vw;font-weight:700;font-size:5vw;line-height:1.25}.salah small{display:block;font-size:3.6vw;font-weight:400;margin-top:2vw}}',
+      html: '<div class="salah">JANGAN DICETAK. Paper size salah.<small>Pilih Paper size ' + u + '. Margins: None. Scale: 100. Layout: Portrait. Setelah benar, tulisan ini hilang dan labelnya muncul.</small></div>' };
   }
   function cetak(contohPilih) {
     if (!window.JsBarcode) { alertTeks('Pembuat barcode belum termuat. Muat ulang halaman lalu coba lagi.'); return; }
@@ -452,7 +458,7 @@
       var t = new Date(Date.now() + 8 * 3600e3).toISOString(), nama = 'Label barcode ' + t.slice(0, 10) + ' ' + t.slice(11, 16).replace(':', '.') + ' - ' + r.label + ' label.pdf', a = document.createElement('a');
       a.href = A.urlBerkas; a.download = nama; document.body.appendChild(a); a.click(); a.remove();
       if (H) H.innerHTML = '<div class="msg ok" style="margin:0 0 12px"><b>File tersimpan: ' + esc(nama) + '</b><br>' + r.barang + ' barang, ' + r.label.toLocaleString('id-ID') + ' label, ' + r.baris.toLocaleString('id-ID') + ' baris kertas. Saat mencetak: Paper size ' + String(lebarKertas()).replace('.', ',') + ' × ' + String(A.tinggi).replace('.', ',') + ' mm, skala 100% (Actual size). Cetak halaman 1 dulu, cek posisinya, baru sisanya.' +
-        '<div style="margin-top:8px"><a class="tbl" href="' + A.urlBerkas + '" target="_blank" rel="noopener" style="text-decoration:none">Buka file untuk dicetak</a></div></div>';
+        '<div style="margin-top:8px"><a class="tbl" href="' + A.urlBerkas + '" target="_blank" rel="noopener" style="text-decoration:none">Buka file</a></div><small style="display:block;margin-top:8px">Mau dicetak sekarang? Lebih aman pakai tombol Cetak di atas: kalau ukuran kertasnya salah, pratinjaunya memberi tahu. File PDF tidak bisa mengecek itu.</small></div>';
     } catch (e) { alertTeks('File gagal dibuat: ' + e.message); }
     A.buat = false; ringkas();
   }
