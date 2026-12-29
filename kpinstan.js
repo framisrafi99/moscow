@@ -21,7 +21,7 @@
     try { localStorage.setItem('kpInstanTahu', JSON.stringify(K.tahu)); } catch (e) { }
     gambar();
   }
-  function isi(x) { return (x.b || []).map(function (y) { return (y.k ? y.k + (y.w ? ' ' + y.w : '') : y.n) + ' ×' + (Number(y.q) || 1); }).join(', '); }
+  function isi(x) { return KpSisa.gabung(x.b).map(function (y) { return (y.k ? y.k + (y.w ? ' ' + y.w : '') : y.n) + ' ×' + (Number(y.q) || 1); }).join(', '); }
   function jam(t) { var d = new Date(t); return isNaN(d) ? '' : new Date(d.getTime() + 8 * 36e5).toISOString().slice(11, 16); }
   function kotakJemput() {
     var S = K.jemput, J = K.lihat ? S : S.filter(function (x) { return x.ganti; }); if (!S.length) return '';
@@ -36,7 +36,7 @@
     document.title = (B.length ? '(' + B.length + ' INSTAN) ' : '') + K.judul;
     var h = '';
     if (B.length) h += '<div role="alert" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;background:#fff4e0;border:2px solid #d97706;border-radius:14px;padding:12px 16px;margin:0 0 14px;color:#5c3300"><span style="flex:1 1 260px"><b style="font-size:17px">' + B.length + ' paket instan baru</b>' +
-      B.slice(0, 3).map(function (x) { return '<small style="display:block">' + KpSisa.titik(x.p) + esc(KpSisa.namaIns(x)) + ': ' + esc((x.b || []).map(function (y) { return (y.k ? y.k + (y.w ? ' ' + y.w : '') : y.n) + ' ×' + (Number(y.q) || 1); }).join(', ')) + '</small>'; }).join('') + (B.length > 3 ? '<small style="display:block">dan ' + (B.length - 3) + ' lagi</small>' : '') +
+      B.slice(0, 3).map(function (x) { return '<small style="display:block">' + KpSisa.titik(x.p) + esc(KpSisa.namaIns(x)) + ': ' + esc(isi(x)) + '</small>'; }).join('') + (B.length > 3 ? '<small style="display:block">dan ' + (B.length - 3) + ' lagi</small>' : '') +
       '</span><button type="button" class="tbl pri" data-ki="buka">Kerjakan</button><button type="button" class="tbl" data-ki="nanti">Nanti</button></div>';
     if (telat >= 5) h += '<div class="msg bad" style="margin:0 0 14px">Pesanan instan belum diperbarui ' + (telat > 1440 ? 'lebih dari sehari' : telat + ' menit') + '. Cek juga notifikasi Shopee dan Tokopedia.</div>';
     h += kotakJemput();

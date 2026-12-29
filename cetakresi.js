@@ -65,6 +65,11 @@
     var v = /^default$/i.test(String(b.v || '').trim()) ? '' : String(b.v || '').trim(), n = b.k && A.nama && A.nama[b.k]; if (!n) return { t: v ? v + ' - ' + b.n : b.n, k: b.k || '' };
     var w = /ochre/i.test(v) && /^gold yellow$/i.test(b.w || '') ? 'OCHRE' : b.w, t = n + (w ? ' ' + w : ''), ada = t.toLowerCase(), kurang = v.toLowerCase().split(/[^a-z0-9]+/).some(function (k) { return k && ada.indexOf(k) < 0; }); return { t: t + (v && kurang ? ' (' + v + ')' : ''), k: b.k };
   }
+  // 29 Des 2026: Tokopedia memecah barang yang sama jadi beberapa baris (selisih harga karena diskon). Di label dijadikan satu baris, jumlahnya dijumlah.
+  // Yang disatukan hanya yang tulisannya di label persis sama; ukuran atau varian yang berbeda tetap terpisah.
+  function satukan(L) {
+    var I = {}, O = []; (L || []).forEach(function (b) { var n = namaBarang(b), t = huruf((n.k ? n.k + ' ' : '') + n.t), k = t.toUpperCase(); if (I[k]) I[k].q += +b.q || 0; else O.push(I[k] = { q: +b.q || 0, t: t, nb: n, n: b.n }); }); return O;
+  }
   function muatUkur() {
     if (window.pdfjsLib) return Promise.resolve(true);
     return new Promise(function (ok) { var s = document.createElement('script'); s.src = 'pdfjs.min.js?v=1'; s.onload = function () { try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdfjs.worker.min.js?v=1'; ok(true); } catch (e) { ok(false); } }; s.onerror = function () { s.remove(); ok(false); }; document.head.appendChild(s); });
@@ -86,7 +91,7 @@
   // Tulis daftar barang di ruang kosong label yang sama. Huruf dicoba dari besar ke kecil, lalu dua kolom; paling kecil 8,5 titik supaya tetap terbaca. false = tidak muat.
   async function tulisDiLabel(doc, hal, L, kosong) {
     var F = await huruf2(doc), uk = hal.getSize(), bx = hal.getCropBox(), M = 20, atas = kosong - 7, bawah = 9, B = []; if (bx.x || bx.y || kosong < 34) return false;
-    L.forEach(function (x) { (x.b || []).forEach(function (b) { var n = namaBarang(b); B.push({ q: +b.q || 0, t: huruf((n.k ? n.k + ' ' : '') + n.t) }); }); }); if (!B.length) return false;
+    B = satukan([].concat.apply([], L.map(function (x) { return x.b || []; }))); if (!B.length) return false;
     var tot = B.reduce(function (n, b) { return n + b.q; }, 0), jd = 'ISI PESANAN: ' + fmt(B.length) + ' jenis, ' + fmt(tot) + ' pcs', hit = PDFLib.rgb(0, 0, 0), putih = PDFLib.rgb(1, 1, 1);
     var bagi = function (t, u, w) { var O = [''], i = 0; t.split(' ').forEach(function (k) { var g = O[i] ? O[i] + ' ' + k : k; if (F.b.widthOfTextAtSize(g, u) <= w || !O[i]) O[i] = g; else { O.push(k); i++; } }); return O.some(function (z) { return F.b.widthOfTextAtSize(z, u) > w; }) ? null : O; };
     var C = [[14, 1], [13, 1], [12, 1], [11, 1], [10, 1], [9.5, 1], [9, 1], [10, 2], [9.5, 2], [9, 2], [8.5, 1], [8.5, 2]];
@@ -114,15 +119,15 @@
     var baru = function () { hal = doc.addPage([W, H]); y = H - M; };
     var kepala = function (x, lanjut) {
       hal.drawText('DAFTAR BARANG ' + NP[x.p].toUpperCase() + (lanjut ? ' (lanjutan)' : ''), { x: M, y: y - 8, size: 8, font: F.b, color: hit });
-      var J = (x.b || []).length, q = (x.b || []).reduce(function (n, z) { return n + (+z.q || 0); }, 0), t = fmt(J) + ' jenis, ' + fmt(q) + ' pcs'; hal.drawText(t, { x: W - M - F.b.widthOfTextAtSize(t, 10), y: y - 9, size: 10, font: F.b, color: hit });
+      var J = satukan(x.b).length, q = (x.b || []).reduce(function (n, z) { return n + (+z.q || 0); }, 0), t = fmt(J) + ' jenis, ' + fmt(q) + ' pcs'; hal.drawText(t, { x: W - M - F.b.widthOfTextAtSize(t, 10), y: y - 9, size: 10, font: F.b, color: hit });
       hal.drawText(huruf(x.resi ? 'Resi ' + x.resi : 'Pesanan ' + x.no), { x: M, y: y - 24, size: 13, font: F.b, color: hit }); y -= 30; hal.drawLine({ start: { x: M, y: y }, end: { x: W - M, y: y }, thickness: 1.2, color: hit }); y -= 4;
     };
     baru();
     for (var i = 0; i < L.length; i++) {
-      var x = L[i], B = x.b || []; if (y - 30 - 34 < M) baru(); else if (i) y -= 10;
+      var x = L[i], B = satukan(x.b); if (y - 30 - 34 < M) baru(); else if (i) y -= 10;
       kepala(x);
       for (var j = 0; j < B.length; j++) {
-        var b = B[j], xt = M + 40, w = W - M - xt, nb = namaBarang(b), T = potong((nb.k ? nb.k + ' ' : '') + nb.t, F.b, 12, w, 3), S = nb.t === b.n ? [] : potong(b.n, F.n, 8.5, w, 1), t2 = 5 + T.length * 13.5 + S.length * 10.5 + 3, q2 = fmt(b.q) + 'x';
+        var b = B[j], xt = M + 40, w = W - M - xt, nb = b.nb, T = potong(b.t, F.b, 12, w, 3), S = nb.t === b.n ? [] : potong(b.n, F.n, 8.5, w, 1), t2 = 5 + T.length * 13.5 + S.length * 10.5 + 3, q2 = fmt(b.q) + 'x';
         if (y - t2 < M) { baru(); kepala(x, true); }
         if (+b.q > 1) hal.drawRectangle({ x: M, y: y - 21, width: 34, height: 18, color: hit });   // jumlah lebih dari 1 dibuat mencolok
         hal.drawText(q2, { x: M + (34 - F.b.widthOfTextAtSize(q2, 13)) / 2, y: y - 16.5, size: 13, font: F.b, color: +b.q > 1 ? PDFLib.rgb(1, 1, 1) : hit });
@@ -315,7 +320,7 @@
         (o.t === 'atur' ? (bisaAtur(x.p) ? tb('atur', 'Panggil kurir & cetak', 1) : '<b>Atur di Master Online</b>') : o.t === 'resi' ? (bisa(x.p) ? tb('cetak', 'Cetak resi', 1) : '<b>Cetak lewat Master Online</b>') : '<small style="display:block">Sudah dicetak, belum discan</small>' + tb('cetak', 'Cetak ulang')) + '</td></tr>';
     }).join('') + '</tbody></table></div>';
   }
-  function isiBarang(x) { return (x.b || []).map(function (y) { return (y.k ? y.k + (y.w ? ' ' + y.w : '') : y.n) + ' ×' + fmt(y.q); }).join(', '); }
+  function isiBarang(x) { return KpSisa.gabung(x.b).map(function (y) { return (y.k ? y.k + (y.w ? ' ' + y.w : '') : y.n) + ' ×' + fmt(y.q); }).join(', '); }
 
   function gambar() {
     if (!A.el) return;
