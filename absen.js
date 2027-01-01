@@ -253,7 +253,7 @@
       '<label>Hari libur rutin<span class="ab-hr">' + HARI.map(function (nm, i) {
         return '<label><input type="checkbox" data-libur="' + i + '"' + (A.libur.indexOf(i) > -1 ? ' checked' : '') + '>' + nm.slice(0, 3) + '</label>';
       }).join('') + '</span></label>' +
-      '<label>Tanggal merah bulan ini<input type="text" id="abMerah" inputmode="numeric" placeholder="mis. 17, 25" value="' + esc(A.merah) + '"></label>' +
+      (A.scan && A.sumber !== 'app' ? '<label>Tanggal merah bulan ini<input type="text" id="abMerah" inputmode="numeric" placeholder="mis. 17, 25" value="' + esc(A.merah) + '"></label>' : '<label>Tanggal merah / libur bersama<span class="sb" style="margin:0;max-width:260px">Atur di menu <b>Absensi staf › Hari libur</b> (rentang tanggal dan saklar).</span></label>') +
       '</div></div>';
     if (A.pesan) h += '<div class="msg ' + A.kelas + '" role="status">' + A.pesan + '</div>';
     if (A.mentah) {
