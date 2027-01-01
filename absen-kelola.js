@@ -130,7 +130,7 @@
       if (x.masuk) hadir++;
       if (m != null && m > jm + JAM.toleransi) { telat++; ket.push('<span class="label no">Telat ' + (m - jm) + ' mnt</span>'); }
       var aturAcc = d.lembur_mulai && String(d.tanggal) >= String(d.lembur_mulai), acc = (d.lembur_acc || []).indexOf(s.id) >= 0;
-      if (x.lembur_oto != null) { if (x.lembur_oto > 0) ket.push('<span class="label biru">Lembur ' + Math.min(x.lembur_oto, 120) + ' mnt (otomatis)</span>'); if (x.pilihan === 'lupa') ket.push('<span class="label w" title="' + esc(x.catatan) + '">' + esc(x.catatan || 'Lupa absen pulang') + '</span>'); }
+      if (x.lembur_oto != null) { if (x.lembur_oto > 0) { var lbt = x.lembur_batas != null ? x.lembur_batas : 120; ket.push(lbt ? '<span class="label biru">Lembur ' + Math.min(x.lembur_oto, lbt) + ' mnt</span>' + (x.lembur_oto > lbt ? '<small>dari ' + x.lembur_oto + ' mnt, lebihnya perlu ACC</small>' : '') : '<span class="label abu">Lembur ' + x.lembur_oto + ' mnt ditolak</span>'); } if (x.pilihan === 'lupa') ket.push('<span class="label w" title="' + esc(x.catatan) + '">' + esc(x.catatan || 'Lupa absen pulang') + '</span>'); }
       else if (x.pilihan === 'lupa') ket.push('<span class="label w">' + esc(x.catatan || 'Lupa absen pulang') + '</span>');
       else if (p != null && m != null && p > jl && izin[s.id] !== 'wfh') ket.push(aturAcc && !acc ? '<span class="label abu">Pulang lewat ' + (p - jl) + ' mnt (tanpa ACC)</span>' : '<span class="label biru">Lembur ' + (aturAcc ? Math.min(p - jl, 120) : p - jl) + ' mnt' + (aturAcc ? ' ✓ACC' : '') + '</span>');
       var hk = Array.isArray(s.hari_kerja) ? s.hari_kerja : [1, 2, 3, 4, 5, 6], dowT = new Date(String(d.tanggal) + 'T12:00:00').getDay(), bukanKerja = hk.indexOf(dowT) === -1;
@@ -218,12 +218,13 @@
   function kotakLembur(d) {
     var L = d.lembur || [], ST = { menunggu: ['Menunggu', 'w'], disetujui: ['Disetujui', 'ok'], ditolak: ['Ditolak', 'no'] };
     var n = L.filter(function (x) { return x.status === 'menunggu'; }).length;
-    return '<div class="ak-kotak"><b>Pengajuan lembur' + (n ? ' (' + n + ' menunggu)' : '') + '</b><p class="sb" style="margin:4px 0 8px">Mulai 1 Desember 2026 lembur hanya dihitung di Payroll kalau di-ACC manajemen, paling lama 2 jam per hari, dihitung dari jam absen pulang. Staf dengan <b>Lembur otomatis</b> (tim packing dan produksi) tidak perlu mengajukan: lewat jam pulang langsung dihitung.</p>' +
+    return '<div class="ak-kotak"><b>Pengajuan lembur' + (n ? ' (' + n + ' menunggu)' : '') + '</b><p class="sb" style="margin:4px 0 8px">Tim packing dan produksi mengabari dulu: sampai 2 jam dihitung otomatis, lebih dari 2 jam menunggu ACC (paling lama 4 jam). Tekan Tolak kalau ternyata tidak lembur, maka hari itu tidak dihitung. Staf lain wajib mengajukan dan di-ACC, paling lama 2 jam.</p>' +
       (L.length ? L.map(function (i) {
         var s = staf(i.staf_id), st = ST[i.status] || [i.status, 'abu'];
         return '<div class="ak-iz"><div><b>' + esc(s ? s.nama : '?') + '</b> · Lembur <span class="label ' + st[1] + '">' + st[0] + '</span>' +
-          '<small>' + esc(tgl(i.tanggal)) + ' sampai ' + esc(i.jam) + ' · ' + esc(i.kerja) + '</small>' + (i.oleh ? '<small>Diputus ' + esc(i.oleh) + (i.catatan ? ': ' + esc(i.catatan) : '') + '</small>' : '') + '</div>' +
-          '<div class="tb">' + (i.status !== 'disetujui' ? '<button type="button" class="tbl kcl pri" data-lsetuju="' + i.id + '">Setujui</button>' : '') +
+          '<small>' + esc(tgl(i.tanggal)) + ' sampai ' + esc(i.jam) + (i.menit_maks ? ' (dihitung 2 jam)' : i.lebih && i.status === 'menunggu' ? ' (lebih dari 2 jam)' : '') + ' · ' + esc(i.kerja) + '</small>' + (i.oleh ? '<small>Diputus ' + esc(i.oleh) + (i.catatan ? ': ' + esc(i.catatan) : '') + '</small>' : '') + '</div>' +
+          '<div class="tb">' + (i.status !== 'disetujui' || i.menit_maks ? '<button type="button" class="tbl kcl pri" data-lsetuju="' + i.id + '">Setujui' + (i.lebih ? ' sampai ' + esc(i.jam) : '') + '</button>' : '') +
+          (i.lebih && !i.menit_maks ? '<button type="button" class="tbl kcl" data-ldua="' + i.id + '">Cukup 2 jam</button>' : '') +
           (i.status !== 'ditolak' ? '<button type="button" class="tbl kcl mer" data-ltolak="' + i.id + '">Tolak</button>' : '') + '</div></div>';
       }).join('') : '<div class="ksg">Belum ada pengajuan lembur.</div>') + '</div>';
   }
@@ -303,7 +304,7 @@
           '<td>' + (s.id ? '<input type="checkbox" data-oto="' + s.id + '"' + (s.lembur_oto ? ' checked' : '') + (A.sibuk ? ' disabled' : '') + ' style="width:22px;height:22px" aria-label="Lembur otomatis ' + esc(n) + '">' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="tbl pri" id="stSimpan"' + (A.sibuk ? ' disabled' : '') + '>Simpan daftar staf</button>' +
-      '<span class="sb" style="margin:0">Centang "Absen" untuk staf yang wajib absen. Telat dihitung lewat 15 menit dari jam masuk, lembur dihitung sesudah 8 jam kerja (jam masuk + 8 jam) dan perlu ACC. Centang "Lembur otomatis" = lembur dihitung sejak jam pulang tanpa ACC, paling lama 2 jam. Pulang sampai 15 menit lewat dianggap pulang biasa (mulai 30 Des 2026). Berlaku mulai hari dicentang dan langsung tersimpan. Di luar hari kerja staf (mis. Sabtu WFH) tidak perlu absen dan tidak dihitung alpa.</span></div>';
+      '<span class="sb" style="margin:0">Centang "Absen" untuk staf yang wajib absen. Telat dihitung lewat 15 menit dari jam masuk, lembur dihitung sesudah 8 jam kerja (jam masuk + 8 jam) dan perlu ACC. Centang "Lembur otomatis" = staf cukup mengabari, 2 jam pertama dihitung tanpa ACC. Pulang sampai 15 menit lewat dianggap pulang biasa (mulai 30 Des 2026). Berlaku mulai hari dicentang dan langsung tersimpan. Di luar hari kerja staf (mis. Sabtu WFH) tidak perlu absen dan tidak dihitung alpa.</span></div>';
     h += '</div>';
     A._nama = nama;
     return h;
@@ -377,9 +378,12 @@
     el.querySelectorAll('[data-lsetuju]').forEach(function (b) {
       b.onclick = function () { jalankan('absen_lembur_putus', { p_id: +b.getAttribute('data-lsetuju'), p_status: 'disetujui', p_catatan: '' }, 'Lembur disetujui.'); };
     });
+    el.querySelectorAll('[data-ldua]').forEach(function (b) {
+      b.onclick = function () { jalankan('absen_lembur_putus', { p_id: +b.getAttribute('data-ldua'), p_status: 'dua_jam', p_catatan: '' }, 'Lembur dihitung 2 jam.'); };
+    });
     el.querySelectorAll('[data-ltolak]').forEach(function (b) {
       b.onclick = function () {
-        var c = prompt('Alasan menolak lembur (dibaca staf):'); if (c == null) return;
+        var c = prompt('Hari itu tidak akan dihitung lembur sama sekali. Alasannya (dibaca staf):'); if (c == null) return;
         jalankan('absen_lembur_putus', { p_id: +b.getAttribute('data-ltolak'), p_status: 'ditolak', p_catatan: c }, 'Lembur ditolak.');
       };
     });

@@ -19,7 +19,7 @@ const sb = createClient(Deno.env.get('SUPABASE_URL')!, kunciServer(), { auth: { 
 
 function pesanAbsen(jenis: string, ke: number, lembur: boolean, oto = false) {
   // SQL 398: tim packing, lewat jam pulang otomatis lembur.
-  if (jenis === 'pulang' && oto) return { title: '⏰ Waktunya absen pulang', body: 'Ketuk untuk absen pulang. Kalau masih kerja, lanjutkan: lemburmu dihitung otomatis sampai kamu absen pulang.' };
+  if (jenis === 'pulang' && oto) return { title: '⏰ Waktunya absen pulang', body: 'Ketuk untuk absen pulang. Mau lembur? Kabari manajemen dulu lewat menu Izin di aplikasi Absensi.' };
   if (jenis === 'masuk') return ke <= 1
     ? { title: '⏰ 5 menit lagi jam masuk', body: 'Ketuk untuk absen masuk. Kalau izin, sakit, atau cuti, ajukan di menu Absensi.' }
     : { title: '⏰ Kamu belum absen masuk (' + ke + ')', body: 'Pengingat ini muncul tiap 5 menit sampai kamu absen masuk atau mengajukan izin/sakit/cuti.' };
