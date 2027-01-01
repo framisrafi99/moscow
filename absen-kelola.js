@@ -20,6 +20,7 @@
 
   var CSS = '' +
     '.ak{max-width:1100px}.ak h2{font-size:18px;margin:0 0 4px}.ak .sb{color:var(--abu);font-size:13.5px;line-height:1.5;margin:0 0 12px}' +
+    '.ak-sak{width:52px;height:30px;border:0;border-radius:999px;background:#8A99AD;position:relative;cursor:pointer;vertical-align:middle;padding:0;margin-right:6px}.ak-sak i{position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}.ak-sak[aria-checked=true]{background:var(--hijau)}.ak-sak[aria-checked=true] i{left:25px}.ak-sak:disabled{opacity:.5}' +
     '.ak-tab{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.ak-tab button{height:40px;padding:0 16px;border:1px solid var(--garis);border-radius:999px;background:#fff;font-weight:700;font-size:14px;color:var(--teks2);cursor:pointer;position:relative}' +
     '.ak-tab button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}.ak-tab .bd{display:inline-block;min-width:20px;height:20px;line-height:20px;border-radius:10px;background:var(--merah);color:#fff;font-size:11.5px;margin-left:6px;padding:0 5px}' +
     '.ak-kotak{background:#fff;border:1px solid var(--garis);border-radius:14px;padding:14px 16px;margin-bottom:14px}' +
@@ -86,17 +87,34 @@
     var tDaftar = (A.daftar || []).filter(function (x) { return x.status === 'menunggu'; }).length;
     var h = '<div class="ak"><h2>Absensi staf</h2><p class="sb">Staf absen dari aplikasi Absensi (lokasi GPS + selfie, jam dari server). Hitungan ke gaji ada di menu <b>Hitung absensi</b>.</p>' +
       '<div class="ak-tab" role="group" aria-label="Bagian absensi">' +
-      [['hari', 'Hari ini'], ['izin', 'Izin & cuti'], ['atur', 'Staf & lokasi']].map(function (t) {
+      [['hari', 'Hari ini'], ['izin', 'Izin & cuti'], ['libur', 'Hari libur'], ['atur', 'Staf & lokasi']].map(function (t) {
         return '<button type="button" data-tab="' + t[0] + '" aria-pressed="' + (A.tab === t[0]) + '">' + t[1] + (t[0] === 'izin' && tunggu ? '<span class="bd">' + tunggu + '</span>' : '') + (t[0] === 'atur' && tDaftar ? '<span class="bd">' + tDaftar + '</span>' : '') + '</button>';
       }).join('') + '</div>';
     if (A.pesan) h += '<div class="msg ' + A.kelas + '" role="status">' + A.pesan + '</div>';
     if (!d) h += '<div class="ksg">' + (A.sibuk ? 'Memuat…' : '') + '</div>';
     else if (A.tab === 'hari') h += tabHari(d);
     else if (A.tab === 'izin') h += tabIzin(d);
+    else if (A.tab === 'libur') h += tabLibur(d);
     else h += tabAtur(d);
     h += '</div>';
     el.innerHTML = h;
     pasang();
+  }
+
+  // SQL 411: hari libur bersama, rentang tanggal + saklar. Dibaca gaji berjalan, aplikasi Absensi, pengingat HP, dan jatah cuti.
+  function tabLibur(d) {
+    var f = A.fLibur || (A.fLibur = { m: d.hari_ini, s: d.hari_ini, k: '' }), L = d.libur_daftar || [];
+    var h = '<div class="ak-kotak"><b>Tambah hari libur</b><p class="sb" style="margin:4px 0 8px">Berlaku untuk semua staf. Staf tidak perlu absen, tidak dihitung alpa, dan tidak dikirimi pengingat masuk. Untuk libur satu orang saja, pakai Izin & cuti.</p><div class="ak-f">' +
+      '<label>Dari tanggal<input type="date" id="lrMulai" value="' + esc(f.m) + '"></label><label>Sampai tanggal<input type="date" id="lrSelesai" value="' + esc(f.s) + '" min="' + esc(f.m) + '"></label>' +
+      '<label>Nama libur<input type="text" id="lrKet" maxlength="80" placeholder="mis. Nyepi" value="' + esc(f.k) + '"></label>' +
+      '<button type="button" class="tbl pri" id="lrSimpan"' + (A.sibuk ? ' disabled' : '') + '>Jadikan libur</button></div></div>';
+    if (!L.length) return h + '<div class="ksg">Belum ada hari libur.</div>';
+    return h + '<div class="ak-gl"><table class="ak-t"><thead><tr><th>Tanggal</th><th>Libur</th><th>Saklar</th><th></th></tr></thead><tbody>' + L.map(function (x) {
+      var n = Math.round((new Date(x.selesai + 'T12:00:00') - new Date(x.mulai + 'T12:00:00')) / 864e5) + 1;
+      return '<tr><td><b>' + esc(tgl(x.mulai)) + (n > 1 ? ' – ' + esc(tgl(x.selesai)) : '') + '</b><small>' + n + ' hari</small></td><td>' + esc(x.ket) + '</td>' +
+        '<td style="white-space:nowrap"><button type="button" class="ak-sak" role="switch" aria-checked="' + !!x.aktif + '" aria-label="Libur ' + esc(x.ket) + '" data-saklar="' + x.id + '"' + (A.sibuk ? ' disabled' : '') + '><i></i></button> ' + (x.aktif ? 'Libur' : 'Masuk biasa') + '</td>' +
+        '<td>' + (x.aktif ? '' : '<button type="button" class="tbl kcl" data-lhapus="' + x.id + '"' + (A.sibuk ? ' disabled' : '') + '>Hapus</button>') + '</td></tr>';
+    }).join('') + '</tbody></table></div><p class="sb">Hari Minggu sudah libur sendiri, tidak perlu ditambahkan.</p>';
   }
 
   function tabHari(d) {
@@ -119,8 +137,14 @@
       var wfh = izin[s.id] === 'wfh';   // 1 Des 2026 (SQL 248): WFH tetap wajib absen; tanpa absen = alpa
       if (wfh) { var wl = wlap[s.id]; ket.push('<span class="label biru">WFH</span>' + (wl ? '<small>Laporan: ' + esc(wl.isi) + (wl.link ? ' · <a href="' + esc(/^https?:\/\//i.test(wl.link) ? wl.link : 'https://' + wl.link) + '" target="_blank" rel="noopener">link</a>' : '') + '</small>' : (x.masuk ? '<small>Belum isi laporan</small>' : ''))); }
       if (!x.masuk && izin[s.id] && !wfh) { nIzin++; ket.push('<span class="label ok">' + NAMA_IZIN[izin[s.id]] + '</span>'); }
+      else if (!x.masuk && d.libur_umum) ket.push('<span class="label biru">Libur</span>');
       else if (!x.masuk && bukanKerja) ket.push('<span class="label biru">Libur / WFH</span>');
-      if (x.masuk && bukanKerja) {   // masuk di luar hari kerja (mis. Sabtu): tanpa telat/lembur, dibayar upah 1 hari
+      if (x.masuk && d.libur_umum) {   // SQL 411: masuk di hari libur bersama, tanpa telat/lembur (sama dengan hitungan gaji)
+        if (m != null && m > jm + JAM.toleransi) telat--;
+        ket = ket.filter(function (k) { return !/Telat|Lembur|Pulang lewat/.test(k); }); ket.push('<span class="label biru">Masuk saat libur</span>');
+      }
+      else if (!x.masuk && d.libur_umum) { /* libur bersama: bukan "belum absen" */ }
+      else if (x.masuk && bukanKerja) {   // masuk di luar hari kerja (mis. Sabtu): tanpa telat/lembur, dibayar upah 1 hari
         if (m != null && m > jm + JAM.toleransi) telat--;
         ket = ket.filter(function (k) { return !/Telat|Lembur/.test(k); });
         ket.push('<span class="label ok">Masuk ' + HARI[dowT] + ' (upah 1 hari)</span>');
@@ -135,7 +159,7 @@
       return '<tr><td><b>' + esc(s.nama) + '</b><small>' + esc(l ? l.nama : 'Lokasi belum dipilih') + ' · ' + esc(String(s.jam_masuk || '10:00').replace(':', '.')) + '–' + esc(String(s.jam_pulang || '17:00').replace(':', '.')) + '</small></td>' +
         '<td>' + sel(x.masuk, x.masuk_foto, x.masuk_jarak, x.masuk_akurasi) + '</td><td>' + sel(x.pulang, x.pulang_foto, x.pulang_jarak, x.pulang_akurasi) + '</td>' +
         '<td>' + ket.join(' ') + '</td><td style="white-space:nowrap"><button type="button" class="tbl kcl" data-koreksi="' + s.id + '">' + (kr ? 'Tutup' : 'Koreksi') + '</button>' +
-        (!x.masuk && !izin[s.id] && !bukanKerja ? ' <button type="button" class="tbl kcl" data-cepat="sakit" data-staf="' + s.id + '" title="Staf konfirmasi sakit">Sakit</button> <button type="button" class="tbl kcl" data-cepat="izin" data-staf="' + s.id + '">Izin</button>' : '') + '</td></tr>' +
+        (!x.masuk && !izin[s.id] && !bukanKerja && !d.libur_umum ? ' <button type="button" class="tbl kcl" data-cepat="sakit" data-staf="' + s.id + '" title="Staf konfirmasi sakit">Sakit</button> <button type="button" class="tbl kcl" data-cepat="izin" data-staf="' + s.id + '">Izin</button>' : '') + '</td></tr>' +
         (kr ? '<tr><td colspan="5" style="background:var(--latar)"><div class="ak-f">' +
           '<label>Jam masuk<input type="time" id="krMasuk" value="' + esc(String(x.masuk || '').replace('.', ':')) + '"></label>' +
           '<label>Jam pulang<input type="time" id="krPulang" value="' + esc(String(x.pulang || '').replace('.', ':')) + '"></label>' +
@@ -143,7 +167,8 @@
           '<button type="button" class="tbl pri" id="krSimpan" data-staf="' + s.id + '"' + (A.sibuk ? ' disabled' : '') + '>Simpan koreksi</button></div>' +
           '<p class="sb" style="margin:8px 0 0">Kosongkan jam untuk menghapusnya. Koreksi dicatat atas nama akunmu.</p></td></tr>' : '');
     }).join('');
-    var h = (d.uji ? '<div class="msg w"><b>' + esc(d.uji) + '.</b> Absen tanggal ini hanya uji coba, tidak dihitung ke gaji.</div>' : '') +
+    var h = (d.libur_umum ? '<div class="msg ok"><b>Hari libur: ' + esc(d.libur_umum) + '.</b> Staf tidak perlu absen dan tidak dihitung alpa. Ubah di bagian <b>Hari libur</b>.</div>' : '') +
+      (d.uji ? '<div class="msg w"><b>' + esc(d.uji) + '.</b> Absen tanggal ini hanya uji coba, tidak dihitung ke gaji.</div>' : '') +
       '<div class="ak-kotak"><div class="ak-f"><label>Tanggal<input type="date" id="akTgl" value="' + esc(A.tanggal) + '" max="' + esc(d.hari_ini) + '"></label>' +
       '<button type="button" class="tbl" id="akMuat"' + (A.sibuk ? ' disabled' : '') + '>Muat ulang</button></div></div>';
     h += '<div class="ak-kp"><div><span>' + esc(tgl(d.tanggal)) + '</span><b>' + hadir + '/' + aktif.length + '</b><span>hadir</span></div>' +
@@ -298,6 +323,18 @@
     });
     var t = el.querySelector('#akTgl'); if (t) t.onchange = function () { if (t.value) { A.tanggal = t.value; A.koreksi = null; A.pesan = ''; muat(); } };
     var m = el.querySelector('#akMuat'); if (m) m.onclick = function () { A.pesan = ''; muat(); };
+    ['lrMulai', 'lrSelesai', 'lrKet'].forEach(function (i) { var x = el.querySelector('#' + i); if (x) x.onchange = function () {
+      var f = A.fLibur; f[i === 'lrMulai' ? 'm' : i === 'lrSelesai' ? 's' : 'k'] = x.value; if (i === 'lrMulai' && x.value && f.s < x.value) { f.s = x.value; gambar(); } }; });
+    var lr = el.querySelector('#lrSimpan'); if (lr) lr.onclick = function () {
+      var f = A.fLibur; f.k = el.querySelector('#lrKet').value;
+      jalankan('absen_libur_simpan', { p_mulai: f.m || null, p_selesai: f.s || null, p_ket: f.k }, 'Hari libur tersimpan dan langsung berlaku.', function () { A.fLibur = null; }, function (r) { return (r && r.pesan) || ''; });
+    };
+    el.querySelectorAll('[data-saklar]').forEach(function (b) { b.onclick = function () {
+      var x = (A.data.libur_daftar || []).filter(function (q) { return q.id === +b.getAttribute('data-saklar'); })[0]; if (!x) return;
+      if (x.aktif && x.mulai < A.data.hari_ini && !window.confirm('Libur ini sudah lewat. Kalau dimatikan, staf yang tidak absen di tanggal itu dihitung alpa dan gajinya dipotong. Lanjutkan?')) return;
+      jalankan('absen_libur_saklar', { p_id: x.id, p_aktif: !x.aktif }, x.aktif ? 'Libur dimatikan. Tanggal itu jadi hari kerja biasa.' : 'Libur dinyalakan.', null, function (r) { return (r && r.pesan) || ''; });
+    }; });
+    el.querySelectorAll('[data-lhapus]').forEach(function (b) { b.onclick = function () { jalankan('absen_libur_hapus', { p_id: +b.getAttribute('data-lhapus') }, 'Libur dihapus dari daftar.'); }; });
     el.querySelectorAll('[data-koreksi]').forEach(function (b) {
       b.onclick = function () { var id = +b.getAttribute('data-koreksi'); A.koreksi = A.koreksi === id ? null : id; gambar(); };
     });

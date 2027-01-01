@@ -202,7 +202,7 @@
     var jenis = !d.masuk ? 'masuk' : !d.pulang ? 'pulang' : '';
     var h = (d.uji ? '<div class="msg w"><b>' + esc(d.uji) + '.</b> Absen hari ini tercatat sebagai uji coba dan tidak dihitung ke gaji.</div>' : '') +
       (d.wfh ? '<div class="msg ok"><b>Hari ini WFH</b> (disetujui manajemen). Absen tetap pakai selfie dan lokasi HP, tapi tidak dibatasi jarak. Hari WFH tidak dapat uang makan dan tidak dihitung lembur. Sebelum absen pulang, isi laporan kerja di bawah.</div>' : '') +
-      (d.libur ? '<div class="msg ok">Hari ini bukan hari kerja kantormu (libur / WFH), jadi tidak perlu absen dan tidak dihitung telat atau alpa.</div>' : '') +
+      (d.libur_ket ? '<div class="msg ok"><b>Hari ini libur: ' + esc(d.libur_ket) + '.</b> Kamu tidak perlu absen dan tidak dihitung alpa.</div>' : d.libur ? '<div class="msg ok">Hari ini bukan hari kerja kantormu (libur / WFH), jadi tidak perlu absen dan tidak dihitung telat atau alpa.</div>' : '') +
       '<div class="kpl"><div><div class="ab-tgl">' + esc(tglPanjang(d.tanggal)) + '</div><div class="ab-jam" id="abJam">--.--</div></div></div>' +
       '<div class="ab-lok">' + Moscow.svg('toko', 18) + '<span>' + (l ? esc(l.nama) : 'Lokasi belum diatur') + ' <small id="abJarak"></small></span></div>' +
       (d.jam_masuk ? '<p class="ab-catat" style="margin:0">Jam kerjamu: <b>' + esc(d.jam_masuk) + '–' + esc(d.jam_pulang) + '</b> (toleransi telat 15 menit)</p>' : '') +
