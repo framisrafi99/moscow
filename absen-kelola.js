@@ -136,8 +136,8 @@
       var hk = Array.isArray(s.hari_kerja) ? s.hari_kerja : [1, 2, 3, 4, 5, 6], dowT = new Date(String(d.tanggal) + 'T12:00:00').getDay(), bukanKerja = hk.indexOf(dowT) === -1;
       var wfh = izin[s.id] === 'wfh';   // 1 Des 2026 (SQL 248): WFH tetap wajib absen; tanpa absen = alpa
       if (wfh) { var wl = wlap[s.id]; ket.push('<span class="label biru">WFH</span>' + (wl ? '<small>Laporan: ' + esc(wl.isi) + (wl.link ? ' · <a href="' + esc(/^https?:\/\//i.test(wl.link) ? wl.link : 'https://' + wl.link) + '" target="_blank" rel="noopener">link</a>' : '') + '</small>' : (x.masuk ? '<small>Belum isi laporan</small>' : ''))); }
-      if (!x.masuk && izin[s.id] && !wfh) { nIzin++; ket.push('<span class="label ok">' + NAMA_IZIN[izin[s.id]] + '</span>'); }
-      else if (!x.masuk && d.libur_umum) ket.push('<span class="label biru">Libur</span>');
+      if (!x.masuk && d.libur_umum) ket.push('<span class="label biru">Libur</span>' + (izin[s.id] ? '<small>' + NAMA_IZIN[izin[s.id]] + ' tidak dihitung di hari libur</small>' : ''));
+      else if (!x.masuk && izin[s.id] && !wfh) { nIzin++; ket.push('<span class="label ok">' + NAMA_IZIN[izin[s.id]] + '</span>'); }
       else if (!x.masuk && bukanKerja) ket.push('<span class="label biru">Libur / WFH</span>');
       if (x.masuk && d.libur_umum) {   // SQL 411: masuk di hari libur bersama, tanpa telat/lembur (sama dengan hitungan gaji)
         if (m != null && m > jm + JAM.toleransi) telat--;
