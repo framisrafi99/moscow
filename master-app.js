@@ -33,7 +33,7 @@
       { grup: 'KEUANGAN' },
       { k: 'uang', nm: 'Accounting' }, { k: 'buku', nm: 'Pembukuan per form', pendek: 'Pembukuan', ik: 'laporan' }, { k: 'laporan', nm: 'Laporan konsultan pajak', ik: 'laporan' },
       { grup: 'SISTEM' },
-      { k: 'jaga', nm: 'Pusat agen', ik: 'laporan' }, { k: 'atur', nm: 'Pengaturan' },
+      { k: 'jaga', nm: 'Pusat agen', ik: 'laporan' }, { k: 'skill', nm: 'Skill Claude', ik: 'nota', pendek: 'Skill' }, { k: 'atur', nm: 'Pengaturan' },
       // 17 Nov 2026: menu dirapikan. Jalan pintas Produk / Pemasok / Pelanggan dihapus (isinya ada di Pengaturan dan Purchasing),
       // Payroll + Absensi staf digabung, Master Data lama dipindah ke dalam Pengaturan.
       { grup: 'BUKA APLIKASI LAIN' },
@@ -61,7 +61,7 @@
     bawah: ['beranda', 'setuju', 'gudang', 'uang', 'lain'],
     pindah: function (k, m) { document.documentElement.classList.toggle('m-bx', k === 'beranda');
       if (k === 'iklan' && window.Iklan) Iklan.muat($('bIklan'), sb);
-      if (k === 'upload') gambarUpload(); if (k === 'buku' && window.Buku) Buku.gambar($('bBuku'), { sb: sb }); if (k === 'laporan' && window.LaporanPajak && !LaporanPajak.dimuat) { LaporanPajak.dimuat = true; LaporanPajak.gambar($('bLaporan'), { sb: sb }); } if ($('lamaJudul')) $('lamaJudul').textContent = m.nm + ' masih di Master Data lama'; if (KEL_JUAL[k]) { J.kel = k; if (KEL_JUAL[k].indexOf(J.bagian) === -1) J.bagian = KEL_JUAL[k][0]; if (!J.mulai) { J.mulai = true; siapJual(); } else { gambarJual(); gambarJualIsi(); } } if (k === 'label' && window.LabelBarcode) LabelBarcode.gambar($('bLabel'), sb); if (k === 'cekkirim' && window.CekKirim) CekKirim.gambar($('bCekKirim'), sb); if (k === 'riwayat' && !RW.mulai) { RW.mulai = true; siapRiwayat(); } if (k === 'atur' && !AT.mulai) { AT.mulai = true; muatAtur(); } if (k === 'jaga' && window.PenjagaSistem) window.PenjagaSistem.gambar($('bJaga'), { sb: sb }); },
+      if (k === 'upload') gambarUpload(); if (k === 'buku' && window.Buku) Buku.gambar($('bBuku'), { sb: sb }); if (k === 'laporan' && window.LaporanPajak && !LaporanPajak.dimuat) { LaporanPajak.dimuat = true; LaporanPajak.gambar($('bLaporan'), { sb: sb }); } if ($('lamaJudul')) $('lamaJudul').textContent = m.nm + ' masih di Master Data lama'; if (KEL_JUAL[k]) { J.kel = k; if (KEL_JUAL[k].indexOf(J.bagian) === -1) J.bagian = KEL_JUAL[k][0]; if (!J.mulai) { J.mulai = true; siapJual(); } else { gambarJual(); gambarJualIsi(); } } if (k === 'label' && window.LabelBarcode) LabelBarcode.gambar($('bLabel'), sb); if (k === 'cekkirim' && window.CekKirim) CekKirim.gambar($('bCekKirim'), sb); if (k === 'riwayat' && !RW.mulai) { RW.mulai = true; siapRiwayat(); } if (k === 'atur' && !AT.mulai) { AT.mulai = true; muatAtur(); } if (k === 'skill' && window.SkillKu) SkillKu.gambar($('bSkill'), sb); if (k === 'jaga' && window.PenjagaSistem) window.PenjagaSistem.gambar($('bJaga'), { sb: sb }); },
     siap: function (ctx) {
       // 2 Des 2026 (SQL 258): jumlah permintaan baru dari konsultan pajak di menu "Konsultan pajak".
       var cekSaran = function () { M.sb.rpc('konsultan_saran_daftar').then(function (r) { var d = r && r.data; if (d && d.ok) M.badge('app-konsultan', (d.rows || []).filter(function (x) { return x.status === 'baru'; }).length); }, function () { }); };
