@@ -25,7 +25,6 @@
     if (saluran && alat && alat.gatt.connected) return;
     if (!alat) {
       var d = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: KENAL.map(function (x) { return x[0]; }) });
-      if (/^RPP/i.test(d.name || '')) throw galat('"' + d.name + '" adalah printer struk kecil, bukan printer label. Pilih printer label (misalnya XP-420B).');
       alat = d;
     }
     saluran = null;

@@ -422,7 +422,7 @@
   function panelBt() {
     if (!window.LabelBT) return '';
     return '<div class="lb-pos"><b>Cetak lewat Bluetooth (uji coba)</b>' + (window.LabelBT.ada() ?
-      '<p class="sb" style="margin:4px 0 10px">Bisa dari HP Android. Nyalakan printer label, lalu tes 1 baris dulu. Saat daftar Bluetooth muncul, pilih nama printer labelnya, misalnya XP-420B.</p><div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      '<p class="sb" style="margin:4px 0 10px">Bisa dari HP Android. Nyalakan printer label, lalu tes 1 baris dulu. Saat daftar Bluetooth muncul, pilih nama printer labelnya.</p><div style="display:flex;gap:8px;flex-wrap:wrap">' +
       '<button type="button" class="tbl" id="lbBtTes">Tes 1 baris</button><button type="button" class="tbl pri" id="lbBt" disabled>Cetak lewat Bluetooth</button><button type="button" class="tbl" id="lbBtGanti">Ganti printer &amp; tes</button></div><div id="lbBtInfo" role="status" style="margin-top:10px"></div>' :
       '<p class="sb" style="margin:4px 0 0">Browser ini belum mendukung. Buka aplikasi ini di Chrome pada HP Android, atau Chrome / Edge di laptop. iPhone tidak bisa.</p>') + '</div>';
   }
