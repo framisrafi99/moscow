@@ -102,7 +102,7 @@
     var K = kelWarna();
     return '<label>Nama ' + (S.jenis === 'warna' ? 'warna' : 'pigment campuran') + '<input id="rsbBNm" maxlength="40" autocomplete="off" value="' + esc(S.bNm) + '" placeholder="mis. Ochre"></label>' +
       (K.length > 1 ? '<label>Untuk produk<br><select id="rsbBKel" style="width:100%;margin-top:3px"><option value="">Pilih kelompok</option>' + K.map(function (k) { return '<option' + (k === S.bKel ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select></label>' : '') +
-      '<div class="kc" style="margin:8px 0">' + (S.jenis === 'warna' ? 'Nama harus sama persis dengan nama warna di produk. Kalau berbeda, laporan produksi tidak akan memotong stok bahannya.' : 'Pigment ini akan punya stok sendiri dalam gram, mulai dari 0.') + '</div>';
+      '<div class="kc" style="margin:8px 0">' + (S.jenis === 'warna' ? 'Nama harus sama persis dengan nama warna di produk. Kalau berbeda, laporan produksi tidak akan memotong stok bahannya.' : 'Kalau namanya sudah ada di daftar pigment (mis. Navy Blue), hasilnya menambah stok pigment itu dan dipakai bersama untuk Leather dan Waterbased. Kalau belum ada, pigment ini punya stok baru dalam gram, mulai dari 0.') + '</div>';
   }
   function layarUbah() {
     var r = satu(), h = S.d.riwayat.filter(function (x) { return x.j === r.j && x.kunci === r.id; });
