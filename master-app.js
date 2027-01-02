@@ -1199,7 +1199,7 @@
   // ======================= BAGI HASIL PRODUK KENKA (Mike / Junior) - SQL 133 =======================
   // Margin = penjualan (setelah diskon, dikurangi retur) - HPP - potongan platform masing-masing saluran - bagian toko consignment.
   // Skema: Sole Sauce (K017, K018) Mike 50% / Junior 50%; produk Kenka lain Mike 30% / Junior 70%.
-  // Mulai Des 2026 (diputuskan 2 Jan 2027): HPP ditanggung Junior saja. Mike = persentase x margin SEBELUM HPP; Junior = sisanya dikurangi seluruh HPP. Okt & Nov 2026 tetap cara lama.
+  // Mulai Des 2026 (diputuskan 2 Jan 2027): HPP DAN iklan Kenka dipotong dulu, sisanya baru dibagi (sql/417). Okt & Nov 2026 tetap tanpa iklan.
   var KENKA = [['K002', 'Kenka Deo Fresh Linen 100ml'], ['K004', 'Kenka Deo Lavender 100ml'], ['K003', 'Kenka Deo Fresh Linen 1 L'], ['K005', 'Kenka Deo Lavender 1 L'],
     ['K010', 'Kenka Klin 100ml'], ['K011', 'Kenka Klin 1 L'], ['K012', 'Kenka Klin 5 L'], ['K013', 'Kenka Leather Balm 30ml'], ['K014', 'Kenka Leather Balm 50ml'],
     ['K017', 'Kenka Sole Sauce 100ml'], ['K018', 'Kenka Sole Sauce 1 L']];
@@ -1209,7 +1209,20 @@
   var KH = { bulan: '', data: {}, muat: {}, pdf: null, pilih: {} };
   var KENKA_BAHAN = /texaphon|lexaine|nacl|atinsoft|jerigen 5|hidrogen|peroxide|fragrance|almond|castor|peg ?40|beeswax|shea|kaleng pomade/i;
   function noKenka(b) { return 'BHK-' + String(b || '').slice(2, 4) + String(b || '').slice(5, 7) + '-001'; }
-  function hitungKenka(d, bh) {
+  // Biaya iklan per saluran + produk. Shopee: biaya tiap halaman produk, dibagi ke kodenya menurut penjualan. TikTok: total iklan x porsi penjualan (perkiraan).
+  function iklanKenka(d, ik) {
+    var o = {}, V = {}, tk = 0; if (!kenkaBaru(d.bulan) || !ik || !ik.ok) return o;
+    (d.jual || []).forEach(function (r) { V[r[0] + '|' + r[1]] = Number(r[3]) || 0; });
+    (ik.shopee || []).forEach(function (x) {
+      var t = x.kode.reduce(function (a, k) { return a + (V['Shopee|' + k] || 0); }, 0);
+      x.kode.forEach(function (k, i) { var b = (Number(x.b) || 0) * (t ? (V['Shopee|' + k] || 0) / t : i ? 0 : 1); if (b) o['Shopee|' + k] = (o['Shopee|' + k] || 0) + b; });
+    });
+    (d.dana || []).forEach(function (x) { if (x.pf === 'Tokopedia') tk = Math.abs(Number(x.pend) || 0); });
+    if (tk) Object.keys(V).forEach(function (k) { if (k.indexOf('Tokopedia|') === 0) o[k] = (Number(ik.tiktok) || 0) * V[k] / tk; });
+    return o;
+  }
+  function hitungKenka(d, bh, ik) {
+    var IK = iklanKenka(d, ik);
     var nama = {}, urut = {}; KENKA.forEach(function (x, i) { nama[x[0]] = x[1]; urut[x[0]] = i; });
     var rate = {}, bagi = {}, ket = {};
     (d.dana || []).forEach(function (x) { var p = Math.abs(Number(x.pend) || 0), b = Math.abs(Number(x.biaya) || 0); rate[x.pf] = p ? b / p : 0; });
@@ -1224,21 +1237,21 @@
       var s = r[0], k = r[1], q = Number(r[2]) || 0, v = Number(r[3]) || 0;
       var namaS = KENKA_SAL[s] || s, rt = rate[s] !== undefined ? rate[s] : 0, bg = bagi[s] !== undefined ? bagi[s] : 1;
       if (/^Consignment/.test(s) && bagi[s] === undefined) kurang.push(s);
-      var h = (Number(hpp[k]) || 0) * q, pot = v * rt, sisa = v - h - pot, bt = sisa * (1 - bg), m = sisa - bt;
-      var pm = KENKA_MIKE50[k] ? 0.5 : 0.3, mk = (kenkaBaru(d.bulan) ? m + h : m) * pm, jn = m - mk;
-      var a = sal[namaS] || (sal[namaS] = { n: namaS, rate: rt, ket: ket[s] || '', q: 0, v: 0, h: 0, pot: 0, bt: 0, m: 0, mk: 0, jn: 0 });
-      var b = prod[k] || (prod[k] = { k: k, n: nama[k] || k, mk50: !!KENKA_MIKE50[k], q: 0, v: 0, h: 0, pot: 0, m: 0, mk: 0, jn: 0 });
-      [a, b].forEach(function (o) { o.q += q; o.v += v; o.h += h; o.m += m; o.mk += mk; o.jn += jn; });
+      var h = (Number(hpp[k]) || 0) * q, pot = v * rt, sisa = v - h - pot, bt = sisa * (1 - bg), ikl = IK[s + '|' + k] || 0, m = sisa - bt - ikl;
+      var pm = KENKA_MIKE50[k] ? 0.5 : 0.3, mk = m * pm, jn = m - mk;
+      var a = sal[namaS] || (sal[namaS] = { n: namaS, rate: rt, ket: ket[s] || '', q: 0, v: 0, h: 0, pot: 0, bt: 0, ik: 0, m: 0, mk: 0, jn: 0 });
+      var b = prod[k] || (prod[k] = { k: k, n: nama[k] || k, mk50: !!KENKA_MIKE50[k], q: 0, v: 0, h: 0, pot: 0, ik: 0, m: 0, mk: 0, jn: 0 });
+      [a, b].forEach(function (o) { o.q += q; o.v += v; o.h += h; o.ik += ikl; o.m += m; o.mk += mk; o.jn += jn; });
       a.pot += pot; a.bt += bt; b.pot += pot + bt;
     });
     var S = Object.keys(sal).map(function (x) { return sal[x]; }), P = Object.keys(prod).map(function (x) { return prod[x]; }).sort(function (a, b) { return urut[a.k] - urut[b.k]; });
-    var bul = function (o) { ['v', 'h', 'pot', 'bt', 'm', 'mk', 'jn'].forEach(function (f) { if (o[f] !== undefined) o[f] = Math.round(o[f]); }); return o; };
+    var bul = function (o) { ['v', 'h', 'pot', 'bt', 'ik', 'm', 'mk', 'jn'].forEach(function (f) { if (o[f] !== undefined) o[f] = Math.round(o[f]); }); return o; };
     S.forEach(bul); P.forEach(bul);
     var urutS = ['Shopee Official', 'TikTok Shop Official', 'Lazada Official', 'Toko Offline', 'Consignment Medan', 'Consignment Sidoarjo', 'Consignment Renon'];
     S.sort(function (a, b) { var i = urutS.indexOf(a.n), j = urutS.indexOf(b.n); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
-    var tot = { q: 0, v: 0, h: 0, pot: 0, bt: 0, m: 0, mk: 0, jn: 0 };
+    var tot = { q: 0, v: 0, h: 0, pot: 0, bt: 0, ik: 0, m: 0, mk: 0, jn: 0 };
     S.forEach(function (x) { Object.keys(tot).forEach(function (f) { tot[f] += x[f] || 0; }); });
-    return { bulan: d.bulan, saluran: S, produk: P, tot: tot, mike: tot.mk, junior: tot.jn, kurang: kurang, skema: kenkaBaru(d.bulan) ? 'hpp-junior' : 'bersama' };
+    return { bulan: d.bulan, saluran: S, produk: P, tot: tot, mike: tot.mk, junior: tot.jn, kurang: kurang, skema: kenkaBaru(d.bulan) ? 'iklan-dulu' : 'bersama', iklan: kenkaBaru(d.bulan) ? { shopee: Math.round(S.reduce(function (a, x) { return a + (x.n === 'Shopee Official' ? x.ik : 0); }, 0)), tiktok: Math.round(S.reduce(function (a, x) { return a + (x.n === 'TikTok Shop Official' ? x.ik : 0); }, 0)), lengkap: !!(ik && ik.ok && ik.lengkap) } : null };
   }
   async function gambarKenka(el) {
     if (!KH.bulan) KH.bulan = bulanMundur(1);
@@ -1254,8 +1267,10 @@
           if (r.error) throw new Error(r.error.message);
           if (!r.data || r.data.ok === false) throw new Error((r.data && r.data.pesan) || 'Data tidak tersedia.');
           var bh = r.data.terbit ? null : await window.BagiHasilMd.hitung(sb, bln);
+          var ik = null;
+          if (!r.data.terbit && kenkaBaru(bln)) { var ri = await sb.rpc('kenka_iklan', { p_bulan: bln, p_kode: KENKA.map(function (x) { return x[0]; }) }); if (ri.error || !ri.data || !ri.data.ok) throw new Error('Biaya iklan Kenka gagal dibaca. ' + ((ri.error && ri.error.message) || (ri.data && ri.data.pesan) || '')); ik = ri.data; }
           var bl = await sb.rpc('kenka_bh_beli', { p_bulan: bln });
-          KH.data[bln] = { ok: true, raw: r.data, H: r.data.terbit ? r.data.terbit.data : hitungKenka(r.data, bh), terbit: r.data.terbit, beli: Array.isArray(bl.data) ? bl.data : [] };
+          KH.data[bln] = { ok: true, raw: r.data, H: r.data.terbit ? r.data.terbit.data : hitungKenka(r.data, bh, ik), terbit: r.data.terbit, beli: Array.isArray(bl.data) ? bl.data : [] };
         } catch (e) { KH.data[bln] = { ok: false, pesan: e.message || String(e) }; }
         KH.muat[bln] = false;
         if (J.bagian === 'kenka' && KH.bulan === bln && $('jIsi')) gambarKenka($('jIsi'));
@@ -1267,17 +1282,18 @@
     h += '<p class="tl">' + esc(bulanTeks(bln)) + (T ? ' · invoice ' + esc(T.no) + ' sudah terbit (angka dikunci)' : sejak ? ' sampai hari ini (belum final)' : ' · belum terbit, angka masih bisa berubah') + '</p>';
     h += '<div class="kp">' +
       '<div class="kt"><span class="l">Penjualan produk Kenka</span><span class="v angka">' + jt(H.tot.v) + '</span><span class="k">' + fmt(H.tot.q) + ' pcs · HPP ' + jt(H.tot.h) + '</span></div>' +
-      '<div class="kt"><span class="l">Margin dibagi</span><span class="v angka">' + jt(H.tot.m) + '</span><span class="k">setelah potongan platform & bagian toko</span></div>' +
-      '<div class="kt"><span class="l">Bagian Mike</span><span class="v angka">' + rp(H.mike) + '</span><span class="k">30% · Sole Sauce 50%' + (H.skema === 'hpp-junior' ? ', tanpa potongan bahan' : '') + '</span></div>' +
-      '<div class="kt"><span class="l">Bagian Junior</span><span class="v angka">' + rp(H.junior) + '</span><span class="k">' + (H.skema === 'hpp-junior' ? rp(H.junior + H.tot.h) + ' dikurangi HPP ' + rp(H.tot.h) : '70% · Sole Sauce 50%') + '</span></div></div>';
-    h += '<div class="cd"><div class="kpl"><h3>Per saluran</h3><span class="sb">' + esc(bulanTeks(bln)) + '</span></div><div class="gulir"><table class="tabel"><thead><tr><th>Saluran</th><th class="r">Pcs</th><th class="r">Penjualan</th><th class="r">HPP</th><th class="r">Potongan platform</th><th class="r">Bagian toko</th><th class="r">Margin</th><th class="r">Mike</th><th class="r">Junior</th></tr></thead><tbody>' +
+      '<div class="kt"><span class="l">Margin dibagi</span><span class="v angka">' + jt(H.tot.m) + '</span><span class="k">setelah potongan platform, bagian toko' + (H.iklan ? ', dan iklan ' + jt(H.tot.ik) : '') + '</span></div>' +
+      '<div class="kt"><span class="l">Bagian Mike</span><span class="v angka">' + rp(H.mike) + '</span><span class="k">30% · Sole Sauce 50%</span></div>' +
+      '<div class="kt"><span class="l">Bagian Junior</span><span class="v angka">' + rp(H.junior) + '</span><span class="k">70% · Sole Sauce 50%</span></div></div>';
+    h += '<div class="cd"><div class="kpl"><h3>Per saluran</h3><span class="sb">' + esc(bulanTeks(bln)) + '</span></div><div class="gulir"><table class="tabel"><thead><tr><th>Saluran</th><th class="r">Pcs</th><th class="r">Penjualan</th><th class="r">HPP</th><th class="r">Potongan platform</th><th class="r">Bagian toko</th>' + (H.iklan ? '<th class="r">Iklan</th>' : '') + '<th class="r">Margin</th><th class="r">Mike</th><th class="r">Junior</th></tr></thead><tbody>' +
       H.saluran.map(function (x) {
-        return '<tr><td>' + esc(x.n) + '<small>potongan ' + String(Math.round((x.rate || 0) * 1000) / 10).replace('.', ',') + '%' + (x.ket ? ' · ' + esc(x.ket) : '') + '</small></td><td class="r angka">' + fmt(x.q) + '</td><td class="r angka">' + rp(x.v) + '</td><td class="r angka">' + rp(x.h) + '</td><td class="r angka">' + rp(x.pot) + '</td><td class="r angka">' + (x.bt ? rp(x.bt) : '-') + '</td><td class="r angka"><b>' + rp(x.m) + '</b></td><td class="r angka">' + rp(x.mk) + '</td><td class="r angka">' + rp(x.jn) + '</td></tr>';
-      }).join('') + '<tr class="tot"><td><b>Total</b></td><td class="r angka"><b>' + fmt(H.tot.q) + '</b></td><td class="r angka"><b>' + rp(H.tot.v) + '</b></td><td class="r angka"><b>' + rp(H.tot.h) + '</b></td><td class="r angka"><b>' + rp(H.tot.pot) + '</b></td><td class="r angka"><b>' + rp(H.tot.bt) + '</b></td><td class="r angka"><b>' + rp(H.tot.m) + '</b></td><td class="r angka"><b>' + rp(H.mike) + '</b></td><td class="r angka"><b>' + rp(H.junior) + '</b></td></tr></tbody></table></div></div>';
-    h += '<div class="cd"><div class="kpl"><h3>Per produk</h3></div><div class="gulir"><table class="tabel"><thead><tr><th>Produk</th><th class="r">Pcs</th><th class="r">Penjualan</th><th class="r">HPP</th><th class="r">Potongan & bagian toko</th><th class="r">Margin</th><th class="r">Mike / Junior</th><th class="r">Mike</th><th class="r">Junior</th></tr></thead><tbody>' +
+        return '<tr><td>' + esc(x.n) + '<small>potongan ' + String(Math.round((x.rate || 0) * 1000) / 10).replace('.', ',') + '%' + (x.ket ? ' · ' + esc(x.ket) : '') + '</small></td><td class="r angka">' + fmt(x.q) + '</td><td class="r angka">' + rp(x.v) + '</td><td class="r angka">' + rp(x.h) + '</td><td class="r angka">' + rp(x.pot) + '</td><td class="r angka">' + (x.bt ? rp(x.bt) : '-') + '</td>' + (H.iklan ? '<td class="r angka">' + (x.ik ? rp(x.ik) : '-') + '</td>' : '') + '<td class="r angka"><b>' + rp(x.m) + '</b></td><td class="r angka">' + rp(x.mk) + '</td><td class="r angka">' + rp(x.jn) + '</td></tr>';
+      }).join('') + '<tr class="tot"><td><b>Total</b></td><td class="r angka"><b>' + fmt(H.tot.q) + '</b></td><td class="r angka"><b>' + rp(H.tot.v) + '</b></td><td class="r angka"><b>' + rp(H.tot.h) + '</b></td><td class="r angka"><b>' + rp(H.tot.pot) + '</b></td><td class="r angka"><b>' + rp(H.tot.bt) + '</b></td>' + (H.iklan ? '<td class="r angka"><b>' + rp(H.tot.ik) + '</b></td>' : '') + '<td class="r angka"><b>' + rp(H.tot.m) + '</b></td><td class="r angka"><b>' + rp(H.mike) + '</b></td><td class="r angka"><b>' + rp(H.junior) + '</b></td></tr></tbody></table></div></div>';
+    h += '<div class="cd"><div class="kpl"><h3>Per produk</h3></div><div class="gulir"><table class="tabel"><thead><tr><th>Produk</th><th class="r">Pcs</th><th class="r">Penjualan</th><th class="r">HPP</th><th class="r">Potongan & bagian toko</th>' + (H.iklan ? '<th class="r">Iklan</th>' : '') + '<th class="r">Margin</th><th class="r">Mike / Junior</th><th class="r">Mike</th><th class="r">Junior</th></tr></thead><tbody>' +
       H.produk.map(function (x) {
-        return '<tr><td>' + esc(x.n) + '<small>' + esc(x.k) + '</small></td><td class="r angka">' + fmt(x.q) + '</td><td class="r angka">' + rp(x.v) + '</td><td class="r angka">' + rp(x.h) + '</td><td class="r angka">' + rp(x.pot) + '</td><td class="r angka"><b>' + rp(x.m) + '</b></td><td class="r">' + (x.mk50 ? '50 / 50' : '30 / 70') + '</td><td class="r angka">' + rp(x.mk) + '</td><td class="r angka">' + rp(x.jn) + '</td></tr>';
+        return '<tr><td>' + esc(x.n) + '<small>' + esc(x.k) + '</small></td><td class="r angka">' + fmt(x.q) + '</td><td class="r angka">' + rp(x.v) + '</td><td class="r angka">' + rp(x.h) + '</td><td class="r angka">' + rp(x.pot) + '</td>' + (H.iklan ? '<td class="r angka">' + (x.ik ? rp(x.ik) : '-') + '</td>' : '') + '<td class="r angka"><b>' + rp(x.m) + '</b></td><td class="r">' + (x.mk50 ? '50 / 50' : '30 / 70') + '</td><td class="r angka">' + rp(x.mk) + '</td><td class="r angka">' + rp(x.jn) + '</td></tr>';
       }).join('') + '</tbody></table></div></div>';
+    if (H.iklan && !H.iklan.lengkap && !T) h += '<div class="msg w">Biaya iklan bulan ini belum lengkap (iklan TikTok tercatat setelah laporan dana bulan itu masuk, biasanya tanggal 2-10). Jangan terbitkan dulu.</div>';
     if (H.kurang && H.kurang.length) h += '<div class="msg w">Hitungan bagi hasil toko belum tersedia untuk ' + esc(H.kurang.join(', ')) + '; bagian toko belum dipotong.</div>';
     var simpan = {}; try { simpan = JSON.parse(localStorage.getItem('kenkaCatatan') || '{}') || {}; } catch (e) { simpan = {}; }
     // Lampiran pengeluaran bahan baku Kenka (dibeli dengan uang Moscow) - hanya keterangan, tidak mengubah bagi hasil.
@@ -1308,7 +1324,7 @@
         '<button type="button" class="tbl pri" id="khTerbit"' + (sejak ? ' disabled title="Bulan berjalan belum selesai"' : '') + '>Terbitkan & catat ke Accounting</button></div>' +
         '<p class="sb" style="margin-top:6px">Tanggal bawaan = akhir bulan bagi hasil. Angka dikunci, lalu tercatat 2 uang keluar dari Rekening PT (bagian Mike dan bagian Junior) dengan kategori "Bonus bagi hasil Kenka" (biaya operasional).</p></div>';
     }
-    h += '<p class="sb">Margin = penjualan (harga setelah diskon, dikurangi retur) − HPP − potongan platform masing-masing saluran (dari laporan dana cair) − bagian toko consignment. Skema: produk Kenka Mike 30% / Junior 70%, Kenka Sole Sauce 50% / 50%.' + (H.skema === 'hpp-junior' ? ' HPP ditanggung Junior saja: bagian Mike dihitung sebelum HPP dipotong.' : '') + ' Reseller tidak termasuk.</p>';
+    h += '<p class="sb">Margin = penjualan (harga setelah diskon, dikurangi retur) − HPP − potongan platform masing-masing saluran (dari laporan dana cair) − bagian toko consignment. Skema: produk Kenka Mike 30% / Junior 70%, Kenka Sole Sauce 50% / 50%.' + (H.iklan ? ' Iklan Kenka ' + rp(H.tot.ik) + ' (Shopee ' + rp(H.iklan.shopee) + ', TikTok ' + rp(H.iklan.tiktok) + ' perkiraan) sudah dipotong dari margin.' : '') + ' Reseller tidak termasuk.</p>';
     KH.pdf = { bulan: bln, H: H, T: T, bahan: (d.beli || []).filter(function (x) { return pil[x.no]; }).map(function (x) { return (((T && T.data && T.data.bahan) || []).filter(function (y) { return y.no === x.no; })[0]) || x; }) };
     el.innerHTML = h; pasangKenka(el);
   }
@@ -1339,29 +1355,34 @@
     y += 8;
     var gaya = { theme: 'grid', margin: { left: L, right: L }, styles: { fontSize: 7.6, cellPadding: 1.6, textColor: tinta }, headStyles: { fillColor: biru, textColor: 255, fontSize: 7.4 },
       footStyles: { fillColor: [232, 247, 252], textColor: tinta, fontStyle: 'bold' } };
+    var ikl = function (a, i, b) { return H.iklan ? a.concat([i], b) : a.concat(b); };
     var kanan = function (mulai) { return function (h) { if (h.column.index >= mulai) h.cell.styles.halign = 'right'; }; };
-    doc.autoTable(Object.assign({ startY: y, head: [['Saluran', 'Pcs', 'Penjualan', 'HPP', 'Pot. platform', 'Bag. toko', 'Margin', 'Mike', 'Junior']],
-      body: H.saluran.map(function (x) { return [x.n + ' (' + String(Math.round((x.rate || 0) * 1000) / 10).replace('.', ',') + '%)', fmt(x.q), fmt(x.v), fmt(x.h), fmt(x.pot), x.bt ? fmt(x.bt) : '-', fmt(x.m), fmt(x.mk), fmt(x.jn)]; }),
-      foot: [['Total', fmt(H.tot.q), fmt(H.tot.v), fmt(H.tot.h), fmt(H.tot.pot), fmt(H.tot.bt), fmt(H.tot.m), fmt(H.mike), fmt(H.junior)]], didParseCell: kanan(1) }, gaya));
+    doc.autoTable(Object.assign({ startY: y, head: [ikl(['Saluran', 'Pcs', 'Penjualan', 'HPP', 'Pot. platform', 'Bag. toko'], 'Iklan', ['Margin', 'Mike', 'Junior'])],
+      body: H.saluran.map(function (x) { return ikl([x.n + ' (' + String(Math.round((x.rate || 0) * 1000) / 10).replace('.', ',') + '%)', fmt(x.q), fmt(x.v), fmt(x.h), fmt(x.pot), x.bt ? fmt(x.bt) : '-'], x.ik ? fmt(x.ik) : '-', [fmt(x.m), fmt(x.mk), fmt(x.jn)]); }),
+      foot: [ikl(['Total', fmt(H.tot.q), fmt(H.tot.v), fmt(H.tot.h), fmt(H.tot.pot), fmt(H.tot.bt)], fmt(H.tot.ik), [fmt(H.tot.m), fmt(H.mike), fmt(H.junior)])], didParseCell: kanan(1) }, gaya));
     y = doc.lastAutoTable.finalY + 6;
-    doc.autoTable(Object.assign({ startY: y, head: [['Produk', 'Pcs', 'Penjualan', 'HPP', 'Pot. + bag. toko', 'Margin', 'Mike/Jun', 'Mike', 'Junior']],
-      body: H.produk.map(function (x) { return [x.n, fmt(x.q), fmt(x.v), fmt(x.h), fmt(x.pot), fmt(x.m), x.mk50 ? '50 / 50' : '30 / 70', fmt(x.mk), fmt(x.jn)]; }),
-      foot: [['Total', fmt(H.tot.q), fmt(H.tot.v), fmt(H.tot.h), fmt(H.tot.pot + H.tot.bt), fmt(H.tot.m), '', fmt(H.mike), fmt(H.junior)]], didParseCell: kanan(1) }, gaya));
+    doc.autoTable(Object.assign({ startY: y, head: [ikl(['Produk', 'Pcs', 'Penjualan', 'HPP', 'Pot. + bag. toko'], 'Iklan', ['Margin', 'Mike/Jun', 'Mike', 'Junior'])],
+      body: H.produk.map(function (x) { return ikl([x.n, fmt(x.q), fmt(x.v), fmt(x.h), fmt(x.pot)], x.ik ? fmt(x.ik) : '-', [fmt(x.m), x.mk50 ? '50 / 50' : '30 / 70', fmt(x.mk), fmt(x.jn)]); }),
+      foot: [ikl(['Total', fmt(H.tot.q), fmt(H.tot.v), fmt(H.tot.h), fmt(H.tot.pot + H.tot.bt)], fmt(H.tot.ik), [fmt(H.tot.m), '', fmt(H.mike), fmt(H.junior)])], didParseCell: kanan(1) }, gaya));
     y = doc.lastAutoTable.finalY + 6;
     if (y > 225) { doc.addPage(); kepala(); y = 48; }
     doc.setFillColor(11, 35, 64); doc.rect(L, y, W, 18, 'F'); doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text('BAGIAN MIKE', L + 4, y + 6.5); doc.text('BAGIAN FRANCOIS JUNIOR BOGAARD', L + W / 2 + 4, y + 6.5);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(rpPdf(H.mike), L + 4, y + 14); doc.text(rpPdf(H.junior), L + W / 2 + 4, y + 14);
     y += 24;
-    if (H.skema === 'hpp-junior') {
-      doc.autoTable(Object.assign({ startY: y - 1, head: [['Cara menghitung', 'Mike', 'Junior', 'Jumlah']], body: [['Hasil penjualan setelah potongan platform & bagian toko, sebelum bahan', fmt(H.mike), fmt(H.junior + H.tot.h), fmt(H.tot.m + H.tot.h)], ['Dikurangi biaya bahan (HPP) yang dibelanjakan Moscow, ditanggung Junior', '-', '-' + fmt(H.tot.h), '-' + fmt(H.tot.h)]],
-        foot: [['Diterima', fmt(H.mike), fmt(H.junior), fmt(H.tot.m)]], didParseCell: kanan(1) }, gaya));
-      y = doc.lastAutoTable.finalY + 6;
-    }
+    if (H.iklan) {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor.apply(doc, biru); doc.text('Keterangan', L, y); y += 4.4;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor.apply(doc, tinta);
+      ['Penjualan ' + rpPdf(H.tot.v) + ' dikurangi potongan platform dan bagian toko ' + rpPdf(H.tot.pot + H.tot.bt) + ', bahan (HPP) produk yang laku ' + rpPdf(H.tot.h) + ', dan iklan Kenka ' + rpPdf(H.tot.ik) + '. Sisanya ' + rpPdf(H.tot.m) + ' dibagi.',
+        'Pembagian: Kenka Sole Sauce Mike 50% / Junior 50%; produk Kenka lain Mike 30% / Junior 70%.',
+        'Bahan dan iklan dibelanjakan oleh Moscow, jadi dipotong lebih dulu untuk mengganti uang Moscow dan tidak dipotong lagi dari bagian siapa pun.',
+        'Iklan Shopee ' + rpPdf(H.iklan.shopee) + ' dari biaya iklan tiap produk Kenka, termasuk PPN. Iklan TikTok/Tokopedia ' + rpPdf(H.iklan.tiktok) + ' perkiraan menurut porsi penjualan.',
+        'Gaji tim, packing, dan sewa belum dihitung. Selisih Rp 1-2 karena pembulatan. Dibayar dari Rekening PT.'].forEach(function (t, i) { var a = doc.splitTextToSize(t, W - 5); doc.text((i + 1) + '.', L, y); doc.text(a, L + 5, y); y += a.length * 3.6 + 0.9; });
+    } else {
     doc.setTextColor.apply(doc, abu); doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
     var ket = 'Margin = penjualan (harga setelah diskon, dikurangi retur) - HPP - potongan platform masing-masing saluran (laporan dana cair) - bagian toko consignment. ' +
-      'Skema: produk Kenka Mike 30% / Junior 70%; Kenka Sole Sauce 50% / 50%. ' + (H.skema === 'hpp-junior' ? 'Persentase dihitung sebelum HPP, lalu seluruh HPP dipotong dari bagian Junior untuk mengganti bahan yang dibelanjakan Moscow.' : 'Bahan baku Kenka yang dibeli Moscow sudah diganti melalui HPP yang dipotong dari margin.') + ' Dibayar dari Rekening PT.';
-    var bk = doc.splitTextToSize(ket, W); doc.text(bk, L, y); y += bk.length * 3.6 + 2;
+      'Skema: produk Kenka Mike 30% / Junior 70%; Kenka Sole Sauce 50% / 50%. Bahan baku Kenka yang dibeli Moscow sudah diganti melalui HPP yang dipotong dari margin. Dibayar dari Rekening PT.';
+    var bk = doc.splitTextToSize(ket, W); doc.text(bk, L, y); y += bk.length * 3.6 + 2; }
     if (catatan) { doc.setTextColor.apply(doc, tinta); var bc = doc.splitTextToSize('Catatan: ' + catatan, W); doc.text(bc, L, y); y += bc.length * 3.6 + 2; }
     // Halaman lampiran: pengeluaran bahan baku Kenka + tanda tangan (tidak ada halaman yang hanya berisi tanda tangan).
     var bahan = k.bahan || [];

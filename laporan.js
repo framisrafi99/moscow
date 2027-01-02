@@ -338,11 +338,11 @@
     var T = D.kenka && D.kenka.terbit;
     if (!T) return h + '<div class="ksg">Invoice bagi hasil produk Kenka ' + esc(namaBulan(D.bulan)) + ' belum terbit (menu Penjualan › Bagi hasil Kenka).</div></div>';
     var X = T.data || {}, S = X.saluran || [], tot = X.tot || {};
-    var b = S.map(function (x) { return tr([esc(x.n), fmt(x.q), rp(x.v), rp(x.h), rp((x.pot || 0) + (x.bt || 0)), rp(x.m), rp(x.mk), rp(x.jn)], [1, 2, 3, 4, 5, 6, 7]); });
-    b.push(tr(['TOTAL', fmt(tot.q), rp(tot.v), rp(tot.h), rp((tot.pot || 0) + (tot.bt || 0)), rp(tot.m), rp(T.total_mike), rp(T.total_junior)], [1, 2, 3, 4, 5, 6, 7], 'tot'));
+    var b = S.map(function (x) { return tr([esc(x.n), fmt(x.q), rp(x.v), rp(x.h), rp((x.pot || 0) + (x.bt || 0) + (x.ik || 0)), rp(x.m), rp(x.mk), rp(x.jn)], [1, 2, 3, 4, 5, 6, 7]); });
+    b.push(tr(['TOTAL', fmt(tot.q), rp(tot.v), rp(tot.h), rp((tot.pot || 0) + (tot.bt || 0) + (tot.ik || 0)), rp(tot.m), rp(T.total_mike), rp(T.total_junior)], [1, 2, 3, 4, 5, 6, 7], 'tot'));
     return h + '<p class="lp-cat">Invoice ' + esc(T.no) + ' · dibayar dari Rekening PT tanggal ' + esc(tgl(T.tanggal)) + ' (' + esc([T.tr_mike, T.tr_junior].filter(Boolean).join(', ')) + '), kategori "Bonus bagi hasil Kenka", biaya operasional.</p>' +
       tabel(['Saluran', 'Pcs', 'Penjualan', 'HPP', 'Potongan & bagian toko', 'Margin', 'Mike', 'Junior'], b, [1, 2, 3, 4, 5, 6, 7]) +
-      '<p class="lp-cat">Margin = penjualan − HPP − potongan platform masing-masing saluran − bagian toko consignment. Skema: produk Kenka Mike 30% / Junior 70%, Kenka Sole Sauce 50% / 50%.' + (T.data && T.data.skema === 'hpp-junior' ? ' HPP ditanggung Junior saja; bagian Mike dihitung sebelum HPP.' : '') + '</p></div>';
+      '<p class="lp-cat">Margin = penjualan − HPP − potongan platform masing-masing saluran − bagian toko consignment. Skema: produk Kenka Mike 30% / Junior 70%, Kenka Sole Sauce 50% / 50%.' + (tot.ik ? ' Kolom potongan sudah termasuk iklan Kenka ' + rp(tot.ik) + '.' : '') + '</p></div>';
   }
 
   function bagian6(D, H) {
@@ -937,8 +937,8 @@
         var T8 = D.kenka && D.kenka.terbit;
         if (T8) {
           var X8 = T8.data || {}, k8 = [['Saluran', 'Pcs', 'Penjualan', 'HPP', 'Potongan & bagian toko', 'Margin', 'Mike', 'Junior']];
-          (X8.saluran || []).forEach(function (x) { k8.push([x.n, x.q, x.v, x.h, (x.pot || 0) + (x.bt || 0), x.m, x.mk, x.jn]); });
-          var t8 = X8.tot || {}; k8.push(['TOTAL', t8.q, t8.v, t8.h, (t8.pot || 0) + (t8.bt || 0), t8.m, T8.total_mike, T8.total_junior], [], ['Invoice ' + T8.no + ', dibayar dari Rekening PT tanggal ' + T8.tanggal + ', kategori "Bonus bagi hasil Kenka".']);
+          (X8.saluran || []).forEach(function (x) { k8.push([x.n, x.q, x.v, x.h, (x.pot || 0) + (x.bt || 0) + (x.ik || 0), x.m, x.mk, x.jn]); });
+          var t8 = X8.tot || {}; k8.push(['TOTAL', t8.q, t8.v, t8.h, (t8.pot || 0) + (t8.bt || 0) + (t8.ik || 0), t8.m, T8.total_mike, T8.total_junior], [], ['Invoice ' + T8.no + ', dibayar dari Rekening PT tanggal ' + T8.tanggal + ', kategori "Bonus bagi hasil Kenka".']);
           tambah('8 Bagi hasil Kenka', k8, [30, 8, 16, 16, 20, 16, 16, 16]);
         } else tambah('8 Bagi hasil Kenka', [['Invoice bagi hasil produk Kenka ' + nb + ' belum terbit (dibuat setelah akhir bulan di menu Penjualan › Bagi hasil Kenka).']], [90], -1);
         // 9. Rincian biaya per kategori (semua rekening)
