@@ -12,12 +12,19 @@
   // 29 Des 2026: setelan DIKUNCI. Angkanya diukur dari 5 hasil cetak di komputer packing (XP-420B, kertas driver '86x94' yang lebar aslinya
   // sekitar 90 mm, stiker 20 x 10 mm, 4 kolom berjarak 2 mm) dan sudah dipakai mencetak. Setelan lama yang tersimpan di browser tidak dibaca lagi.
   // Hanya akun manajemen yang bisa membuka kunci, dan ubahannya hilang saat halaman dibuka ulang. Ganti stiker/printer = ubah angka TETAP di sini.
-  var TETAP = { lebar: 20, tinggi: 10, kolom: 4, jarak: 2, jb: 2, tepi: 1.5, gx: 2.1, gy: 0.65, tx: 0, ty: 0, bx: 0, by: 0 }, KERTAS = '86x94';
+  // 2 Jan 2027: dua stiker. 33 x 15 mm, 3 kolom = kertas baru (bawaan); jarak kolom 3 mm diperkirakan dari foto rol, BELUM diukur dari hasil cetak.
+  // Yang diingat browser hanya pilihan stikernya (tiap komputer bisa memasang rol berbeda), bukan angkanya.
+  var STIKER = {
+    '33x15': { kertas: '107x117', uji: true, v: { lebar: 33, tinggi: 15, kolom: 3, jarak: 3, jb: 2, tepi: 1, gx: 0, gy: 0.65, tx: 0, ty: 0, bx: 0, by: 0 } },
+    '20x10': { kertas: '86x94', openlabel: true, v: { lebar: 20, tinggi: 10, kolom: 4, jarak: 2, jb: 2, tepi: 1.5, gx: 2.1, gy: 0.65, tx: 0, ty: 0, bx: 0, by: 0 } }
+  }, stiker, TETAP, KERTAS;
+  function pakaiStiker(k) { stiker = STIKER[k] ? k : '33x15'; TETAP = STIKER[stiker].v; KERTAS = STIKER[stiker].kertas; }
+  pakaiStiker(ambil('lbStiker', '33x15'));
   var A = { el: null, sb: null, data: null, cari: '', kat: '', pilih: {}, kunci: true };
   function kunciUlang() { Object.keys(TETAP).forEach(function (k) { A[k] = TETAP[k]; }); A.kunci = true; }
   kunciUlang();
   // 28 Des 2026: panel Atur posisi. Geseran tambahan untuk tulisan (tx, ty) dan barcode (bx, by) sendiri-sendiri, di atas geseran semua (gx, gy).
-  var POS = { semua: ['gx', 'gy'], tulisan: ['tx', 'ty'], barcode: ['bx', 'by'] }, AWAL = { gx: 2.1, gy: 0.65, tx: 0, ty: 0, bx: 0, by: 0 };
+  var POS = { semua: ['gx', 'gy'], tulisan: ['tx', 'ty'], barcode: ['bx', 'by'] }, GESERAN = ['gx', 'gy', 'tx', 'ty', 'bx', 'by'];
   A.jml = Math.max(1, Math.min(500, Math.floor(Number(ambil('lbJml', 1))) || 1));
   A.fotoSatu = ambil('lbFotoSatu', '1') === '1'; A.bagian = 'semua'; A.langkah = Number(ambil('lbLangkah', 0.5)) || 0.5;
 
@@ -73,6 +80,7 @@
     var h = '<div id="lbPesan"></div><div class="cd"><div class="kpl"><h3>Label barcode</h3><span class="sb">' + A.data.length + ' label (per barang dan warna)</span></div>' +
       '<p class="sb" style="margin:0 0 10px">Tiap barang dan warna punya nomor barcode sendiri yang tidak berubah. Isi jumlah label yang mau dicetak, lalu tekan Cetak. Untuk disimpan dan dicetak nanti, tekan Simpan 1 file. ' +
       'Di jendela cetak: Paper size "' + KERTAS + '", Layout "Portrait", Margins "None", Scale 100, Headers and footers tidak dicentang.</p>' +
+      '<div style="font-size:12.5px;font-weight:600;margin:0 0 4px">Stiker yang terpasang di printer</div><div class="lb-pil" role="group" aria-label="Stiker yang terpasang di printer" style="margin-bottom:12px">' + Object.keys(STIKER).map(function (k) { var v = STIKER[k].v; return '<button type="button" class="tbl" data-stiker="' + k + '" aria-pressed="' + (k === stiker) + '">' + v.lebar + ' × ' + v.tinggi + ' mm, ' + v.kolom + ' kolom</button>'; }).join('') + '</div>' +
       '<div class="lb-atur">' + (A.kunci ? '' : '<label>Lebar label (mm)<input class="isian" type="number" id="lbLebar" min="15" max="110" step="0.5" value="' + A.lebar + '" style="width:90px"></label>' +
       '<label>Tinggi label (mm)<input class="isian" type="number" id="lbTinggi" min="8" max="110" step="0.5" value="' + A.tinggi + '" style="width:90px"></label>' +
       '<label>Label per baris<input class="isian" type="number" id="lbKolom" min="1" max="6" value="' + A.kolom + '" style="width:90px"></label>' +
@@ -84,7 +92,7 @@
       '<p class="sb" id="lbKertas" style="margin:8px 0 0"></p>' + (A.kunci ? panelKunci() : '<div class="msg w" style="margin-top:10px">Kunci sedang dibuka. Perubahan hanya berlaku sampai halaman ini ditutup atau dikunci lagi. <button type="button" class="tbl" id="lbKunciLagi">Kunci lagi</button></div>' + panelPosisi()) +
       '<div class="lb-atur" style="margin:12px 0"><label>Jumlah tiap barang<input class="isian" type="number" id="lbJml" min="1" max="500" step="1" inputmode="numeric" value="' + A.jml + '" style="width:110px;min-width:0"></label>' +
       '<button type="button" class="tbl" id="lbSatu"></button><button type="button" class="tbl" id="lbKosong">Kosongkan</button></div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><button type="button" class="tbl pri" id="lbCetak" disabled>Cetak label</button><button type="button" class="tbl" id="lbKirimOl" disabled>Kirim ke OpenLabel+</button><button type="button" class="tbl" id="lbBerkas" disabled>Simpan 1 file</button></div><p class="sb" id="lbSisa" style="margin:0 0 12px"></p><div id="lbHasil"></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><button type="button" class="tbl pri" id="lbCetak" disabled>Cetak label</button>' + (STIKER[stiker].openlabel ? '<button type="button" class="tbl" id="lbKirimOl" disabled>Kirim ke OpenLabel+</button>' : '') + '<button type="button" class="tbl" id="lbBerkas" disabled>Simpan 1 file</button></div><p class="sb" id="lbSisa" style="margin:0 0 12px"></p><div id="lbHasil"></div>' +
       '<details class="lb-pos" id="lbOl"' + (A.bukaOl ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Cetak lewat OpenLabel+</summary>' +
       '<p class="sb" style="margin:8px 0 10px">Tekan <b>Foto</b> di baris barang pada tabel bawah. Foto labelnya terunduh, lengkap dengan tulisan dan barcode. Buka foto itu di OpenLabel+ dan cetak. Berapa banyak yang dicetak diisi di OpenLabel+.</p>' +
       '<div class="lb-atur"><label>Isi satu foto<select class="isian" id="lbFotoIsi" style="max-width:100%"></select></label><button type="button" class="tbl" id="lbFotoBanyak" style="white-space:normal;max-width:100%">Unduh foto semua barang yang jumlahnya diisi</button></div>' +
@@ -93,18 +101,19 @@
     A.el.innerHTML = h;
     var ulang = function () { document.getElementById('lbTabel').innerHTML = tabel(); pasangTabel(); ringkas(); };
     pasangTabel(); ringkas();
+    A.el.querySelectorAll('[data-stiker]').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-stiker'); if (k === stiker) return; pakaiStiker(k); simpan('lbStiker', k); kunciUlang(); gambar(); }; });
     document.getElementById('lbCari').oninput = function () { A.cari = this.value; ulang(); };
     document.getElementById('lbKat').onchange = function () { A.kat = this.value; ulang(); };
     var atur = function (id, kunci, min, max, awal, bulat) {
       document.getElementById(id).onchange = function () { var v = Number(this.value); if (!isFinite(v) || this.value === '') v = awal; v = Math.max(min, Math.min(max, bulat ? Math.round(v) : v)); A[kunci] = v; this.value = v; ukuranKertas(); contoh(); };
     };
-    if (!A.kunci) { atur('lbLebar', 'lebar', 15, 110, 20); atur('lbTinggi', 'tinggi', 8, 110, 10); atur('lbKolom', 'kolom', 1, 6, 4, true); atur('lbJarak', 'jarak', 0, 10, 2); atur('lbTepi', 'tepi', 0, 10, 1.5); atur('lbJarakBaris', 'jb', 0, 10, 2); pasangPosisi(); document.getElementById('lbKunciLagi').onclick = function () { kunciUlang(); gambar(); }; }
+    if (!A.kunci) { atur('lbLebar', 'lebar', 15, 110, TETAP.lebar); atur('lbTinggi', 'tinggi', 8, 110, TETAP.tinggi); atur('lbKolom', 'kolom', 1, 6, TETAP.kolom, true); atur('lbJarak', 'jarak', 0, 10, TETAP.jarak); atur('lbTepi', 'tepi', 0, 10, TETAP.tepi); atur('lbJarakBaris', 'jb', 0, 10, TETAP.jb); pasangPosisi(); document.getElementById('lbKunciLagi').onclick = function () { kunciUlang(); gambar(); }; }
     else { document.getElementById('lbCoba').onclick = cetakContoh; document.getElementById('lbBuka').onclick = bukaKunci; }
     ukuranKertas();
     document.getElementById('lbSatu').onclick = function () { tampil().forEach(function (x) { A.pilih[x.bc] = A.jml; }); ulang(); };
     document.getElementById('lbJml').oninput = function () { A.jml = Math.max(1, Math.min(500, Math.floor(Number(this.value)) || 1)); simpan('lbJml', A.jml); ringkas(); };
     document.getElementById('lbBerkas').onclick = simpanBerkas;
-    document.getElementById('lbKirimOl').onclick = kirimOpenLabel;
+    if (document.getElementById('lbKirimOl')) document.getElementById('lbKirimOl').onclick = kirimOpenLabel;
     document.getElementById('lbKosong').onclick = function () { A.pilih = {}; ulang(); };
     document.getElementById('lbCetak').onclick = cetak;
     document.getElementById('lbOl').ontoggle = function () { A.bukaOl = this.open; };
@@ -130,7 +139,7 @@
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="tbl" id="lbCoba">Cetak contoh 1 lembar</button><button type="button" class="tbl" id="lbAwal">Kembalikan semua ke awal</button></div></details>';
   }
   function panelKunci() {
-    return '<div class="lb-pos"><b>Pengaturan cetak terkunci</b><p class="sb" style="margin:4px 0 10px">Stiker ' + TETAP.lebar + ' × ' + TETAP.tinggi + ' mm, ' + TETAP.kolom + ' per baris. Posisinya sudah pas dan sama di semua komputer.</p>' +
+    return '<div class="lb-pos"><b>Pengaturan cetak terkunci</b><p class="sb" style="margin:4px 0 10px">Stiker ' + TETAP.lebar + ' × ' + TETAP.tinggi + ' mm, ' + TETAP.kolom + ' per baris. ' + (STIKER[stiker].uji ? 'Stiker baru: cetak contoh 1 lembar dulu dan cek posisinya sebelum mencetak banyak.' : 'Posisinya sudah pas dan sama di semua komputer.') + '</p>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="tbl" id="lbCoba">Cetak contoh 1 lembar</button><button type="button" class="tbl" id="lbBuka">Buka kunci (manajemen)</button></div></div>';
   }
   async function bukaKunci() {
@@ -175,11 +184,11 @@
     P.querySelectorAll('[data-bagianlb]').forEach(function (b) { b.onclick = function () { A.bagian = b.getAttribute('data-bagianlb'); P.querySelectorAll('[data-bagianlb]').forEach(function (c) { c.setAttribute('aria-pressed', String(c === b)); }); }; });
     P.querySelectorAll('[data-arah]').forEach(function (b) { b.onclick = function () {
       var a = b.getAttribute('data-arah').split(',').map(Number), K = POS[A.bagian];
-      if (!a[0] && !a[1]) K.forEach(function (k) { A[k] = AWAL[k]; }); else geser(A.bagian, a[0] * A.langkah, a[1] * A.langkah);
+      if (!a[0] && !a[1]) K.forEach(function (k) { A[k] = TETAP[k]; }); else geser(A.bagian, a[0] * A.langkah, a[1] * A.langkah);
       contoh();
     }; });
     document.getElementById('lbLangkah').onchange = function () { A.langkah = Number(this.value) || 0.5; simpan('lbLangkah', A.langkah); };
-    document.getElementById('lbAwal').onclick = function () { Object.keys(AWAL).forEach(function (k) { A[k] = AWAL[k]; }); contoh(); };
+    document.getElementById('lbAwal').onclick = function () { GESERAN.forEach(function (k) { A[k] = TETAP[k]; }); contoh(); };
     document.getElementById('lbCoba').onclick = cetakContoh;
     contoh();
   }
@@ -188,7 +197,7 @@
   function lebarKertas() { return Math.round((A.tepi * 2 + A.kolom * A.lebar + (A.kolom - 1) * A.jarak) * 10) / 10; }
   // Tulisan disisakan 1,1 mm di kiri dan kanan supaya tetap utuh kalau kertasnya bergeser sedikit.
   // Printer berhenti mencetak sekitar 1 mm sebelum tepi kanan kertas (terukur 29 Des 2026: huruf terakhir kolom 4 terpotong di 88 mm).
-  function lebarTulisan() { var t = A.tinggi < 20 ? 1.1 : 2, tengah = A.tepi + (A.kolom - 1) * (A.lebar + A.jarak) + A.lebar / 2; return Math.min(A.lebar - 2 * t, 2 * (lebarKertas() - tengah - Math.max(0, A.gx + A.tx) - (A.tinggi < 20 ? 1 : 0.2))); }
+  function lebarTulisan() { var t = A.tinggi < 20 && A.lebar < 30 ? 1.1 : 2, tengah = A.tepi + (A.kolom - 1) * (A.lebar + A.jarak) + A.lebar / 2; return Math.min(A.lebar - 2 * t, 2 * (lebarKertas() - tengah - Math.max(0, A.gx + A.tx) - (A.tinggi < 20 ? 1 : 0.2))); }
   // 29 Des 2026: Chrome membalik kertas yang lebih lebar daripada tingginya (86 x 10 mm), lalu printer memutar cetakannya 90 derajat.
   // Karena itu satu halaman = beberapa baris label sekaligus (86 x 94 mm = 8 baris), paling sedikit sampai tingginya melebihi lebarnya. Printer mencari jarak antar stiker lagi di akhir tiap halaman.
   function barisHal() { var n = 1; while (n < 40 && n * A.tinggi + (n - 1) * A.jb < lebarKertas() + 3) n++; return n; }
@@ -341,6 +350,7 @@
     for (var i = 1; i < K.length; i++) { var d = Math.abs((x.k + ' ' + K.slice(0, i).join(' ')).length - K.slice(i).join(' ').length); if (d < sel) { sel = d; t = i; } }
     return t ? [x.k + ' ' + K.slice(0, t).join(' '), K.slice(t).join(' ')] : [x.k, n];
   }
+  function hurufDasar() { return A.tinggi < 14 ? 5.5 : A.tinggi < 20 ? 6.5 : A.lebar >= 40 ? 9 : 7.5; }
   // Ukuran huruf terbesar (pt) yang muat di lebar label, diukur dari huruf aslinya. Teks tidak pernah dipotong.
   var ukur = null;
   function hurufMuat(teks, lebarMm, maks) {
@@ -359,7 +369,7 @@
     var kecil = H < 20, adaNama = H >= 22, adaNo = H >= 12;   // label 10 mm: baris nomor dibuang supaya barcode cukup tinggi
     var hTeks = (kecil ? 2.2 : 3.4) + (adaNama ? 2.4 : 0) + (adaNo ? (kecil ? 2.2 : 2.8) : 0);
     var hBar = Math.max(4, H - hTeks - (kecil ? 1.4 : 3));
-    var fA = kecil ? 5.5 : W >= 40 ? 9 : 7.5;
+    var fA = hurufDasar();
     Object.keys(pilih).sort().forEach(function (bc) {
       var x = peta[bc]; if (!x) return;
       var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -370,7 +380,7 @@
       svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('shape-rendering', 'crispEdges'); svg.removeAttribute('width'); svg.removeAttribute('height'); svg.removeAttribute('style');
       var dua = duaBaris(x), judul, tb = hBar;
       if (dua) {
-        var lt = lebarTulisan(), f1 = hurufMuat(dua[0], lt, kecil ? 5.5 : fA), f2 = hurufMuat(dua[1], lt, kecil ? 6.5 : fA + 2);
+        var lt = lebarTulisan(), f1 = hurufMuat(dua[0], lt, fA), f2 = hurufMuat(dua[1], lt, fA + (kecil ? 1 : 2));
         judul = '<div class="a" style="font-size:' + f1 + 'pt;line-height:1">' + esc(dua[0]) + '</div><div class="a" style="font-size:' + f2 + 'pt;line-height:1">' + esc(dua[1]) + '</div>';
         tb = Math.round(Math.max(kecil ? 3.4 : 4, H - (f1 + f2) * 0.3528 - (adaNo ? (kecil ? 2.2 : 2.8) : 0) - (kecil ? 2.8 : 3.3)) * 10) / 10;   // label 10 mm: sisa 1,4 mm di atas dan bawah untuk pergeseran kertas
       }
@@ -420,7 +430,7 @@
     var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle';
     var o = {}; window.JsBarcode(o, bc, { format: 'CODE128' }); var garis = o.encodings.map(function (e) { return e.data; }).join('');
     var titik = [3, 2, 1].filter(function (k) { return (garis.length + 20) * k * 0.125 <= W; })[0] || 1, lg = titik * P / 8;
-    var kecil = H < 20, adaNo = H >= 12, lt = berkas ? lebarTulisan() : W - (kecil ? 1.6 : 4), d = duaBaris(x) || [x.k, String(x.w || '')], m = kecil ? 5.5 : W >= 40 ? 9 : 7.5;
+    var kecil = H < 20, adaNo = H >= 12, lt = berkas ? lebarTulisan() : W - (kecil ? 1.6 : 4), d = duaBaris(x) || [x.k, String(x.w || '')], m = hurufDasar();
     var f = [hurufMuat(d[0], lt, m), d[1] ? hurufMuat(d[1], lt, m + (kecil ? 1 : 2)) : 0].map(function (v) { return v * 0.3528; }), hNo = adaNo ? (kecil ? 2.2 : 2.8) : 0, tepi = kecil ? (berkas ? 1.3 : 0.6) : 1.4;
     var hBar = Math.max(3, H - 2 * tepi - f[0] - f[1] - hNo - 0.4);
     for (var n = 0; n < (satu ? 1 : A.kolom); n++) {
