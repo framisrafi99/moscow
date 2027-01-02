@@ -313,6 +313,8 @@
       warna.forEach(function (w) { w.dasar.forEach(function (d) { dasar[d.n.toLowerCase()] = true; }); });
       // 9 Nov 2026 (sql/194): bahan jadi yang langsung dibotolkan (Filler, Gesso, Unyellowing) ikut dihitung stoknya.
       wlog.forEach(function (x) { if (x.d) dasar[x.d.toLowerCase()] = true; });
+      // 2 Jan 2027: bahan jadi yang stok awalnya sudah dicatat (Deglazer) langsung tampil, walau belum pernah dibotolkan.
+      prod.forEach(function (x) { if (/^stok awal/i.test(x.c)) dasar[x.n.toLowerCase()] = true; });
       jadiList.forEach(function (j) {
         if (!dasar[j.n.toLowerCase()]) return;
         let pr = 0, pk = 0, prB = 0, pkB = 0;
