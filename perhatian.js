@@ -49,7 +49,7 @@
     var d = S.d;
     if (!d || d.ok === false) return kotak(J, '<div class="ph-bad">Daftar nota gagal dimuat' + (d && d.pesan ? ': ' + esc(d.pesan) : '') + '.</div>');
     var L = d.belum || [];
-    var h = '<p class="sb" style="margin:0 0 6px">Pilih cara pembeli membayar. Tunai masuk saldo <b>' + esc(d.tunai || 'Kas Toko Offline') + '</b>, QRIS masuk <b>' + esc(d.qris || 'Rekening PT') + '</b>. Tersimpan begitu tombol ditekan.</p>';
+    var h = '<p class="sb" style="margin:0 0 6px">Pilih cara pembeli membayar. Tunai masuk saldo <b>' + esc(d.tunai || 'Uang cash penjualan Toko Offline') + '</b>, QRIS masuk <b>' + esc(d.qris || 'Rekening PT') + '</b>. Tersimpan begitu tombol ditekan.</p>';
     if (!L.length) h += '<div class="ph-ok">✓ Semua nota sudah punya metode bayar.</div>';
     L.forEach(function (n) {
       h += '<div class="ph-r"><div class="n"><b>' + (n.tanpa ? 'Penjualan tanpa nomor nota' : esc(n.no)) + '</b><span class="sb" style="display:block">' + esc(tgl(n.t)) + (n.kasir ? ' · kasir ' + esc(n.kasir) : '') + (n.pembeli ? ' · ' + esc(n.pembeli) : '') + '</span>' +

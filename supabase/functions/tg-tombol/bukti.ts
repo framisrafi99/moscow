@@ -17,7 +17,7 @@ import { buatBantu } from './bantu.ts';
 // deno-lint-ignore no-explicit-any
 type Any = any;
 // 16 Nov 2026: Rekening Danamon ditambahkan; sebelumnya transfer dari Danamon ikut tercatat sebagai Rekening PT.
-const AKUN = ['Rekening Belanja', 'ShopeePay', 'Kas Tunai', 'Rekening PT', 'Kas Toko Offline', 'Dana Shopee (belum cair)', 'Dana Tokopedia/TikTok (belum cair)', 'Rekening Danamon'];   // akun baru selalu di AKHIR: tombol memakai nomor urut
+const AKUN = ['Rekening Belanja', 'ShopeePay', 'Kas Tunai', 'Rekening PT', 'Uang cash penjualan Toko Offline', 'Dana Shopee (belum cair)', 'Dana Tokopedia/TikTok (belum cair)', 'Rekening Danamon'];   // akun baru selalu di AKHIR: tombol memakai nomor urut
 const KATEGORI = ['Pembelian bahan baku', 'Botol, stiker & kemasan', 'Pembelian barang impor', 'Ongkos kirim & ekspedisi', 'Listrik, air & internet',
   'Gaji & upah', 'Sewa tempat', 'Iklan & promosi', 'Perlengkapan & ATK', 'Transportasi & bensin', 'Pajak & perizinan', 'Pembelian aset / peralatan',
   'Biaya admin marketplace', 'Bayar pinjaman', 'Biaya lain-lain', 'Perbaikan & pemeliharaan', 'Pembagian laba (dividen)',
@@ -51,7 +51,7 @@ function pembayarDari(caption: string, atasNama: string) {
 }
 function akunDariTeks(s: string) {
   s = ' ' + s.toLowerCase() + ' ';
-  if (/(kas|cash|tunai) ?toko/.test(s)) return 'Kas Toko Offline';
+  if (/(kas|cash|tunai) ?toko/.test(s)) return 'Uang cash penjualan Toko Offline';
   if (/danamon|d-?bank/.test(s)) return 'Rekening Danamon';
   if (/rek(ening)?\.? ?pt\b|\bpt\b/.test(s)) return 'Rekening PT';
   if (/saldo ?penjual|saldo ?toko|dana ?shopee|seller ?balance/.test(s)) return /tiktok|tokopedia|toped/.test(s) ? 'Dana Tokopedia/TikTok (belum cair)' : 'Dana Shopee (belum cair)';
@@ -163,7 +163,7 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
       'bahan kimia/cat sablon/lem = Pembelian bahan baku; gaji DW/upah = Gaji & upah; pembagian laba / dividen / bagi laba ke Mike atau Junior = Pembagian laba (dividen) (BUKAN gaji); ongkir/grab/kargo = Ongkos kirim & ekspedisi.\n' +
       'pindah = isi HANYA kalau uang dipindahkan ANTAR akun milik Moscow sendiri (bukan bayar ke orang / toko lain). Akun Moscow: ' +
       'Rekening PT (' + rekPt + ', a.n. TOENTOENAN LANGKAH ELOHIM), Rekening Danamon (Bank Danamon, a.n. TOENTOENAN LANGKAH ELOHIM), Rekening Belanja (' + rekBelanja + '), ShopeePay (top up / isi saldo ShopeePay), ' +
-      'Kas Tunai (kas kantor / tarik tunai), Kas Toko Offline, Dana Shopee (belum cair) (saldo penjual Shopee), Dana Tokopedia/TikTok (belum cair). Penarikan saldo penjual ke rekening = pindah dari akun Dana itu. Contoh: transfer PT -> rekening belanja = {"dari":"Rekening PT","ke":"Rekening Belanja"}; ' +
+      'Kas Tunai (kas kantor / tarik tunai), Uang cash penjualan Toko Offline, Dana Shopee (belum cair) (saldo penjual Shopee), Dana Tokopedia/TikTok (belum cair). Penarikan saldo penjual ke rekening = pindah dari akun Dana itu. Contoh: transfer PT -> rekening belanja = {"dari":"Rekening PT","ke":"Rekening Belanja"}; ' +
       'top up ShopeePay dari BCA = {"dari":"Rekening Belanja","ke":"ShopeePay"}; tarik tunai untuk kas kantor = {"dari":"Rekening Belanja","ke":"Kas Tunai"}. ' +
       'Untuk pindah: nominal = jumlah yang dipindahkan TANPA biaya admin, biaya = biaya admin / biaya transfer (0 kalau tidak ada); kalau akun asal tidak terlihat isi "dari":"". Selain itu "pindah":null.' +
       ((daftar || bp || bi || bo) ?'\n\nNama barang di sistem bisa berbeda dengan nama di toko / nota.' +
@@ -1242,7 +1242,7 @@ export function buatBukti(sb: Any, api: (m: string, isi: Any) => Promise<Any>, T
     const ak = akunDariTeks(sisa);
     // bukti transfer / VA dari bank tidak mungkin dibayar tunai: rekening tidak diganti ke kas, robot menjelaskan
     const bank = !!(b.baca && (b.baca.jenis_bayar === 'transfer_bank' || b.baca.dokumen === 'transfer'));
-    if (ak && bank && /^Kas /.test(ak) && /^Rekening /.test(String(a.akun))) {
+    if (ak && bank && /^(Kas|Uang cash) /.test(ak) && /^Rekening /.test(String(a.akun))) {
       return balasU('Bukti ' + esc(nos[0]) + ' adalah pembayaran transfer / virtual account dari bank, jadi tetap tercatat dari <b>' + esc(a.akun) + '</b>, bukan kas. ' +
         'Kalau memang dibayar dari rekening lain, tulis nama rekeningnya, mis. "Rekening PT".');
     }

@@ -1,5 +1,5 @@
 /* Menu "Kas tunai" aplikasi Toko Offline (7 Nov 2026): uang tunai yang seharusnya dipegang kasir, dihitung sama dengan
- * Accounting (akun Kas Toko Offline): penjualan tunai per nota, dikurangi biaya / ongkir yang dibayar dari uang toko,
+ * Accounting (akun Uang cash penjualan Toko Offline): penjualan tunai per nota, dikurangi biaya / ongkir yang dibayar dari uang toko,
  * setoran ke Rekening PT, dan penyesuaian dari manajemen. Data: rpc toko_kas.
  */
 (function () {

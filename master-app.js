@@ -2988,7 +2988,7 @@
     h += T.length ? T.map(function (x) {
       return '<div class="cd"><h3>' + esc(x.no) + ' · ' + esc(x.toko) + ' · <span style="color:' + (x.selisih < 0 ? '#B42318' : '#146C43') + '">' + (x.selisih < 0 ? 'kurang ' : 'lebih ') + rp(Math.abs(x.selisih)) + '</span></h3>' +
         '<p class="sb">Diajukan ' + esc(x.t) + (x.oleh ? ' oleh ' + esc(x.oleh) : '') + '. Uang di laci ' + rp(x.dihitung) + ', tercatat ' + rp(x.tercatat) + '.<br>Alasan: <b>' + esc(x.alasan) + '</b></p>' +
-        '<p class="sb">Kalau disetujui, Kas Toko Offline di Accounting ' + (x.selisih < 0 ? 'dikurangi' : 'ditambah') + ' ' + rp(Math.abs(x.selisih)) + ' (kategori Penyesuaian saldo).</p>' +
+        '<p class="sb">Kalau disetujui, Uang cash penjualan Toko Offline di Accounting ' + (x.selisih < 0 ? 'dikurangi' : 'ditambah') + ' ' + rp(Math.abs(x.selisih)) + ' (kategori Penyesuaian saldo).</p>' +
         '<input id="ksCat_' + esc(x.no) + '" placeholder="Catatan (wajib kalau ditolak)" maxlength="160" style="width:100%;margin:6px 0">' +
         '<div style="display:flex;gap:8px"><button type="button" class="tbl pri" data-ks="1" data-no="' + esc(x.no) + '"' + (KS_SIBUK ? ' disabled' : '') + '>Setujui</button>' +
         '<button type="button" class="tbl mer" data-ks="0" data-no="' + esc(x.no) + '"' + (KS_SIBUK ? ' disabled' : '') + '>Tolak</button></div></div>';
