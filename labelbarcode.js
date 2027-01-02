@@ -63,6 +63,7 @@
     if (A.contohBc !== barangContoh()) { A.contohBc = barangContoh(); contoh(); }
     var n = jumlahLabel(), b = document.getElementById('lbCetak');
     if (b) { b.disabled = !n; b.textContent = n ? 'Cetak ' + n + ' label' : 'Cetak label'; }
+    var bt = document.getElementById('lbBt'); if (bt && !A.btJalan) { bt.disabled = !n; bt.textContent = n ? 'Cetak ' + n + ' label lewat Bluetooth' : 'Cetak lewat Bluetooth'; }
     var f = document.getElementById('lbBerkas'); if (f && !A.buat) { f.disabled = !n; f.textContent = n ? 'Simpan ' + n + ' label jadi 1 file' : 'Simpan 1 file'; }
     var ol = document.getElementById('lbKirimOl'); if (ol) { ol.disabled = !n; ol.textContent = n ? 'Kirim ' + n + ' label ke OpenLabel+' : 'Kirim ke OpenLabel+'; }
     var q = document.getElementById('lbSisa'), per = barisHal() * A.kolom; if (q) q.textContent = n ? Math.ceil(n / per) + ' lembar' + (n % per ? '. Lembar terakhir tidak penuh, ' + (per - n % per) + ' stiker lewat kosong. Tambah ' + (per - n % per) + ' label supaya tidak terbuang.' : ', semua stiker terpakai.') : '';
@@ -92,7 +93,7 @@
       '<p class="sb" id="lbKertas" style="margin:8px 0 0"></p>' + (A.kunci ? panelKunci() : '<div class="msg w" style="margin-top:10px">Kunci sedang dibuka. Perubahan hanya berlaku sampai halaman ini ditutup atau dikunci lagi. <button type="button" class="tbl" id="lbKunciLagi">Kunci lagi</button></div>' + panelPosisi()) +
       '<div class="lb-atur" style="margin:12px 0"><label>Jumlah tiap barang<input class="isian" type="number" id="lbJml" min="1" max="500" step="1" inputmode="numeric" value="' + A.jml + '" style="width:110px;min-width:0"></label>' +
       '<button type="button" class="tbl" id="lbSatu"></button><button type="button" class="tbl" id="lbKosong">Kosongkan</button></div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><button type="button" class="tbl pri" id="lbCetak" disabled>Cetak label</button>' + (STIKER[stiker].openlabel ? '<button type="button" class="tbl" id="lbKirimOl" disabled>Kirim ke OpenLabel+</button>' : '') + '<button type="button" class="tbl" id="lbBerkas" disabled>Simpan 1 file</button></div><p class="sb" id="lbSisa" style="margin:0 0 12px"></p><div id="lbHasil"></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><button type="button" class="tbl pri" id="lbCetak" disabled>Cetak label</button>' + (STIKER[stiker].openlabel ? '<button type="button" class="tbl" id="lbKirimOl" disabled>Kirim ke OpenLabel+</button>' : '') + '<button type="button" class="tbl" id="lbBerkas" disabled>Simpan 1 file</button></div>' + panelBt() + '<p class="sb" id="lbSisa" style="margin:0 0 12px"></p><div id="lbHasil"></div>' +
       '<details class="lb-pos" id="lbOl"' + (A.bukaOl ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">Cetak lewat OpenLabel+</summary>' +
       '<p class="sb" style="margin:8px 0 10px">Tekan <b>Foto</b> di baris barang pada tabel bawah. Foto labelnya terunduh, lengkap dengan tulisan dan barcode. Buka foto itu di OpenLabel+ dan cetak. Berapa banyak yang dicetak diisi di OpenLabel+.</p>' +
       '<div class="lb-atur"><label>Isi satu foto<select class="isian" id="lbFotoIsi" style="max-width:100%"></select></label><button type="button" class="tbl" id="lbFotoBanyak" style="white-space:normal;max-width:100%">Unduh foto semua barang yang jumlahnya diisi</button></div>' +
@@ -116,6 +117,7 @@
     if (document.getElementById('lbKirimOl')) document.getElementById('lbKirimOl').onclick = kirimOpenLabel;
     document.getElementById('lbKosong').onclick = function () { A.pilih = {}; ulang(); };
     document.getElementById('lbCetak').onclick = cetak;
+    pasangBt();
     document.getElementById('lbOl').ontoggle = function () { A.bukaOl = this.open; };
     document.getElementById('lbFotoIsi').onchange = function () { A.fotoSatu = this.value === '1'; simpan('lbFotoSatu', A.fotoSatu ? 1 : 0); ukuranKertas(); };
     document.getElementById('lbFotoBanyak').onclick = fotoBanyak;
@@ -416,6 +418,43 @@
     if (!w) { alertTeks('Jendela cetak diblokir browser. Izinkan pop-up untuk halaman ini lalu coba lagi.'); return; }
     w.document.open(); w.document.write(halamanCetak(contohPilih && !contohPilih.type ? { pilih: contohPilih } : {})); w.document.close();
   }
+  // ----- Cetak lewat Bluetooth (2 Jan 2027, labelbt.js): dari HP Android atau laptop, tanpa driver. Masih uji coba. -----
+  function panelBt() {
+    if (!window.LabelBT) return '';
+    return '<div class="lb-pos"><b>Cetak lewat Bluetooth (uji coba)</b>' + (window.LabelBT.ada() ?
+      '<p class="sb" style="margin:4px 0 10px">Bisa dari HP Android. Nyalakan printer label, lalu tes 1 baris dulu. Saat daftar Bluetooth muncul, pilih nama printer labelnya, misalnya XP-420B.</p><div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      '<button type="button" class="tbl" id="lbBtTes">Tes 1 baris</button><button type="button" class="tbl pri" id="lbBt" disabled>Cetak lewat Bluetooth</button><button type="button" class="tbl" id="lbBtGanti">Ganti printer &amp; tes</button></div><div id="lbBtInfo" role="status" style="margin-top:10px"></div>' :
+      '<p class="sb" style="margin:4px 0 0">Browser ini belum mendukung. Buka aplikasi ini di Chrome pada HP Android, atau Chrome / Edge di laptop. iPhone tidak bisa.</p>') + '</div>';
+  }
+  // Satu label jadi titik printer (8 titik per mm, 0 = hitam). Gambarnya sama dengan "Simpan 1 file", tanpa geseran driver Windows.
+  function bitLabel(bc) {
+    var lama = GESERAN.map(function (k) { return A[k]; }), c; GESERAN.forEach(function (k) { A[k] = 0; });
+    try { c = kanvasLabel(bc, { berkas: true }).c; } finally { GESERAN.forEach(function (k, i) { A[k] = lama[i]; }); }
+    var q = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, W = Math.floor(c.width / 4), H = Math.floor(c.height / 4), w = Math.ceil(W / 8), b = new Uint8Array(w * H).fill(255);
+    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) { var n = 0; for (var j = 0; j < 4; j++) for (var i = 0; i < 4; i++) if (q[((y * 4 + j) * c.width + x * 4 + i) * 4] < 128) n++; if (n >= 8) b[y * w + (x >> 3)] &= ~(128 >> (x & 7)); }
+    return { w: w, h: H, bit: b };
+  }
+  function dataBt(pilih) {
+    var L = [], g = {}, B = []; Object.keys(pilih).sort().forEach(function (bc) { for (var i = 0; i < pilih[bc]; i++) L.push(bc); });
+    for (var i = 0; i < L.length; i += A.kolom) { var r = L.slice(i, i + A.kolom), k = r.join(), akhir = B[B.length - 1];
+      if (akhir && akhir.k === k) { akhir.kali++; continue; }
+      B.push({ k: k, kali: 1, isi: r.map(function (bc, n) { g[bc] = g[bc] || bitLabel(bc); return { x: Math.round((A.tepi + n * (A.lebar + A.jarak)) * 8), w: g[bc].w, h: g[bc].h, bit: g[bc].bit }; }) }); }
+    return { lebar: lebarKertas(), tinggi: A.tinggi, jb: A.jb, baris: B, label: L.length };
+  }
+  function pasangBt() {
+    var tes = document.getElementById('lbBtTes'), b = document.getElementById('lbBt'), gt = document.getElementById('lbBtGanti'); if (!tes) return;
+    var info = function (t, k) { var e = document.getElementById('lbBtInfo'); if (e) e.innerHTML = t ? '<div class="msg ' + (k || '') + '">' + esc(t) + '</div>' : ''; };
+    var jalan = async function (pilih, ganti) {
+      if (A.btJalan) return; A.btJalan = true; [tes, b, gt].forEach(function (x) { x.disabled = true; });
+      try { var d = dataBt(pilih); d.ganti = ganti; var nm = await window.LabelBT.cetak(d, function (t) { info(t); });
+        info(d.label + ' label terkirim ke ' + nm + '. Cek hasilnya: barcode harus terbaca scanner dan pas di dalam stiker. Kalau tidak ada yang keluar, tekan Ganti printer dan pilih nama lain.', 'ok'); }
+      catch (e) { info(e.message, 'bad'); }
+      A.btJalan = false; tes.disabled = gt.disabled = false; ringkas();
+    };
+    var satu = function () { var p = {}, bc = barangContoh(); if (bc) p[bc] = A.kolom; return p; };
+    tes.onclick = function () { jalan(satu()); }; gt.onclick = function () { jalan(satu(), true); };
+    b.onclick = function () { if (jumlahLabel()) jalan(Object.assign({}, A.pilih)); };
+  }
   // ----- Foto label (PNG) untuk aplikasi OpenLabel+ (28 Des 2026) -----
   // OpenLabel+ yang dipakai meminta gambar. Satu foto = satu barang. 32 titik gambar per mm = tepat 4 x titik printer (203 dpi, 8 titik per mm), supaya garis barcode tetap tajam.
   // Geseran "Atur posisi cetakan" sengaja tidak ikut; posisi diatur di OpenLabel+.
@@ -530,5 +569,5 @@
   }
   function alertTeks(t) { var m = document.getElementById('lbPesan'); if (m) m.innerHTML = '<div class="msg bad">' + esc(t) + '</div>'; }
 
-  window.LabelBarcode = { gambar: function (el, sb) { A.el = el; A.sb = sb; if (A.data) gambar(); else { el.innerHTML = '<div class="ksg">Memuat daftar barcode…</div>'; muat(); } }, _html: halamanCetak, _foto: kanvasLabel, _berkas: buatBerkas, _csv: isiCsv, _A: A };
+  window.LabelBarcode = { gambar: function (el, sb) { A.el = el; A.sb = sb; if (A.data) gambar(); else { el.innerHTML = '<div class="ksg">Memuat daftar barcode…</div>'; muat(); } }, _html: halamanCetak, _foto: kanvasLabel, _berkas: buatBerkas, _csv: isiCsv, _bt: dataBt, _A: A };
 })();
