@@ -36,7 +36,8 @@
   // o = { lebar, tinggi, jb (mm), baris: [{ isi: [{ x (titik), w (byte), h (titik), bit: Uint8Array (0 = hitam) }], kali }] }
   function susun(o) {
     var P = [], tx = new TextEncoder(), t = function (s) { P.push(tx.encode(s + '\r\n')); };
-    t(''); t('SIZE ' + o.lebar + ' mm,' + o.tinggi + ' mm'); t('GAP ' + o.jb + ' mm,0 mm'); t('DIRECTION 0,0'); t('REFERENCE 0,0'); t('DENSITY 8'); t('SPEED 3');
+    t(''); t('SIZE ' + o.lebar + ' mm,' + o.tinggi + ' mm'); t('GAP ' + o.jb + ' mm,0 mm'); t('DIRECTION 0,0'); t('REFERENCE 0,0'); t('DENSITY 8'); t('SPEED 2');   // pelan supaya sensor tidak melewatkan celah stiker pendek (15 mm)
+   
     var kepala = P; P = [];
     var B = o.baris.map(function (b) {
       P = []; t('CLS');
@@ -69,5 +70,15 @@
       throw galat(mulai ? 'Sambungan terputus saat mengirim bagian ' + mulai + ' dari ' + o.baris.length + '. Hitung dulu label yang sudah keluar sebelum mencetak ulang.' : 'Gagal mengirim ke printer (' + e.message + '). Belum ada label yang dicetak.');
     } finally { sibuk = false; }
   }
-  window.LabelBT = { ada: ada, cetak: cetak, putus: putus, nama: function () { return alat ? alat.name || 'printer' : ''; }, _susun: susun };
+  // Printer mengukur ulang panjang stiker dan celahnya (TSPL GAPDETECT, satuan titik). Kertas maju beberapa stiker.
+  function susunKalibrasi(o) { return new TextEncoder().encode('\r\nSIZE ' + o.lebar + ' mm,' + o.tinggi + ' mm\r\nGAP ' + o.jb + ' mm,0 mm\r\nGAPDETECT ' + Math.round(o.tinggi * 8) + ',' + Math.round(o.jb * 8) + '\r\n'); }
+  async function kalibrasi(o, info) {
+    if (!ada()) throw galat('Browser ini belum mendukung Bluetooth.');
+    if (sibuk) throw galat('Masih mengirim label sebelumnya. Tunggu sampai selesai.');
+    sibuk = true;
+    try { info('Menyambungkan ke printer…'); await sambung(); await kirim(susunKalibrasi(o), 20); return alat.name || 'printer'; }
+    catch (e) { if (e.name === 'NotFoundError') throw galat('Belum ada printer yang dipilih.'); if (e.sendiri) throw e; saluran = null; throw galat('Kalibrasi gagal dikirim (' + e.message + '). Coba lagi.'); }
+    finally { sibuk = false; }
+  }
+  window.LabelBT = { ada: ada, cetak: cetak, kalibrasi: kalibrasi, _kalibrasi: susunKalibrasi, putus: putus, nama: function () { return alat ? alat.name || 'printer' : ''; }, _susun: susun };
 })();
