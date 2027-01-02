@@ -15,7 +15,8 @@
   // 2 Jan 2027: dua stiker. 33 x 15 mm, 3 kolom = kertas baru (bawaan); jarak kolom 3 mm diperkirakan dari foto rol, BELUM diukur dari hasil cetak.
   // Yang diingat browser hanya pilihan stikernya (tiap komputer bisa memasang rol berbeda), bukan angkanya.
   var STIKER = {
-    '33x15': { kertas: '107x117', uji: true, v: { lebar: 33, tinggi: 15, kolom: 3, jarak: 3, jb: 2, tepi: 1, gx: 0, gy: 0.65, tx: 0, ty: 0, bx: 0, by: 0 } },
+    // bt = geseran (mm) khusus cetak Bluetooth, diukur dari foto hasil cetak Panda PRJ-1015DL 2 Jan 2027 (32 label).
+    '33x15': { kertas: '107x117', uji: true, bt: { gx: -1.5, gy: -0.75 }, v: { lebar: 33, tinggi: 15, kolom: 3, jarak: 3, jb: 2, tepi: 1, gx: 0, gy: 0.65, tx: 0, ty: 0, bx: 0, by: 0 } },
     '20x10': { kertas: '86x94', openlabel: true, v: { lebar: 20, tinggi: 10, kolom: 4, jarak: 2, jb: 2, tepi: 1.5, gx: 2.1, gy: 0.65, tx: 0, ty: 0, bx: 0, by: 0 } }
   }, stiker, TETAP, KERTAS;
   function pakaiStiker(k) { stiker = STIKER[k] ? k : '33x15'; TETAP = STIKER[stiker].v; KERTAS = STIKER[stiker].kertas; }
@@ -423,12 +424,12 @@
     if (!window.LabelBT) return '';
     return '<div class="lb-pos"><b>Cetak lewat Bluetooth (uji coba)</b>' + (window.LabelBT.ada() ?
       '<p class="sb" style="margin:4px 0 10px">Bisa dari HP Android. Nyalakan printer label, lalu tes 1 baris dulu. Saat daftar Bluetooth muncul, pilih nama printer labelnya.</p><div style="display:flex;gap:8px;flex-wrap:wrap">' +
-      '<button type="button" class="tbl" id="lbBtTes">Tes 1 baris</button><button type="button" class="tbl pri" id="lbBt" disabled>Cetak lewat Bluetooth</button><button type="button" class="tbl" id="lbBtGanti">Ganti printer &amp; tes</button></div><div id="lbBtInfo" role="status" style="margin-top:10px"></div>' :
+      '<button type="button" class="tbl" id="lbBtTes">Tes 1 baris</button><button type="button" class="tbl pri" id="lbBt" disabled>Cetak lewat Bluetooth</button><button type="button" class="tbl" id="lbBtGanti">Ganti printer &amp; tes</button><button type="button" class="tbl" id="lbBtKal">Kalibrasi kertas</button></div><p class="sb" style="margin:8px 0 0">Tekan Kalibrasi kertas setelah mengganti rol, atau kalau ada baris stiker yang terlewat kosong. Beberapa stiker akan keluar kosong.</p><div id="lbBtInfo" role="status" style="margin-top:10px"></div>' :
       '<p class="sb" style="margin:4px 0 0">Browser ini belum mendukung. Buka aplikasi ini di Chrome pada HP Android, atau Chrome / Edge di laptop. iPhone tidak bisa.</p>') + '</div>';
   }
   // Satu label jadi titik printer (8 titik per mm, 0 = hitam). Gambarnya sama dengan "Simpan 1 file", tanpa geseran driver Windows.
   function bitLabel(bc) {
-    var lama = GESERAN.map(function (k) { return A[k]; }), c; GESERAN.forEach(function (k) { A[k] = 0; });
+    var lama = GESERAN.map(function (k) { return A[k]; }), c; GESERAN.forEach(function (k) { A[k] = (STIKER[stiker].bt || {})[k] || 0; });
     try { c = kanvasLabel(bc, { berkas: true }).c; } finally { GESERAN.forEach(function (k, i) { A[k] = lama[i]; }); }
     var q = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, W = Math.floor(c.width / 4), H = Math.floor(c.height / 4), w = Math.ceil(W / 8), b = new Uint8Array(w * H).fill(255);
     for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) { var n = 0; for (var j = 0; j < 4; j++) for (var i = 0; i < 4; i++) if (q[((y * 4 + j) * c.width + x * 4 + i) * 4] < 128) n++; if (n >= 8) b[y * w + (x >> 3)] &= ~(128 >> (x & 7)); }
@@ -442,14 +443,22 @@
     return { lebar: lebarKertas(), tinggi: A.tinggi, jb: A.jb, baris: B, label: L.length };
   }
   function pasangBt() {
-    var tes = document.getElementById('lbBtTes'), b = document.getElementById('lbBt'), gt = document.getElementById('lbBtGanti'); if (!tes) return;
+    var tes = document.getElementById('lbBtTes'), b = document.getElementById('lbBt'), gt = document.getElementById('lbBtGanti'), kal = document.getElementById('lbBtKal'); if (!tes) return;
     var info = function (t, k) { var e = document.getElementById('lbBtInfo'); if (e) e.innerHTML = t ? '<div class="msg ' + (k || '') + '">' + esc(t) + '</div>' : ''; };
     var jalan = async function (pilih, ganti) {
-      if (A.btJalan) return; A.btJalan = true; [tes, b, gt].forEach(function (x) { x.disabled = true; });
+      if (A.btJalan) return; A.btJalan = true; [tes, b, gt, kal].forEach(function (x) { x.disabled = true; });
       try { var d = dataBt(pilih); d.ganti = ganti; var nm = await window.LabelBT.cetak(d, function (t) { info(t); });
         info(d.label + ' label terkirim ke ' + nm + '. Cek hasilnya: barcode harus terbaca scanner dan pas di dalam stiker. Kalau tidak ada yang keluar, tekan Ganti printer dan pilih nama lain.', 'ok'); }
       catch (e) { info(e.message, 'bad'); }
-      A.btJalan = false; tes.disabled = gt.disabled = false; ringkas();
+      await new Promise(function (ok) { setTimeout(ok, 1500); });   // klik dua kali tidak mencetak dua kali
+      A.btJalan = false; tes.disabled = gt.disabled = kal.disabled = false; ringkas();
+    };
+    kal.onclick = async function () {
+      if (A.btJalan) return; A.btJalan = true; [tes, b, gt, kal].forEach(function (x) { x.disabled = true; });
+      try { var nm = await window.LabelBT.kalibrasi({ lebar: lebarKertas(), tinggi: A.tinggi, jb: A.jb }, function (t) { info(t); }); info('Perintah kalibrasi terkirim ke ' + nm + '. Tunggu kertas berhenti, lalu tekan Tes 1 baris.', 'ok'); }
+      catch (e) { info(e.message, 'bad'); }
+      await new Promise(function (ok) { setTimeout(ok, 1500); });   // klik dua kali tidak mencetak dua kali
+      A.btJalan = false; tes.disabled = gt.disabled = kal.disabled = false; ringkas();
     };
     var satu = function () { var p = {}, bc = barangContoh(); if (bc) p[bc] = A.kolom; return p; };
     tes.onclick = function () { jalan(satu()); }; gt.onclick = function () { jalan(satu(), true); };
