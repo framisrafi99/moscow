@@ -1199,10 +1199,12 @@
   // ======================= BAGI HASIL PRODUK KENKA (Mike / Junior) - SQL 133 =======================
   // Margin = penjualan (setelah diskon, dikurangi retur) - HPP - potongan platform masing-masing saluran - bagian toko consignment.
   // Skema: Sole Sauce (K017, K018) Mike 50% / Junior 50%; produk Kenka lain Mike 30% / Junior 70%.
+  // Mulai Des 2026 (diputuskan 2 Jan 2027): HPP ditanggung Junior saja. Mike = persentase x margin SEBELUM HPP; Junior = sisanya dikurangi seluruh HPP. Okt & Nov 2026 tetap cara lama.
   var KENKA = [['K002', 'Kenka Deo Fresh Linen 100ml'], ['K004', 'Kenka Deo Lavender 100ml'], ['K003', 'Kenka Deo Fresh Linen 1 L'], ['K005', 'Kenka Deo Lavender 1 L'],
     ['K010', 'Kenka Klin 100ml'], ['K011', 'Kenka Klin 1 L'], ['K012', 'Kenka Klin 5 L'], ['K013', 'Kenka Leather Balm 30ml'], ['K014', 'Kenka Leather Balm 50ml'],
     ['K017', 'Kenka Sole Sauce 100ml'], ['K018', 'Kenka Sole Sauce 1 L']];
   var KENKA_MIKE50 = { K017: 1, K018: 1 };
+  function kenkaBaru(b) { return String(b || '') >= '2026-12'; }
   var KENKA_SAL = { Shopee: 'Shopee Official', Tokopedia: 'TikTok Shop Official', Lazada: 'Lazada Official' };
   var KH = { bulan: '', data: {}, muat: {}, pdf: null, pilih: {} };
   var KENKA_BAHAN = /texaphon|lexaine|nacl|atinsoft|jerigen 5|hidrogen|peroxide|fragrance|almond|castor|peg ?40|beeswax|shea|kaleng pomade/i;
@@ -1223,7 +1225,7 @@
       var namaS = KENKA_SAL[s] || s, rt = rate[s] !== undefined ? rate[s] : 0, bg = bagi[s] !== undefined ? bagi[s] : 1;
       if (/^Consignment/.test(s) && bagi[s] === undefined) kurang.push(s);
       var h = (Number(hpp[k]) || 0) * q, pot = v * rt, sisa = v - h - pot, bt = sisa * (1 - bg), m = sisa - bt;
-      var pm = KENKA_MIKE50[k] ? 0.5 : 0.3, mk = m * pm, jn = m - mk;
+      var pm = KENKA_MIKE50[k] ? 0.5 : 0.3, mk = (kenkaBaru(d.bulan) ? m + h : m) * pm, jn = m - mk;
       var a = sal[namaS] || (sal[namaS] = { n: namaS, rate: rt, ket: ket[s] || '', q: 0, v: 0, h: 0, pot: 0, bt: 0, m: 0, mk: 0, jn: 0 });
       var b = prod[k] || (prod[k] = { k: k, n: nama[k] || k, mk50: !!KENKA_MIKE50[k], q: 0, v: 0, h: 0, pot: 0, m: 0, mk: 0, jn: 0 });
       [a, b].forEach(function (o) { o.q += q; o.v += v; o.h += h; o.m += m; o.mk += mk; o.jn += jn; });
@@ -1236,7 +1238,7 @@
     S.sort(function (a, b) { var i = urutS.indexOf(a.n), j = urutS.indexOf(b.n); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
     var tot = { q: 0, v: 0, h: 0, pot: 0, bt: 0, m: 0, mk: 0, jn: 0 };
     S.forEach(function (x) { Object.keys(tot).forEach(function (f) { tot[f] += x[f] || 0; }); });
-    return { bulan: d.bulan, saluran: S, produk: P, tot: tot, mike: tot.mk, junior: tot.jn, kurang: kurang };
+    return { bulan: d.bulan, saluran: S, produk: P, tot: tot, mike: tot.mk, junior: tot.jn, kurang: kurang, skema: kenkaBaru(d.bulan) ? 'hpp-junior' : 'bersama' };
   }
   async function gambarKenka(el) {
     if (!KH.bulan) KH.bulan = bulanMundur(1);
@@ -1266,8 +1268,8 @@
     h += '<div class="kp">' +
       '<div class="kt"><span class="l">Penjualan produk Kenka</span><span class="v angka">' + jt(H.tot.v) + '</span><span class="k">' + fmt(H.tot.q) + ' pcs · HPP ' + jt(H.tot.h) + '</span></div>' +
       '<div class="kt"><span class="l">Margin dibagi</span><span class="v angka">' + jt(H.tot.m) + '</span><span class="k">setelah potongan platform & bagian toko</span></div>' +
-      '<div class="kt"><span class="l">Bagian Mike</span><span class="v angka">' + rp(H.mike) + '</span><span class="k">30% · Sole Sauce 50%</span></div>' +
-      '<div class="kt"><span class="l">Bagian Junior</span><span class="v angka">' + rp(H.junior) + '</span><span class="k">70% · Sole Sauce 50%</span></div></div>';
+      '<div class="kt"><span class="l">Bagian Mike</span><span class="v angka">' + rp(H.mike) + '</span><span class="k">30% · Sole Sauce 50%' + (H.skema === 'hpp-junior' ? ', tanpa potongan bahan' : '') + '</span></div>' +
+      '<div class="kt"><span class="l">Bagian Junior</span><span class="v angka">' + rp(H.junior) + '</span><span class="k">' + (H.skema === 'hpp-junior' ? rp(H.junior + H.tot.h) + ' dikurangi HPP ' + rp(H.tot.h) : '70% · Sole Sauce 50%') + '</span></div></div>';
     h += '<div class="cd"><div class="kpl"><h3>Per saluran</h3><span class="sb">' + esc(bulanTeks(bln)) + '</span></div><div class="gulir"><table class="tabel"><thead><tr><th>Saluran</th><th class="r">Pcs</th><th class="r">Penjualan</th><th class="r">HPP</th><th class="r">Potongan platform</th><th class="r">Bagian toko</th><th class="r">Margin</th><th class="r">Mike</th><th class="r">Junior</th></tr></thead><tbody>' +
       H.saluran.map(function (x) {
         return '<tr><td>' + esc(x.n) + '<small>potongan ' + String(Math.round((x.rate || 0) * 1000) / 10).replace('.', ',') + '%' + (x.ket ? ' · ' + esc(x.ket) : '') + '</small></td><td class="r angka">' + fmt(x.q) + '</td><td class="r angka">' + rp(x.v) + '</td><td class="r angka">' + rp(x.h) + '</td><td class="r angka">' + rp(x.pot) + '</td><td class="r angka">' + (x.bt ? rp(x.bt) : '-') + '</td><td class="r angka"><b>' + rp(x.m) + '</b></td><td class="r angka">' + rp(x.mk) + '</td><td class="r angka">' + rp(x.jn) + '</td></tr>';
@@ -1292,7 +1294,7 @@
         d.beli.map(function (x) {
           return '<tr><td><input type="checkbox" data-khb="' + esc(x.no) + '"' + (pil[x.no] ? ' checked' : '') + '></td><td>' + esc(tglId(String(x.t).slice(0, 10))) + '<small>' + esc(x.no) + '</small></td><td>' + esc(x.ket) + '<small>' + esc(x.k) + '</small></td><td>' + esc(x.a) + '</td><td class="r angka">' + rp(x.v) + '</td></tr>';
         }).join('') + '</tbody></table></div>' : '<div class="ksg">Tidak ada pembelian bahan baku / kemasan bulan ini.</div>') +
-      '<p class="sb" style="margin-top:6px">Centang pembelian yang untuk produk Kenka. Ikut dicetak sebagai lampiran invoice; tidak mengurangi bagian Junior karena biaya bahan baku sudah diganti lewat HPP.</p>' +
+      '<p class="sb" style="margin-top:6px">Centang pembelian yang untuk produk Kenka. Ikut dicetak sebagai lampiran invoice; tidak mengurangi bagian Junior lagi karena biaya bahan baku sudah diganti lewat HPP.</p>' +
       (T ? '<div style="margin-top:6px"><button type="button" class="tbl" id="khSimpanLamp">Simpan lampiran</button></div>' : '') + '</div>';
     if (T) {
       h += '<div class="cd"><div class="kpl"><h3>Invoice ' + esc(T.no) + '</h3><span class="label ok">terbit</span></div>' +
@@ -1306,8 +1308,8 @@
         '<button type="button" class="tbl pri" id="khTerbit"' + (sejak ? ' disabled title="Bulan berjalan belum selesai"' : '') + '>Terbitkan & catat ke Accounting</button></div>' +
         '<p class="sb" style="margin-top:6px">Tanggal bawaan = akhir bulan bagi hasil. Angka dikunci, lalu tercatat 2 uang keluar dari Rekening PT (bagian Mike dan bagian Junior) dengan kategori "Bonus bagi hasil Kenka" (biaya operasional).</p></div>';
     }
-    h += '<p class="sb">Margin = penjualan (harga setelah diskon, dikurangi retur) − HPP − potongan platform masing-masing saluran (dari laporan dana cair) − bagian toko consignment. Skema: produk Kenka Mike 30% / Junior 70%, Kenka Sole Sauce 50% / 50%. Reseller tidak termasuk.</p>';
-    KH.pdf = { bulan: bln, H: H, T: T, bahan: (d.beli || []).filter(function (x) { return pil[x.no]; }) };
+    h += '<p class="sb">Margin = penjualan (harga setelah diskon, dikurangi retur) − HPP − potongan platform masing-masing saluran (dari laporan dana cair) − bagian toko consignment. Skema: produk Kenka Mike 30% / Junior 70%, Kenka Sole Sauce 50% / 50%.' + (H.skema === 'hpp-junior' ? ' HPP ditanggung Junior saja: bagian Mike dihitung sebelum HPP dipotong.' : '') + ' Reseller tidak termasuk.</p>';
+    KH.pdf = { bulan: bln, H: H, T: T, bahan: (d.beli || []).filter(function (x) { return pil[x.no]; }).map(function (x) { return (((T && T.data && T.data.bahan) || []).filter(function (y) { return y.no === x.no; })[0]) || x; }) };
     el.innerHTML = h; pasangKenka(el);
   }
   function akhirBulanKh(b) { var y = +b.slice(0, 4), m = +b.slice(5, 7); return b + '-' + ('0' + new Date(y, m, 0).getDate()).slice(-2); }
@@ -1324,7 +1326,7 @@
       doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor.apply(doc, biru); doc.text('INVOICE BAGI HASIL', L + W, 16, { align: 'right' });
       doc.setFontSize(9.5); doc.text('PRODUK KENKA', L + W, 21.5, { align: 'right' });
       doc.setFont('helvetica', 'normal'); doc.setTextColor.apply(doc, tinta); doc.text('No. ' + no, L + W, 27, { align: 'right' }); doc.text('Periode ' + bulanTeks(k.bulan), L + W, 31.5, { align: 'right' });
-      doc.setFontSize(8); doc.setTextColor.apply(doc, abu); doc.text('Tanggal ' + tglT, L + W, 36, { align: 'right' });
+      doc.setFontSize(8); doc.setTextColor.apply(doc, abu); doc.text('Tanggal ' + tglT + (T && T.data && T.data.revisi ? ' (revisi ' + tglId(T.data.revisi) + ')' : ''), L + W, 36, { align: 'right' });
       doc.setDrawColor.apply(doc, tosca); doc.setLineWidth(0.8); doc.line(L, 40, L + W, 40);
     };
     kepala();
@@ -1350,9 +1352,15 @@
     doc.setFillColor(11, 35, 64); doc.rect(L, y, W, 18, 'F'); doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text('BAGIAN MIKE', L + 4, y + 6.5); doc.text('BAGIAN FRANCOIS JUNIOR BOGAARD', L + W / 2 + 4, y + 6.5);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(rpPdf(H.mike), L + 4, y + 14); doc.text(rpPdf(H.junior), L + W / 2 + 4, y + 14);
-    y += 24; doc.setTextColor.apply(doc, abu); doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+    y += 24;
+    if (H.skema === 'hpp-junior') {
+      doc.autoTable(Object.assign({ startY: y - 1, head: [['Cara menghitung', 'Mike', 'Junior', 'Jumlah']], body: [['Hasil penjualan setelah potongan platform & bagian toko, sebelum bahan', fmt(H.mike), fmt(H.junior + H.tot.h), fmt(H.tot.m + H.tot.h)], ['Dikurangi biaya bahan (HPP) yang dibelanjakan Moscow, ditanggung Junior', '-', '-' + fmt(H.tot.h), '-' + fmt(H.tot.h)]],
+        foot: [['Diterima', fmt(H.mike), fmt(H.junior), fmt(H.tot.m)]], didParseCell: kanan(1) }, gaya));
+      y = doc.lastAutoTable.finalY + 6;
+    }
+    doc.setTextColor.apply(doc, abu); doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
     var ket = 'Margin = penjualan (harga setelah diskon, dikurangi retur) - HPP - potongan platform masing-masing saluran (laporan dana cair) - bagian toko consignment. ' +
-      'Skema: produk Kenka Mike 30% / Junior 70%; Kenka Sole Sauce 50% / 50%. Bahan baku Kenka yang dibeli Moscow sudah diganti melalui HPP yang dipotong dari margin. Dibayar dari Rekening PT.';
+      'Skema: produk Kenka Mike 30% / Junior 70%; Kenka Sole Sauce 50% / 50%. ' + (H.skema === 'hpp-junior' ? 'Persentase dihitung sebelum HPP, lalu seluruh HPP dipotong dari bagian Junior untuk mengganti bahan yang dibelanjakan Moscow.' : 'Bahan baku Kenka yang dibeli Moscow sudah diganti melalui HPP yang dipotong dari margin.') + ' Dibayar dari Rekening PT.';
     var bk = doc.splitTextToSize(ket, W); doc.text(bk, L, y); y += bk.length * 3.6 + 2;
     if (catatan) { doc.setTextColor.apply(doc, tinta); var bc = doc.splitTextToSize('Catatan: ' + catatan, W); doc.text(bc, L, y); y += bc.length * 3.6 + 2; }
     // Halaman lampiran: pengeluaran bahan baku Kenka + tanda tangan (tidak ada halaman yang hanya berisi tanda tangan).
@@ -1367,7 +1375,7 @@
         body: bahan.map(function (x) { return [tglId(String(x.t).slice(0, 10)), x.no, x.ket, x.a, fmt(x.v)]; }),
         foot: [['Total', '', bahan.length + ' pembelian', '', fmt(totB)]], didParseCell: kanan(4), columnStyles: { 2: { cellWidth: 70 } } }, gaya, { styles: { fontSize: 8.2, cellPadding: 1.8, textColor: tinta } }));
       y = doc.lastAutoTable.finalY + 5; doc.setFontSize(8); doc.setTextColor.apply(doc, abu);
-      var kb = doc.splitTextToSize('Biaya bahan baku ini sudah diganti melalui HPP yang dipotong dari margin penjualan (halaman 1), sehingga tidak dipotong lagi dari bagian bagi hasil. Sisa bahan yang belum menjadi produk tetap menjadi stok Moscow Supplies.', W);
+      var kb = doc.splitTextToSize('Daftar ini hanya keterangan. Yang dipotong adalah HPP barang yang terjual (halaman 1), jadi nota di atas tidak dipotong lagi dari bagian bagi hasil. Sisa bahan yang belum menjadi produk tetap menjadi stok Moscow Supplies.', W);
       doc.text(kb, L, y); y += kb.length * 3.6 + 2;
     }
     if (y > 238) { doc.addPage(); kepala(); y = 50; }

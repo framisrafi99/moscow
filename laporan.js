@@ -342,7 +342,7 @@
     b.push(tr(['TOTAL', fmt(tot.q), rp(tot.v), rp(tot.h), rp((tot.pot || 0) + (tot.bt || 0)), rp(tot.m), rp(T.total_mike), rp(T.total_junior)], [1, 2, 3, 4, 5, 6, 7], 'tot'));
     return h + '<p class="lp-cat">Invoice ' + esc(T.no) + ' · dibayar dari Rekening PT tanggal ' + esc(tgl(T.tanggal)) + ' (' + esc([T.tr_mike, T.tr_junior].filter(Boolean).join(', ')) + '), kategori "Bonus bagi hasil Kenka", biaya operasional.</p>' +
       tabel(['Saluran', 'Pcs', 'Penjualan', 'HPP', 'Potongan & bagian toko', 'Margin', 'Mike', 'Junior'], b, [1, 2, 3, 4, 5, 6, 7]) +
-      '<p class="lp-cat">Margin = penjualan − HPP − potongan platform masing-masing saluran − bagian toko consignment. Skema: produk Kenka Mike 30% / Junior 70%, Kenka Sole Sauce 50% / 50%.</p></div>';
+      '<p class="lp-cat">Margin = penjualan − HPP − potongan platform masing-masing saluran − bagian toko consignment. Skema: produk Kenka Mike 30% / Junior 70%, Kenka Sole Sauce 50% / 50%.' + (T.data && T.data.skema === 'hpp-junior' ? ' HPP ditanggung Junior saja; bagian Mike dihitung sebelum HPP.' : '') + '</p></div>';
   }
 
   function bagian6(D, H) {
